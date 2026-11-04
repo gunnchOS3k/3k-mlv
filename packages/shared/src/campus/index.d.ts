@@ -308,3 +308,19 @@ export function saveHomeSession(session: Record<string, unknown>, input?: { now?
 export function resumeHomeSession(serialized: string | Record<string, unknown>, input?: { actorId?: string; now?: string }): Record<string, unknown>;
 export function revokeVisit(session: Record<string, unknown>, input?: { ownerId?: string; visitorId?: string; now?: string }): Record<string, unknown>;
 export function leaveHome(session: Record<string, unknown>, input?: { actorId?: string; now?: string }): Record<string, unknown>;
+
+export const UX02_PACKET_REQUIREMENT_ID: 'UX-02';
+export const CAMPUS_VISITOR_JOURNEY_ID: string;
+export const CAMPUS_THRESHOLD: 'academic-center';
+export const CAMPUS_COMMONS: readonly ['library', 'lecture-hall', 'atlas'];
+export const CAMPUS_MEDIA: 'media-center';
+export const CAMPUS_MY_WAIKE: 'my-waike';
+export function createCampusShellSession(input?: { ownerId?: string; campusSlug?: string; now?: string }): Record<string, unknown>;
+export function admitCampusVisitor(session: Record<string, unknown>, input?: { ownerId?: string; visitorId?: string; now?: string }): Record<string, unknown>;
+export function grantStudyRoomVisit(session: Record<string, unknown>, input?: { ownerId?: string; visitorId?: string; roomId?: string; now?: string }): Record<string, unknown>;
+export function enterCampusPlace(session: Record<string, unknown>, input?: { actorId?: string; placeId?: string; bypassGrant?: boolean }): Record<string, unknown>;
+export function writeCampusToday(session: Record<string, unknown>, input?: { actorId?: string; body?: string; now?: string }): Record<string, unknown>;
+export function readCampusToday(session: Record<string, unknown>, input?: { actorId?: string; subjectId?: string }): Record<string, unknown>;
+export function performCampusMedia(session: Record<string, unknown>, input?: { actorId?: string; action?: string; now?: string }): Record<string, unknown>;
+export function revokeCampusVisit(session: Record<string, unknown>, input?: { ownerId?: string; visitorId?: string; now?: string }): Record<string, unknown>;
+export function leaveCampus(session: Record<string, unknown>, input?: { actorId?: string; now?: string }): Record<string, unknown>;
