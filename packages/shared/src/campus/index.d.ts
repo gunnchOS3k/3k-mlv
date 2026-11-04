@@ -88,6 +88,43 @@ export function evaluateRoomProgramTierIndependence(row: {
   pilot_completion_closes_full_program?: boolean;
   full_program_requirements_closed?: boolean;
 };
+export const CAMP03_PACKET_REQUIREMENT_ID: 'CAMP-03';
+export const CAMP03_SOURCE_SLUGS: readonly string[];
+export const CAMP03_OPEN_ROLES: readonly string[];
+export const CAMP03_RESTRICTED_ROLES: readonly string[];
+export function classifyRoomRelationship(room: { key?: string } | null | undefined): string | null;
+export function summarizeCampusRoomRelationships(campusSlug: string): {
+  ok: boolean;
+  reason: string | null;
+  packet_requirement_id: 'CAMP-03';
+  actual_walkthrough: false;
+  HUMAN: false;
+  RC2: false;
+  V1: false;
+  campus_slug?: string;
+  counts?: Record<string, number>;
+  unclassified?: string[];
+  missing_roles?: string[];
+};
+export function evaluatePublicRoomRelationshipAccess(input?: {
+  campusSlug?: string;
+  roomKey?: string;
+  actorRole?: string;
+  bypassRestricted?: boolean;
+}): {
+  ok: boolean;
+  reason: string | null;
+  packet_requirement_id: 'CAMP-03';
+  actual_walkthrough: false;
+  HUMAN: false;
+  RC2: false;
+  V1: false;
+  campus_slug?: string | null;
+  room_key?: string | null;
+  relationship?: string;
+  phase_token?: string;
+  restricted?: boolean;
+};
 export function expandCampusRequirements(campus: CampusNode): CampusRequirement[];
 export function buildSourceManifest(): { node_count: number; requirement_count: number; campuses: unknown[] };
 export function consumeWaikeContract(adapter: { readSurfaces: () => Record<string, { items?: unknown[]; available?: boolean }> } | null): {
