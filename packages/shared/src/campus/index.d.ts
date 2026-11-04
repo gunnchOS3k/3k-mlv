@@ -291,3 +291,20 @@ export function createGazaRecoveryRoomJourney(opts: { learnerId: string; now?: s
 export function advanceGazaRecoveryRoomJourney(journey: Record<string, unknown>, stepId: string, opts?: { learnerInput?: string; now?: string; actorId?: string }): Record<string, unknown>;
 export function gazaRecoveryRoomProgress(journey: Record<string, unknown>): { done: number; total: number; next_step: unknown; complete: boolean; active_room_key: string | null; representation_state: string };
 export function runGazaRecoveryRoomPlayable(opts?: { learnerId?: string; now?: string }): Record<string, unknown>;
+
+export const UX01_PACKET_REQUIREMENT_ID: 'UX-01';
+export const HOME_VISITOR_JOURNEY_ID: string;
+export const HOME_THRESHOLD: 'home-yard';
+export const HOME_LIVING: 'home-living';
+export const HOME_PRIVATE_ROOMS: readonly ['home-media', 'home-office', 'home-bedroom'];
+export function createHomeSession(input?: { ownerId?: string; now?: string }): Record<string, unknown>;
+export function arriveHome(session: Record<string, unknown>, input?: { actorId?: string }): Record<string, unknown>;
+export function grantLivingVisit(session: Record<string, unknown>, input?: { ownerId?: string; visitorId?: string; now?: string }): Record<string, unknown>;
+export function grantPrivateRoomVisit(session: Record<string, unknown>, input?: { ownerId?: string; visitorId?: string; roomId?: string; now?: string }): Record<string, unknown>;
+export function enterHomeRoom(session: Record<string, unknown>, input?: { actorId?: string; roomId?: string; bypassPrivate?: boolean }): Record<string, unknown>;
+export function performHomeActivity(session: Record<string, unknown>, input?: { actorId?: string; roomId?: string; action?: string; body?: string; now?: string }): Record<string, unknown>;
+export function readHomeArtifacts(session: Record<string, unknown>, input?: { actorId?: string }): Record<string, unknown>;
+export function saveHomeSession(session: Record<string, unknown>, input?: { now?: string }): Record<string, unknown>;
+export function resumeHomeSession(serialized: string | Record<string, unknown>, input?: { actorId?: string; now?: string }): Record<string, unknown>;
+export function revokeVisit(session: Record<string, unknown>, input?: { ownerId?: string; visitorId?: string; now?: string }): Record<string, unknown>;
+export function leaveHome(session: Record<string, unknown>, input?: { actorId?: string; now?: string }): Record<string, unknown>;
