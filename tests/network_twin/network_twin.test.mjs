@@ -23,6 +23,8 @@ import {
   noDirectBrowserActuation,
   predictedMeasuredLabel,
   proposalActionLabel,
+  validateCampusDesignBundle,
+  validateOptimizationResult,
   ricDisplayState,
   unboundWaikeCampus,
 } from '../../packages/shared/src/networkTwin/index.js';
@@ -118,6 +120,19 @@ describe('Network Twin UX and privacy', () => {
   it('labels synthetic evidence honestly', () => {
     assert.equal(predictedMeasuredLabel('SIMULATED'), 'MEASURED DATA: NOT AVAILABLE');
     assert.equal(EVIDENCE_CLASSES.includes('FIELD_VALIDATED'), true);
+    const design = exportAllCampusDesignBundles().results[0].document;
+    const forgedDesign = { ...design, evidence_class: 'FIELD_VALIDATED' };
+    const designCheck = validateCampusDesignBundle(forgedDesign);
+    assert.equal(designCheck.ok, false);
+    assert.equal(designCheck.reason, 'authored_planning_layout_cannot_claim_measured_or_field_validated_impact');
+    assert.equal(validateCampusDesignBundle(design).ok, true);
+    const optimization = consumeAllOptimizationFixtures().results[0].document;
+    const forgedOptimization = { ...optimization, evidence_class: 'FIELD_VALIDATED' };
+    const optimizationCheck = validateOptimizationResult(forgedOptimization);
+    assert.equal(optimizationCheck.ok, false);
+    assert.equal(optimizationCheck.reason, 'authored_planning_layout_cannot_claim_measured_or_field_validated_impact');
+    assert.equal(validateOptimizationResult(optimization).ok, true);
+    assert.equal(optimization.evidence_class, 'SIMULATED');
   });
 
   it('does not join learner records into optimization', () => {

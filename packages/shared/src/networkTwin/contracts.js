@@ -52,6 +52,8 @@ export function validateCampusDesignBundle(doc) {
   if (!SHA256.test(doc.source_manifest_sha256)) return fail('source_manifest_sha256');
   if (doc.source_manifest_sha256 !== SOURCE_MANIFEST_SHA256) return fail('source_manifest_sha_mismatch');
   if (!EVIDENCE_CLASSES.includes(doc.evidence_class)) return fail('evidence_class');
+  const planningClaim = rejectAuthoredPlanningMeasuredClaim(doc);
+  if (planningClaim) return planningClaim;
   if (doc.privacy.contains_direct_identifiers !== false) return fail('direct_identifiers');
   if (doc.privacy.contains_person_path !== false) return fail('person_path');
   if (doc.privacy.gaza_sensitive_export !== false) return fail('gaza_sensitive_export');
@@ -98,7 +100,16 @@ export function validateOptimizationResult(doc) {
   }
   if (!doc.selected_alternative_id) return fail('selected_alternative');
   if (!EVIDENCE_CLASSES.includes(doc.evidence_class)) return fail('evidence_class');
+  const planningClaim = rejectAuthoredPlanningMeasuredClaim(doc);
+  if (planningClaim) return planningClaim;
   return { ok: true, reason: null };
+}
+
+function rejectAuthoredPlanningMeasuredClaim(doc) {
+  if (doc?.geometry_fidelity === 'AUTHORED_PLANNING_LAYOUT' && measuredDataAvailable(doc.evidence_class)) {
+    return fail('authored_planning_layout_cannot_claim_measured_or_field_validated_impact');
+  }
+  return null;
 }
 
 export function measuredDataAvailable(evidenceClass) {
