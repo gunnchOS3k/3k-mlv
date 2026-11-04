@@ -5,6 +5,13 @@
 
 export const GARY_PILOT_JOURNEY_ID = 'gary.pilot.civic_help_to_showcase';
 
+/** Completing the pilot walk does not close preferred or full room-program requirements. */
+export const GARY_PILOT_PROGRAM_BOUNDARY = Object.freeze({
+  packet_requirement_id: 'CAMP-02',
+  pilot_completion_closes_full_program: false,
+  full_program_requirements_closed: false,
+});
+
 export const GARY_PILOT_STEPS = Object.freeze([
   {
     id: 'welcome_device_help',
@@ -91,6 +98,7 @@ export function createGaryPilotJourney({ learnerId, now = new Date().toISOString
       resumed: false,
       returned_home: false,
       offline_capable: true,
+      ...GARY_PILOT_PROGRAM_BOUNDARY,
     },
   };
 }
@@ -108,6 +116,7 @@ export function advanceGaryPilotJourney(journey, stepId, { payload = {}, now = n
   }
   const next = {
     ...journey,
+    ...GARY_PILOT_PROGRAM_BOUNDARY,
     updated_at: now,
     completed_step_ids: [...journey.completed_step_ids, stepId],
     artifacts: {
@@ -142,6 +151,7 @@ export function loadGaryPilotSave(serialized, { now = new Date().toISOString() }
     return { ok: false, reason: 'not_saved' };
   }
   const journey = JSON.parse(JSON.stringify(parsed));
+  Object.assign(journey, GARY_PILOT_PROGRAM_BOUNDARY);
   journey.resumed = true;
   journey.updated_at = now;
   return { ok: true, journey };
@@ -160,5 +170,6 @@ export function garyPilotJourneyProgress(journey) {
     next_step: GARY_PILOT_STEPS[done] || null,
     complete: done === total,
     representation_state: 'planning_concept',
+    ...GARY_PILOT_PROGRAM_BOUNDARY,
   };
 }

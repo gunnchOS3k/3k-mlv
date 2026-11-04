@@ -72,6 +72,22 @@ export interface CampusRequirement {
 export function campusBySlug(slug: string): CampusNode | null;
 export function campusById(id: string): CampusNode | null;
 export function roomsAvailableAtPhase(campus: CampusNode, phaseId: string): CampusRoom[];
+export function evaluateRoomProgramTierIndependence(row: {
+  pilot_function_count?: number;
+  preferred_function_count?: number;
+  full_function_count?: number;
+  pilot_completion_closes_full_program?: boolean;
+  full_program_requirements_closed?: boolean;
+}): {
+  ok: boolean;
+  reason: string | null;
+  packet_requirement_id: 'CAMP-02';
+  pilot_function_count?: number;
+  preferred_function_count?: number;
+  full_function_count?: number;
+  pilot_completion_closes_full_program?: boolean;
+  full_program_requirements_closed?: boolean;
+};
 export function expandCampusRequirements(campus: CampusNode): CampusRequirement[];
 export function buildSourceManifest(): { node_count: number; requirement_count: number; campuses: unknown[] };
 export function consumeWaikeContract(adapter: { readSurfaces: () => Record<string, { items?: unknown[]; available?: boolean }> } | null): {

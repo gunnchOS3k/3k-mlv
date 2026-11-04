@@ -13,6 +13,7 @@ import {
   runGeelongSpecialtyPlayable,
   runGhanaOfflinePlayable,
   campusBySlug,
+  evaluateRoomProgramTierIndependence,
 } from '../../packages/shared/src/campus/index.js';
 
 const root = join(fileURLToPath(new URL('../..', import.meta.url)));
@@ -44,6 +45,31 @@ describe('campus coverage ≠ finished environments', () => {
       assert.match(String(row.status), /PIXEL\/HUMAN false/);
       assert.equal(row.geometry_dimensions, null);
     }
+  });
+
+  it('CAMP-02 keeps pilot, preferred, and full counts independent', () => {
+    const brief = JSON.parse(readFileSync(briefPath, 'utf8'));
+    for (const row of brief.campuses) {
+      const check = evaluateRoomProgramTierIndependence(row);
+      assert.equal(check.ok, true, `${row.slug}: ${check.reason}`);
+      assert.equal(check.packet_requirement_id, 'CAMP-02');
+      assert.equal(check.pilot_completion_closes_full_program, false);
+      assert.equal(check.full_program_requirements_closed, false);
+    }
+    const forgedClosed = { ...brief.campuses[0], full_program_requirements_closed: true };
+    const closed = evaluateRoomProgramTierIndependence(forgedClosed);
+    assert.equal(closed.ok, false);
+    assert.equal(closed.reason, 'pilot_completion_does_not_close_full_program');
+    const forgedCollapsed = { ...brief.campuses[0], full_function_count: null };
+    const collapsed = evaluateRoomProgramTierIndependence(forgedCollapsed);
+    assert.equal(collapsed.ok, false);
+    assert.equal(collapsed.reason, 'room_program_tiers_must_stay_independently_counted');
+    const gary = runGaryPlayableAcceptance();
+    assert.equal(gary.ok, true, gary.reason);
+    assert.equal(gary.packet_requirement_id, 'CAMP-02');
+    assert.equal(gary.pilot_completion_closes_full_program, false);
+    assert.equal(gary.full_program_requirements_closed, false);
+    assert.equal(gary.journey.full_program_requirements_closed, false);
   });
 
   it('playable specialty paths never claim finished facilities', () => {

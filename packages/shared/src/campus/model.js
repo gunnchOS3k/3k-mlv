@@ -225,3 +225,39 @@ export function assertNonGenericRoomsets() {
   }
   return { pass: true, roomsets: sets };
 }
+
+/** CAMP-02: pilot, preferred, and full room sets stay independently counted. */
+export function evaluateRoomProgramTierIndependence(row) {
+  const packet_requirement_id = 'CAMP-02';
+  if (!row || typeof row !== 'object') {
+    return { ok: false, reason: 'room_program_row_required', packet_requirement_id };
+  }
+  const counts = {
+    pilot_function_count: row.pilot_function_count,
+    preferred_function_count: row.preferred_function_count,
+    full_function_count: row.full_function_count,
+  };
+  const independent = Object.values(counts).every((count) => Number.isInteger(count) && count > 0);
+  if (!independent) {
+    return {
+      ok: false,
+      reason: 'room_program_tiers_must_stay_independently_counted',
+      packet_requirement_id,
+    };
+  }
+  if (row.pilot_completion_closes_full_program === true || row.full_program_requirements_closed === true) {
+    return {
+      ok: false,
+      reason: 'pilot_completion_does_not_close_full_program',
+      packet_requirement_id,
+    };
+  }
+  return {
+    ok: true,
+    reason: null,
+    packet_requirement_id,
+    ...counts,
+    pilot_completion_closes_full_program: false,
+    full_program_requirements_closed: false,
+  };
+}
