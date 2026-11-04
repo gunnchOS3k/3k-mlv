@@ -4,6 +4,7 @@ export * from './roomRelationships.js';
 export * from './privacy.js';
 export * from './homeVisitorJourney.js';
 export * from './campusVisitorJourney.js';
+export * from './waikeLearnerSession.js';
 export * from './waikeContract.js';
 export * from './gates.js';
 export * from '../networkTwin/web.js';

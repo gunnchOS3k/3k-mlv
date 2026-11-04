@@ -324,3 +324,15 @@ export function readCampusToday(session: Record<string, unknown>, input?: { acto
 export function performCampusMedia(session: Record<string, unknown>, input?: { actorId?: string; action?: string; now?: string }): Record<string, unknown>;
 export function revokeCampusVisit(session: Record<string, unknown>, input?: { ownerId?: string; visitorId?: string; now?: string }): Record<string, unknown>;
 export function leaveCampus(session: Record<string, unknown>, input?: { actorId?: string; now?: string }): Record<string, unknown>;
+
+export const UX03_PACKET_REQUIREMENT_ID: 'UX-03';
+export const WAIKE_LEARNER_SESSION_ID: string;
+export const WAIKE_LEARNER_SESSION_SCHEMA: string;
+export const WAIKE_SOURCE_REVISION: string;
+export const WAIKE_SOURCE_TIP: '0c348cf';
+export const WAIKE_CROSSWALK_SCHEMA: string;
+export const WAIKE_CONSUMER_SUMMARY_ENDPOINT: string;
+export function startWaikeLearnerSession(session: Record<string, unknown>, input?: Record<string, unknown>): Record<string, unknown>;
+export function saveWaikeLearnerSession(session: Record<string, unknown>, input?: Record<string, unknown>): Record<string, unknown>;
+export function returnFromWaikeLearnerSession(session: Record<string, unknown>, input?: Record<string, unknown>): Record<string, unknown>;
+export function resumeWaikeLearnerSession(session: Record<string, unknown>, serialized: string | Record<string, unknown>, input?: Record<string, unknown>): Record<string, unknown>;
