@@ -47,6 +47,14 @@ async function get(baseUrl, path, token) {
   return { status: res.status, body: await res.json() };
 }
 
+async function closeServer(server) {
+  if (!server?.listening) return;
+  server.closeAllConnections?.();
+  await new Promise((resolvePromise, rejectPromise) => {
+    server.close((error) => (error ? rejectPromise(error) : resolvePromise()));
+  });
+}
+
 describe('MLV local hosted WAIKE learning session', () => {
   it('signs in, navigates via the integrated shell, saves assignment progress, and reloads after restart', async () => {
     assert.equal(WAIKE_OPS_ROOT !== null, true, 'waike-research-ops must be reachable for assignment source');
@@ -57,8 +65,11 @@ describe('MLV local hosted WAIKE learning session', () => {
       waikeOpsRoot: WAIKE_OPS_ROOT,
       localSecret: LOCAL_SECRET,
     });
-    const { server, baseUrl } = await startLocalMlvLearningServer(hostA, { port: 0 });
+    let server;
     let restarted;
+    let baseUrl;
+    try {
+      ({ server, baseUrl } = await startLocalMlvLearningServer(hostA, { port: 0 }));
 
     const signedIn = await post(baseUrl, '/api/v1/mlv/local-learning/sign-in', {
       learnerId: OWNER,
@@ -105,7 +116,8 @@ describe('MLV local hosted WAIKE learning session', () => {
     assert.equal(saved.body.assignment_progress.phase, 'saved');
     assert.equal(saved.body.learner_session_phase, 'saved');
 
-    await new Promise((resolvePromise) => server.close(resolvePromise));
+    await closeServer(server);
+    server = null;
 
     const hostB = createLocalMlvLearningHost({
       repoRoot: REPO_ROOT,
@@ -157,8 +169,11 @@ describe('MLV local hosted WAIKE learning session', () => {
     assert.equal(visitorProgress.status, 200);
     assert.equal(visitorProgress.body.assignment_progress, null);
 
-    await new Promise((resolvePromise) => restarted.server.close(resolvePromise));
-  }).finally(async () => {
-    // Servers are closed in-test; this keeps temp store cleanup safe if an assert throws early.
+    await closeServer(restarted.server);
+    restarted = null;
+    } finally {
+      await closeServer(server);
+      if (restarted?.server) await closeServer(restarted.server);
+    }
   });
 });
