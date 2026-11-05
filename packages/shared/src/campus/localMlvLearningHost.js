@@ -157,6 +157,19 @@ function readAssignmentMarkdown(waikeOpsRoot, digitalRcCourseId, assignmentId) {
   return readFileSync(path, 'utf8');
 }
 
+function readLessonMarkdown(waikeOpsRoot, digitalRcCourseId, lessonId) {
+  const path = join(
+    waikeOpsRoot,
+    'curriculum/digital_rc',
+    digitalRcCourseId,
+    'weeks',
+    lessonId,
+    'lesson.md',
+  );
+  if (!existsSync(path)) return null;
+  return readFileSync(path, 'utf8');
+}
+
 function learnerStorePath(storeDir, learnerId) {
   return join(storeDir, `${learnerId}.json`);
 }
@@ -476,6 +489,44 @@ export class LocalMlvLearningHost {
       waike_source_tip: WAIKE_SOURCE_TIP,
       grades: null,
       progress_pct: null,
+    });
+  }
+
+  readLessonBody(token, { lessonId }) {
+    const auth = this.requireLearner(token);
+    if (!auth.ok) return auth;
+    const enrollment = auth.record.track_enrollment;
+    const learnerSession = auth.record.shell?.campus?.learner_session;
+    const digitalRcCourseId = enrollment?.digital_rc_course_id
+      || learnerSession?.digital_rc_course_id;
+    if (!digitalRcCourseId) {
+      return boundary({ ok: false, reason: 'track_not_enrolled' });
+    }
+    if (!lessonId) {
+      return boundary({ ok: false, reason: 'lesson_required' });
+    }
+    const waikeOpsRoot = auth.record.waike_ops_root || this.waikeOpsRoot;
+    const catalog = listWaikeLessons(waikeOpsRoot, digitalRcCourseId);
+    if (!catalog.ok) return catalog;
+    if (!catalog.lesson_ids.includes(lessonId)) {
+      return boundary({ ok: false, reason: 'unknown_lesson', lesson_id: lessonId });
+    }
+    const lessonBody = readLessonMarkdown(waikeOpsRoot, digitalRcCourseId, lessonId);
+    if (!lessonBody) {
+      return boundary({ ok: false, reason: 'lesson_source_missing', lesson_id: lessonId });
+    }
+    return boundary({
+      ok: true,
+      reason: null,
+      learner_id: auth.record.learner_id,
+      lesson_id: lessonId,
+      catalog_track_id: enrollment?.catalog_track_id || learnerSession?.catalog_track_id || null,
+      digital_rc_course_id: digitalRcCourseId,
+      lesson_body: lessonBody,
+      waike_source_tip: WAIKE_SOURCE_TIP,
+      grades: null,
+      progress_pct: null,
+      lesson_completed: null,
     });
   }
 

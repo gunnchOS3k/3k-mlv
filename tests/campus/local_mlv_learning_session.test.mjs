@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it, after } from 'node:test';
@@ -109,6 +109,22 @@ describe('MLV local hosted WAIKE learning session', () => {
     assert.equal(catalog.body.empty_assignment_catalog, false);
     assert.equal(catalog.body.empty_lesson_catalog, false);
 
+    const expectedW01 = readFileSync(
+      join(WAIKE_OPS_ROOT, 'curriculum/digital_rc/HARDWARE_ENGINEERING/weeks/w01/lesson.md'),
+      'utf8',
+    );
+    const lesson = await get(baseUrl, '/api/v1/mlv/local-learning/lessons/body?lessonId=w01', token);
+    assert.equal(lesson.status, 200);
+    assert.equal(lesson.body.lesson_id, 'w01');
+    assert.equal(lesson.body.lesson_body, expectedW01);
+    assert.equal(lesson.body.grades, null);
+    assert.equal(lesson.body.progress_pct, null);
+    assert.equal(lesson.body.lesson_completed, null);
+
+    const missingLesson = await get(baseUrl, '/api/v1/mlv/local-learning/lessons/body?lessonId=w99', token);
+    assert.equal(missingLesson.status, 404);
+    assert.equal(missingLesson.body.reason, 'unknown_lesson');
+
     const started = await post(baseUrl, '/api/v1/mlv/local-learning/assignments/start', {
       assignmentId: 'a01',
       now: NOW,
@@ -199,6 +215,14 @@ describe('MLV local hosted WAIKE learning session', () => {
     const noAuthEnrollment = await get(restarted.baseUrl, '/api/v1/mlv/local-learning/enrollment', null);
     assert.equal(noAuthEnrollment.status, 403);
 
+    const noAuthLesson = await get(
+      restarted.baseUrl,
+      '/api/v1/mlv/local-learning/lessons/body?lessonId=w01',
+      null,
+    );
+    assert.equal(noAuthLesson.status, 403);
+    assert.equal(noAuthLesson.body.reason, 'auth_required');
+
     const noAuth = await get(
       restarted.baseUrl,
       '/api/v1/mlv/local-learning/assignments/progress?assignmentId=a01',
@@ -225,6 +249,14 @@ describe('MLV local hosted WAIKE learning session', () => {
     const visitorEnrollment = await get(restarted.baseUrl, '/api/v1/mlv/local-learning/enrollment', visitorSignIn.body.token);
     assert.equal(visitorEnrollment.status, 200);
     assert.equal(visitorEnrollment.body.track_enrollment, null);
+
+    const visitorLesson = await get(
+      restarted.baseUrl,
+      '/api/v1/mlv/local-learning/lessons/body?lessonId=w01',
+      visitorSignIn.body.token,
+    );
+    assert.equal(visitorLesson.status, 403);
+    assert.equal(visitorLesson.body.reason, 'track_not_enrolled');
 
     await closeServer(restarted.server);
     restarted = null;
