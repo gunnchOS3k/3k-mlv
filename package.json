@@ -30,6 +30,7 @@
     "scan:secrets": "bash scripts/scan-no-secrets.sh",
     "test:privacy": "node --test tests/privacy/*.test.mjs",
     "test:campus": "node --test tests/campus/*.test.mjs",
+    "learning:local": "node scripts/run-local-mlv-learning-session.mjs",
     "test:hosted": "node scripts/run-hosted-supabase-acceptance.mjs"
   },
   "packageManager": "pnpm@9.15.9",

@@ -1,0 +1,133 @@
+/**
+ * Node HTTP entry for the local MLV learning host (not production).
+ */
+
+import { createServer } from 'node:http';
+import { LOCAL_MLV_LEARNING_DEFAULT_PORT, localLearningHealth } from './localMlvLearningHost.js';
+
+function readJson(req) {
+  return new Promise((resolvePromise, reject) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      if (chunks.length === 0) {
+        resolvePromise({});
+        return;
+      }
+      try {
+        resolvePromise(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch (error) {
+        reject(error);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function bearerToken(req) {
+  const header = req.headers.authorization || '';
+  const match = /^Bearer\s+(.+)$/i.exec(header);
+  return match ? match[1] : null;
+}
+
+function sendJson(res, status, body) {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'content-length': Buffer.byteLength(payload),
+  });
+  res.end(payload);
+}
+
+export function createLocalMlvLearningHttpServer(host) {
+  return createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url || '/', 'http://127.0.0.1');
+      if (req.method === 'GET' && url.pathname === '/health') {
+        sendJson(res, 200, localLearningHealth(host));
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/sign-in') {
+        const body = await readJson(req);
+        const result = host.signIn({
+          learnerId: body.learnerId,
+          localSecret: body.localSecret,
+          campusSlug: body.campusSlug,
+          now: body.now,
+        });
+        sendJson(res, result.ok ? 200 : 401, result);
+        return;
+      }
+      const token = bearerToken(req);
+      if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/my-waike/walk') {
+        const auth = host.requireLearner(token);
+        if (!auth.ok) {
+          sendJson(res, 401, auth);
+          return;
+        }
+        const body = await readJson(req);
+        const result = host.walkOwnerToMyWaike(auth.record, { now: body.now });
+        sendJson(res, result.ok ? 200 : 403, result);
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/waike/start-track') {
+        const body = await readJson(req);
+        const result = host.startLearnerTrack(token, {
+          catalogTrackId: body.catalogTrackId,
+          now: body.now,
+        });
+        sendJson(res, result.ok ? 200 : 403, result);
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/assignments/start') {
+        const body = await readJson(req);
+        const result = host.startAssignment(token, {
+          assignmentId: body.assignmentId,
+          now: body.now,
+        });
+        sendJson(res, result.ok ? 200 : 403, result);
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/assignments/save') {
+        const body = await readJson(req);
+        const result = host.saveAssignmentDraft(token, {
+          assignmentId: body.assignmentId,
+          draft: body.draft,
+          now: body.now,
+        });
+        sendJson(res, result.ok ? 200 : 403, result);
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/v1/mlv/local-learning/assignments/progress') {
+        const assignmentId = url.searchParams.get('assignmentId');
+        const requesterId = url.searchParams.get('requesterId');
+        const result = host.readAssignmentProgress(token, { assignmentId, requesterId });
+        sendJson(res, result.ok ? 200 : 403, result);
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/reload') {
+        const body = await readJson(req);
+        const result = host.reloadAfterRestart(token, { now: body.now });
+        sendJson(res, result.ok ? 200 : 403, result);
+        return;
+      }
+      sendJson(res, 404, { ok: false, reason: 'not_found' });
+    } catch (error) {
+      sendJson(res, 500, { ok: false, reason: 'server_error', message: error.message });
+    }
+  });
+}
+
+export function startLocalMlvLearningServer(host, { port = LOCAL_MLV_LEARNING_DEFAULT_PORT, hostName = '127.0.0.1' } = {}) {
+  const server = createLocalMlvLearningHttpServer(host);
+  return new Promise((resolvePromise) => {
+    server.listen(port, hostName, () => {
+      const address = server.address();
+      resolvePromise({
+        server,
+        port: typeof address === 'object' && address ? address.port : port,
+        baseUrl: `http://${hostName}:${typeof address === 'object' && address ? address.port : port}`,
+      });
+    });
+  });
+}

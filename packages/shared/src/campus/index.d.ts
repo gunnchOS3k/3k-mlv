@@ -372,3 +372,32 @@ export function resumeIntegratedWaikeLearnerSession(session: Record<string, unkn
 export function browseIntegratedGalleryWing(session: Record<string, unknown>, input?: Record<string, unknown>): Record<string, unknown>;
 export function saveIntegratedVisitorShell(session: Record<string, unknown>, input?: { now?: string }): Record<string, unknown>;
 export function resumeIntegratedVisitorShell(serialized: string | Record<string, unknown>, input?: { actorId?: string; now?: string }): Record<string, unknown>;
+
+export const LOCAL_MLV_LEARNING_HOST_ID: string;
+export const LOCAL_MLV_LEARNING_STORE_SCHEMA: string;
+export const LOCAL_MLV_ASSIGNMENT_PROGRESS_SCHEMA: string;
+export const LOCAL_MLV_LEARNING_DEFAULT_PORT: number;
+export function resolveRepoRoot(input?: { repoRoot?: string }): string;
+export function resolveWaikeOpsRoot(repoRoot: string, override?: string): string | null;
+export function loadPathwayCrosswalk(repoRoot: string): Record<string, unknown>;
+export function listWaikeAssignments(waikeOpsRoot: string | null, digitalRcCourseId: string): Record<string, unknown>;
+export class FileLearningSessionStore {
+  constructor(storeDir: string);
+  read(learnerId: string): Record<string, unknown> | null;
+  write(record: Record<string, unknown>): Record<string, unknown>;
+}
+export class LocalMlvLearningHost {
+  constructor(options?: Record<string, unknown>);
+  signIn(input: { learnerId?: string; localSecret?: string; campusSlug?: string; now?: string }): Record<string, unknown>;
+  requireLearner(token: string | null): Record<string, unknown>;
+  walkOwnerToMyWaike(record: Record<string, unknown>, input?: { now?: string }): Record<string, unknown>;
+  startLearnerTrack(token: string, input: { catalogTrackId?: string; now?: string }): Record<string, unknown>;
+  startAssignment(token: string, input: { assignmentId?: string; now?: string }): Record<string, unknown>;
+  saveAssignmentDraft(token: string, input: { assignmentId?: string; draft?: string; now?: string }): Record<string, unknown>;
+  readAssignmentProgress(token: string, input: { assignmentId?: string; requesterId?: string }): Record<string, unknown>;
+  reloadAfterRestart(token: string, input?: { now?: string }): Record<string, unknown>;
+}
+export function createLocalMlvLearningHost(options?: Record<string, unknown>): LocalMlvLearningHost;
+export function localLearningHealth(host: LocalMlvLearningHost): Record<string, unknown>;
+export function createLocalMlvLearningHttpServer(host: LocalMlvLearningHost): import('node:http').Server;
+export function startLocalMlvLearningServer(host: LocalMlvLearningHost, input?: { port?: number; hostName?: string }): Promise<{ server: import('node:http').Server; port: number; baseUrl: string }>;

@@ -7,6 +7,8 @@ export * from './campusVisitorJourney.js';
 export * from './waikeLearnerSession.js';
 export * from './galleryVisitorJourney.js';
 export * from './integratedVisitorShell.js';
+export * from './localMlvLearningHost.js';
+export * from './localMlvLearningServer.js';
 export * from './waikeContract.js';
 export * from './gates.js';
 export * from '../networkTwin/web.js';
