@@ -353,3 +353,22 @@ export function saveGallerySession(session: Record<string, unknown>, input?: { n
 export function resumeGallerySession(serialized: string | Record<string, unknown>, input?: { actorId?: string; now?: string }): Record<string, unknown>;
 export function revokeGalleryVisit(session: Record<string, unknown>, input?: { ownerId?: string; visitorId?: string; now?: string }): Record<string, unknown>;
 export function leaveGallery(session: Record<string, unknown>, input?: { actorId?: string; now?: string }): Record<string, unknown>;
+
+export const UX05_PACKET_REQUIREMENT_ID: 'UX-05';
+export const INTEGRATED_VISITOR_SHELL_ID: string;
+export const SHELL_REALMS: readonly ['home', 'campus', 'gallery'];
+export function createIntegratedVisitorShell(input?: { ownerId?: string; campusSlug?: string; now?: string }): Record<string, unknown>;
+export function startIntegratedVisitorShell(session: Record<string, unknown>, input?: { actorId?: string; now?: string }): Record<string, unknown>;
+export function grantIntegratedHomeLiving(session: Record<string, unknown>, input?: { ownerId?: string; visitorId?: string; now?: string }): Record<string, unknown>;
+export function grantIntegratedCampusCommons(session: Record<string, unknown>, input?: { ownerId?: string; visitorId?: string; now?: string }): Record<string, unknown>;
+export function grantIntegratedGalleryCommons(session: Record<string, unknown>, input?: { ownerId?: string; visitorId?: string; now?: string }): Record<string, unknown>;
+export function transitionIntegratedRealm(session: Record<string, unknown>, input?: { actorId?: string; toRealm?: string; recordHistory?: boolean; now?: string }): Record<string, unknown>;
+export function navigateIntegratedPlace(session: Record<string, unknown>, input?: { actorId?: string; placeId?: string; recordHistory?: boolean; now?: string }): Record<string, unknown>;
+export function goBackIntegratedShell(session: Record<string, unknown>, input?: { actorId?: string; now?: string }): Record<string, unknown>;
+export function startIntegratedWaikeLearnerSession(session: Record<string, unknown>, input?: Record<string, unknown>): Record<string, unknown>;
+export function saveIntegratedWaikeLearnerSession(session: Record<string, unknown>, input?: Record<string, unknown>): Record<string, unknown>;
+export function returnIntegratedWaikeLearnerSession(session: Record<string, unknown>, input?: Record<string, unknown>): Record<string, unknown>;
+export function resumeIntegratedWaikeLearnerSession(session: Record<string, unknown>, serialized: string | Record<string, unknown>, input?: Record<string, unknown>): Record<string, unknown>;
+export function browseIntegratedGalleryWing(session: Record<string, unknown>, input?: Record<string, unknown>): Record<string, unknown>;
+export function saveIntegratedVisitorShell(session: Record<string, unknown>, input?: { now?: string }): Record<string, unknown>;
+export function resumeIntegratedVisitorShell(serialized: string | Record<string, unknown>, input?: { actorId?: string; now?: string }): Record<string, unknown>;
