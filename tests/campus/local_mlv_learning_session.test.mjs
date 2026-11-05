@@ -154,6 +154,8 @@ describe('MLV local hosted WAIKE learning session', () => {
     assert.equal(submitted.body.assignment_progress.submission.submitted_at, NOW);
     assert.equal(submitted.body.assignment_progress.phase, 'submitted');
     assert.equal(submitted.body.instructor_feedback, null);
+    assert.equal(submitted.body.instructor_assessment, null);
+    assert.equal(submitted.body.assessment_score, null);
     assert.equal(submitted.body.grades, null);
 
     const instructorSignIn = await post(baseUrl, '/api/v1/mlv/local-learning/sign-in', {
@@ -173,6 +175,31 @@ describe('MLV local hosted WAIKE learning session', () => {
     assert.equal(feedback.body.instructor_feedback.text, feedbackText);
     assert.equal(feedback.body.instructor_feedback.instructor_id, INSTRUCTOR);
     assert.equal(feedback.body.grades, null);
+
+    const assessmentScore = 87;
+    const assessmentNote = 'Solid netlist structure; tighten ground naming next pass.';
+    const assessment = await post(baseUrl, '/api/v1/mlv/local-learning/assignments/instructor-assessment', {
+      targetLearnerId: OWNER,
+      assignmentId: 'a01',
+      score: assessmentScore,
+      note: assessmentNote,
+      now: NOW,
+    }, instructorSignIn.body.token);
+    assert.equal(assessment.status, 200);
+    assert.equal(assessment.body.assessment_score, assessmentScore);
+    assert.equal(assessment.body.instructor_assessment.note, assessmentNote);
+    assert.equal(assessment.body.instructor_assessment.instructor_id, INSTRUCTOR);
+    assert.equal(assessment.body.grades, null);
+    assert.equal(assessment.body.progress_pct, null);
+
+    const ownerScore = await get(
+      baseUrl,
+      '/api/v1/mlv/local-learning/assignments/progress?assignmentId=a01',
+      token,
+    );
+    assert.equal(ownerScore.body.assessment_score, assessmentScore);
+    assert.equal(ownerScore.body.instructor_assessment.note, assessmentNote);
+    assert.equal(ownerScore.body.grades, null);
 
     await closeServer(server);
     server = null;
@@ -210,7 +237,20 @@ describe('MLV local hosted WAIKE learning session', () => {
     assert.equal(progress.body.assignment_progress.draft, draft);
     assert.equal(progress.body.assignment_progress.submission.submitted_at, NOW);
     assert.equal(progress.body.instructor_feedback.text, feedbackText);
+    assert.equal(progress.body.assessment_score, assessmentScore);
+    assert.equal(progress.body.instructor_assessment.note, assessmentNote);
+    assert.equal(progress.body.grades, null);
+    assert.equal(progress.body.progress_pct, null);
     assert.equal(progress.body.live_endpoint_called, false);
+
+    const lessonAfterScore = await get(
+      restarted.baseUrl,
+      '/api/v1/mlv/local-learning/lessons/body?lessonId=w01',
+      token2,
+    );
+    assert.equal(lessonAfterScore.body.lesson_completed, null);
+    assert.equal(enrollment.body.track_enrollment.progress_pct, null);
+    assert.equal(enrollment.body.track_enrollment.grades, null);
 
     const noAuthEnrollment = await get(restarted.baseUrl, '/api/v1/mlv/local-learning/enrollment', null);
     assert.equal(noAuthEnrollment.status, 403);
@@ -245,6 +285,8 @@ describe('MLV local hosted WAIKE learning session', () => {
     assert.equal(visitorProgress.status, 200);
     assert.equal(visitorProgress.body.assignment_progress, null);
     assert.equal(visitorProgress.body.instructor_feedback, null);
+    assert.equal(visitorProgress.body.assessment_score, null);
+    assert.equal(visitorProgress.body.instructor_assessment, null);
 
     const visitorEnrollment = await get(restarted.baseUrl, '/api/v1/mlv/local-learning/enrollment', visitorSignIn.body.token);
     assert.equal(visitorEnrollment.status, 200);

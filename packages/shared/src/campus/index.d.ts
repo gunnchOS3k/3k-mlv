@@ -401,6 +401,7 @@ export class LocalMlvLearningHost {
   readLessonBody(token: string, input: { lessonId?: string }): Record<string, unknown>;
   submitAssignment(token: string, input: { assignmentId?: string; draft?: string; now?: string }): Record<string, unknown>;
   writeInstructorFeedback(token: string, input: { targetLearnerId?: string; assignmentId?: string; feedback?: string; now?: string }): Record<string, unknown>;
+  writeInstructorAssessment(token: string, input: { targetLearnerId?: string; assignmentId?: string; score?: number; note?: string; now?: string }): Record<string, unknown>;
   readAssignmentProgress(token: string, input: { assignmentId?: string; requesterId?: string }): Record<string, unknown>;
   reloadAfterRestart(token: string, input?: { now?: string }): Record<string, unknown>;
 }

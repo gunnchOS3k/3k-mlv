@@ -154,6 +154,18 @@ export function createLocalMlvLearningHttpServer(host) {
         sendJson(res, result.ok ? 200 : 403, result);
         return;
       }
+      if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/assignments/instructor-assessment') {
+        const body = await readJson(req);
+        const result = host.writeInstructorAssessment(token, {
+          targetLearnerId: body.targetLearnerId,
+          assignmentId: body.assignmentId,
+          score: body.score,
+          note: body.note,
+          now: body.now,
+        });
+        sendJson(res, result.ok ? 200 : 403, result);
+        return;
+      }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/reload') {
         const body = await readJson(req);
         const result = host.reloadAfterRestart(token, { now: body.now });
