@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it, after } from 'node:test';
@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   LOCAL_MLV_ASSIGNMENT_PROGRESS_SCHEMA,
+  LOCAL_MLV_TRACK_ENROLLMENT_SCHEMA,
   LOCAL_MLV_LEARNING_HOST_ID,
   WAIKE_CONSUMER_SUMMARY_ENDPOINT,
   WAIKE_SOURCE_TIP,
@@ -20,6 +21,7 @@ import { startLocalMlvLearningServer } from '../../packages/shared/src/campus/lo
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const OWNER = 'owner-learning-1';
 const VISITOR = 'visitor-learning-2';
+const INSTRUCTOR = 'instructor-learning-3';
 const NOW = '2026-11-05T04:40:00.000Z';
 const LOCAL_SECRET = 'local-dev-only';
 const WAIKE_OPS_ROOT = resolveWaikeOpsRoot(REPO_ROOT);
@@ -94,8 +96,18 @@ describe('MLV local hosted WAIKE learning session', () => {
     }, token);
     assert.equal(track.status, 200);
     assert.equal(track.body.catalog_track_id, 'HARDWARE_ENGINEERING');
+    assert.equal(track.body.track_enrollment.schema, LOCAL_MLV_TRACK_ENROLLMENT_SCHEMA);
+    assert.equal(track.body.track_enrollment.grades, null);
     assert.equal(track.body.grades, null);
     assert.equal(track.body.progress_pct, null);
+
+    const catalog = await get(baseUrl, '/api/v1/mlv/local-learning/track/catalog', token);
+    assert.equal(catalog.status, 200);
+    assert.equal(catalog.body.catalog_track_id, 'HARDWARE_ENGINEERING');
+    assert.equal(catalog.body.assignment_ids.includes('a01'), true);
+    assert.equal(catalog.body.lesson_ids.includes('w01'), true);
+    assert.equal(catalog.body.empty_assignment_catalog, false);
+    assert.equal(catalog.body.empty_lesson_catalog, false);
 
     const started = await post(baseUrl, '/api/v1/mlv/local-learning/assignments/start', {
       assignmentId: 'a01',
@@ -114,7 +126,37 @@ describe('MLV local hosted WAIKE learning session', () => {
     assert.equal(saved.status, 200);
     assert.equal(saved.body.assignment_progress.draft, draft);
     assert.equal(saved.body.assignment_progress.phase, 'saved');
+    assert.equal(saved.body.assignment_progress.instructor_feedback, null);
     assert.equal(saved.body.learner_session_phase, 'saved');
+
+    const submitted = await post(baseUrl, '/api/v1/mlv/local-learning/assignments/submit', {
+      assignmentId: 'a01',
+      now: NOW,
+    }, token);
+    assert.equal(submitted.status, 200);
+    assert.equal(submitted.body.assignment_progress.submission.text, draft);
+    assert.equal(submitted.body.assignment_progress.submission.submitted_at, NOW);
+    assert.equal(submitted.body.assignment_progress.phase, 'submitted');
+    assert.equal(submitted.body.instructor_feedback, null);
+    assert.equal(submitted.body.grades, null);
+
+    const instructorSignIn = await post(baseUrl, '/api/v1/mlv/local-learning/sign-in', {
+      learnerId: INSTRUCTOR,
+      localSecret: LOCAL_SECRET,
+      now: NOW,
+    });
+    assert.equal(instructorSignIn.status, 200);
+    const feedbackText = 'Check your SPICE ground reference — local instructor note only.';
+    const feedback = await post(baseUrl, '/api/v1/mlv/local-learning/assignments/instructor-feedback', {
+      targetLearnerId: OWNER,
+      assignmentId: 'a01',
+      feedback: feedbackText,
+      now: NOW,
+    }, instructorSignIn.body.token);
+    assert.equal(feedback.status, 200);
+    assert.equal(feedback.body.instructor_feedback.text, feedbackText);
+    assert.equal(feedback.body.instructor_feedback.instructor_id, INSTRUCTOR);
+    assert.equal(feedback.body.grades, null);
 
     await closeServer(server);
     server = null;
@@ -137,6 +179,11 @@ describe('MLV local hosted WAIKE learning session', () => {
     const reloaded = await post(restarted.baseUrl, '/api/v1/mlv/local-learning/reload', { now: NOW }, token2);
     assert.equal(reloaded.status, 200);
     assert.equal(reloaded.body.shell_saved, true);
+    assert.equal(reloaded.body.track_enrollment.catalog_track_id, 'HARDWARE_ENGINEERING');
+
+    const enrollment = await get(restarted.baseUrl, '/api/v1/mlv/local-learning/enrollment', token2);
+    assert.equal(enrollment.status, 200);
+    assert.equal(enrollment.body.track_enrollment.schema, LOCAL_MLV_TRACK_ENROLLMENT_SCHEMA);
 
     const progress = await get(
       restarted.baseUrl,
@@ -145,7 +192,12 @@ describe('MLV local hosted WAIKE learning session', () => {
     );
     assert.equal(progress.status, 200);
     assert.equal(progress.body.assignment_progress.draft, draft);
+    assert.equal(progress.body.assignment_progress.submission.submitted_at, NOW);
+    assert.equal(progress.body.instructor_feedback.text, feedbackText);
     assert.equal(progress.body.live_endpoint_called, false);
+
+    const noAuthEnrollment = await get(restarted.baseUrl, '/api/v1/mlv/local-learning/enrollment', null);
+    assert.equal(noAuthEnrollment.status, 403);
 
     const noAuth = await get(
       restarted.baseUrl,
@@ -168,12 +220,65 @@ describe('MLV local hosted WAIKE learning session', () => {
     );
     assert.equal(visitorProgress.status, 200);
     assert.equal(visitorProgress.body.assignment_progress, null);
+    assert.equal(visitorProgress.body.instructor_feedback, null);
+
+    const visitorEnrollment = await get(restarted.baseUrl, '/api/v1/mlv/local-learning/enrollment', visitorSignIn.body.token);
+    assert.equal(visitorEnrollment.status, 200);
+    assert.equal(visitorEnrollment.body.track_enrollment, null);
 
     await closeServer(restarted.server);
     restarted = null;
     } finally {
       await closeServer(server);
       if (restarted?.server) await closeServer(restarted.server);
+    }
+  });
+
+  it('reports an empty assignment catalog when the on-disk course folder is missing', async () => {
+    const offlineOps = mkdtempSync(join(tmpdir(), 'mlv-waike-offline-'));
+    const offlineStore = mkdtempSync(join(tmpdir(), 'mlv-learning-offline-'));
+    const courseDir = join(offlineOps, 'curriculum/digital_rc/HARDWARE_ENGINEERING');
+    mkdirSync(courseDir, { recursive: true });
+    writeFileSync(join(offlineOps, 'curriculum/digital_rc/.keep'), '', 'utf8');
+    if (!existsSync(join(offlineOps, 'curriculum/digital_rc'))) {
+      throw new Error('offline fixture failed');
+    }
+    const host = createLocalMlvLearningHost({
+      repoRoot: REPO_ROOT,
+      storeDir: offlineStore,
+      waikeOpsRoot: offlineOps,
+      localSecret: LOCAL_SECRET,
+    });
+    let server;
+    try {
+      ({ server } = await startLocalMlvLearningServer(host, { port: 0 }));
+      const baseUrl = `http://127.0.0.1:${server.address().port}`;
+      const signedIn = await post(baseUrl, '/api/v1/mlv/local-learning/sign-in', {
+        learnerId: 'offline-owner',
+        localSecret: LOCAL_SECRET,
+        campusSlug: 'gary',
+        now: NOW,
+      });
+      const token = signedIn.body.token;
+      await post(baseUrl, '/api/v1/mlv/local-learning/my-waike/walk', { now: NOW }, token);
+      await post(baseUrl, '/api/v1/mlv/local-learning/waike/start-track', {
+        catalogTrackId: 'HARDWARE_ENGINEERING',
+        now: NOW,
+      }, token);
+      const catalog = await get(baseUrl, '/api/v1/mlv/local-learning/track/catalog', token);
+      assert.equal(catalog.status, 200);
+      assert.equal(catalog.body.empty_assignment_catalog, true);
+      assert.equal(catalog.body.assignment_ids.length, 0);
+      const started = await post(baseUrl, '/api/v1/mlv/local-learning/assignments/start', {
+        assignmentId: 'a01',
+        now: NOW,
+      }, token);
+      assert.equal(started.status, 200);
+      assert.equal(started.body.reason, 'empty_assignment_catalog');
+    } finally {
+      await closeServer(server);
+      rmSync(offlineOps, { recursive: true, force: true });
+      rmSync(offlineStore, { recursive: true, force: true });
     }
   });
 });

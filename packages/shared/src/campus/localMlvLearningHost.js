@@ -34,6 +34,7 @@ import {
 export const LOCAL_MLV_LEARNING_HOST_ID = 'mlv.local.learning_host';
 export const LOCAL_MLV_LEARNING_STORE_SCHEMA = 'mlv.local.learning_host_store/v1';
 export const LOCAL_MLV_ASSIGNMENT_PROGRESS_SCHEMA = 'mlv.waike.assignment_progress/v1';
+export const LOCAL_MLV_TRACK_ENROLLMENT_SCHEMA = 'mlv.waike.track_enrollment/v1';
 export const LOCAL_MLV_LEARNING_DEFAULT_PORT = 3929;
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
@@ -111,6 +112,36 @@ export function listWaikeAssignments(waikeOpsRoot, digitalRcCourseId) {
     assignment_count: assignmentIds.length,
     waike_source_tip: WAIKE_SOURCE_TIP,
     empty_assignment_catalog: assignmentIds.length === 0,
+  });
+}
+
+export function listWaikeLessons(waikeOpsRoot, digitalRcCourseId) {
+  if (!waikeOpsRoot || !digitalRcCourseId) {
+    return boundary({ ok: false, reason: 'waike_source_unconfigured' });
+  }
+  const weeksDir = join(waikeOpsRoot, 'curriculum/digital_rc', digitalRcCourseId, 'weeks');
+  if (!existsSync(weeksDir)) {
+    return boundary({
+      ok: true,
+      reason: null,
+      digital_rc_course_id: digitalRcCourseId,
+      lesson_ids: [],
+      lesson_count: 0,
+      waike_source_tip: WAIKE_SOURCE_TIP,
+      empty_lesson_catalog: true,
+    });
+  }
+  const lessonIds = readdirSync(weeksDir)
+    .filter((name) => existsSync(join(weeksDir, name, 'lesson.md')))
+    .sort();
+  return boundary({
+    ok: true,
+    reason: null,
+    digital_rc_course_id: digitalRcCourseId,
+    lesson_ids: lessonIds,
+    lesson_count: lessonIds.length,
+    waike_source_tip: WAIKE_SOURCE_TIP,
+    empty_lesson_catalog: lessonIds.length === 0,
   });
 }
 
@@ -196,6 +227,7 @@ export class LocalMlvLearningHost {
         campus_slug: campusSlug,
         shell: started.session,
         assignment_progress: {},
+        track_enrollment: null,
         waike_ops_root: this.waikeOpsRoot,
         waike_source_tip: WAIKE_SOURCE_TIP,
         token_hash: null,
@@ -277,12 +309,24 @@ export class LocalMlvLearningHost {
     });
     if (!started.ok) return boundary({ ...started, session: undefined });
     auth.record.shell = started.session;
+    const enrollment = {
+      schema: LOCAL_MLV_TRACK_ENROLLMENT_SCHEMA,
+      catalog_track_id: catalogTrackId,
+      digital_rc_course_id: started.learner_session.digital_rc_course_id,
+      learner_id: auth.record.learner_id,
+      enrolled_at: now,
+      waike_source_tip: WAIKE_SOURCE_TIP,
+      grades: null,
+      progress_pct: null,
+    };
+    auth.record.track_enrollment = enrollment;
     this.persist(auth.record, now);
     return boundary({
       ok: true,
       reason: null,
       learner_id: auth.record.learner_id,
       catalog_track_id: catalogTrackId,
+      track_enrollment: enrollment,
       learner_session: started.learner_session,
       grades: null,
       progress_pct: null,
@@ -336,6 +380,8 @@ export class LocalMlvLearningHost {
       progress_pct: null,
       started_at: now,
       saved_at: null,
+      submission: null,
+      instructor_feedback: null,
     };
     auth.record.assignment_progress[key] = progress;
     this.persist(auth.record, now);
@@ -384,6 +430,132 @@ export class LocalMlvLearningHost {
     });
   }
 
+  readTrackEnrollment(token, { requesterId }) {
+    const auth = this.requireLearner(token);
+    if (!auth.ok) return auth;
+    if (requesterId && requesterId !== auth.record.learner_id) {
+      return boundary({ ok: false, reason: 'owner_required', learner_id: auth.record.learner_id });
+    }
+    return boundary({
+      ok: true,
+      reason: null,
+      learner_id: auth.record.learner_id,
+      track_enrollment: auth.record.track_enrollment ?? null,
+      grades: null,
+      progress_pct: null,
+    });
+  }
+
+  listTrackCatalog(token) {
+    const auth = this.requireLearner(token);
+    if (!auth.ok) return auth;
+    const enrollment = auth.record.track_enrollment;
+    const learnerSession = auth.record.shell?.campus?.learner_session;
+    const digitalRcCourseId = enrollment?.digital_rc_course_id
+      || learnerSession?.digital_rc_course_id;
+    if (!digitalRcCourseId) {
+      return boundary({ ok: false, reason: 'track_not_enrolled' });
+    }
+    const waikeOpsRoot = auth.record.waike_ops_root || this.waikeOpsRoot;
+    const lessons = listWaikeLessons(waikeOpsRoot, digitalRcCourseId);
+    if (!lessons.ok) return lessons;
+    const assignments = listWaikeAssignments(waikeOpsRoot, digitalRcCourseId);
+    if (!assignments.ok) return assignments;
+    return boundary({
+      ok: true,
+      reason: null,
+      learner_id: auth.record.learner_id,
+      catalog_track_id: enrollment?.catalog_track_id || learnerSession?.catalog_track_id || null,
+      digital_rc_course_id: digitalRcCourseId,
+      lesson_ids: lessons.lesson_ids,
+      assignment_ids: assignments.assignment_ids,
+      lesson_count: lessons.lesson_count,
+      assignment_count: assignments.assignment_count,
+      empty_lesson_catalog: lessons.empty_lesson_catalog,
+      empty_assignment_catalog: assignments.empty_assignment_catalog,
+      waike_source_tip: WAIKE_SOURCE_TIP,
+      grades: null,
+      progress_pct: null,
+    });
+  }
+
+  submitAssignment(token, { assignmentId, draft, now = new Date().toISOString() }) {
+    const auth = this.requireLearner(token);
+    if (!auth.ok) return auth;
+    const learnerSession = auth.record.shell?.campus?.learner_session;
+    if (!learnerSession) return boundary({ ok: false, reason: 'learner_session_not_open' });
+    const key = `${learnerSession.digital_rc_course_id}:${assignmentId}`;
+    const existing = auth.record.assignment_progress[key];
+    if (!existing) return boundary({ ok: false, reason: 'assignment_not_started', assignment_id: assignmentId });
+    const text = typeof draft === 'string' ? draft : existing.draft;
+    if (typeof text !== 'string' || text.length === 0) {
+      return boundary({ ok: false, reason: 'draft_required' });
+    }
+    existing.draft = text;
+    existing.submission = { text, submitted_at: now };
+    existing.phase = 'submitted';
+    existing.saved_at = existing.saved_at || now;
+    auth.record.assignment_progress[key] = existing;
+    this.persist(auth.record, now);
+    return boundary({
+      ok: true,
+      reason: null,
+      learner_id: auth.record.learner_id,
+      assignment_progress: existing,
+      grades: null,
+      progress_pct: null,
+      instructor_feedback: existing.instructor_feedback,
+    });
+  }
+
+  writeInstructorFeedback(token, {
+    targetLearnerId,
+    assignmentId,
+    feedback,
+    now = new Date().toISOString(),
+  }) {
+    const auth = this.requireLearner(token);
+    if (!auth.ok) return auth;
+    const instructorId = auth.record.learner_id;
+    if (!targetLearnerId || instructorId === targetLearnerId) {
+      return boundary({ ok: false, reason: 'instructor_actor_required' });
+    }
+    if (typeof feedback !== 'string' || feedback.length === 0) {
+      return boundary({ ok: false, reason: 'feedback_required' });
+    }
+    const targetRecord = this.store.read(targetLearnerId);
+    if (!targetRecord || targetRecord.schema !== LOCAL_MLV_LEARNING_STORE_SCHEMA) {
+      return boundary({ ok: false, reason: 'target_learner_not_found' });
+    }
+    const digitalRcCourseId = targetRecord.track_enrollment?.digital_rc_course_id
+      || targetRecord.shell?.campus?.learner_session?.digital_rc_course_id;
+    if (!digitalRcCourseId) {
+      return boundary({ ok: false, reason: 'target_not_enrolled' });
+    }
+    const key = `${digitalRcCourseId}:${assignmentId}`;
+    const existing = targetRecord.assignment_progress[key];
+    if (!existing) {
+      return boundary({ ok: false, reason: 'assignment_not_started', assignment_id: assignmentId });
+    }
+    existing.instructor_feedback = {
+      text: feedback,
+      instructor_id: instructorId,
+      written_at: now,
+    };
+    targetRecord.assignment_progress[key] = existing;
+    this.persist(targetRecord, now);
+    return boundary({
+      ok: true,
+      reason: null,
+      learner_id: targetLearnerId,
+      instructor_id: instructorId,
+      assignment_id: assignmentId,
+      instructor_feedback: existing.instructor_feedback,
+      grades: null,
+      progress_pct: null,
+    });
+  }
+
   readAssignmentProgress(token, { assignmentId, requesterId }) {
     const auth = this.requireLearner(token);
     if (!auth.ok) return auth;
@@ -405,6 +577,7 @@ export class LocalMlvLearningHost {
       reason: null,
       learner_id: auth.record.learner_id,
       assignment_progress: progress,
+      instructor_feedback: progress?.instructor_feedback ?? null,
       grades: null,
       progress_pct: null,
       live_endpoint_called: false,
@@ -433,6 +606,7 @@ export class LocalMlvLearningHost {
       ok: true,
       reason: null,
       learner_id: auth.record.learner_id,
+      track_enrollment: auth.record.track_enrollment ?? null,
       assignment_progress: auth.record.assignment_progress,
       learner_session: auth.record.shell?.campus?.learner_session ?? null,
       shell_saved: auth.record.shell?.saved === true,

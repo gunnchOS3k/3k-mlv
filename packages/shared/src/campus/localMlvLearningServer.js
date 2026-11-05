@@ -98,10 +98,42 @@ export function createLocalMlvLearningHttpServer(host) {
         sendJson(res, result.ok ? 200 : 403, result);
         return;
       }
+      if (req.method === 'GET' && url.pathname === '/api/v1/mlv/local-learning/enrollment') {
+        const requesterId = url.searchParams.get('requesterId');
+        const result = host.readTrackEnrollment(token, { requesterId });
+        sendJson(res, result.ok ? 200 : 403, result);
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/v1/mlv/local-learning/track/catalog') {
+        const result = host.listTrackCatalog(token);
+        sendJson(res, result.ok ? 200 : 403, result);
+        return;
+      }
       if (req.method === 'GET' && url.pathname === '/api/v1/mlv/local-learning/assignments/progress') {
         const assignmentId = url.searchParams.get('assignmentId');
         const requesterId = url.searchParams.get('requesterId');
         const result = host.readAssignmentProgress(token, { assignmentId, requesterId });
+        sendJson(res, result.ok ? 200 : 403, result);
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/assignments/submit') {
+        const body = await readJson(req);
+        const result = host.submitAssignment(token, {
+          assignmentId: body.assignmentId,
+          draft: body.draft,
+          now: body.now,
+        });
+        sendJson(res, result.ok ? 200 : 403, result);
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/assignments/instructor-feedback') {
+        const body = await readJson(req);
+        const result = host.writeInstructorFeedback(token, {
+          targetLearnerId: body.targetLearnerId,
+          assignmentId: body.assignmentId,
+          feedback: body.feedback,
+          now: body.now,
+        });
         sendJson(res, result.ok ? 200 : 403, result);
         return;
       }

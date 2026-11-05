@@ -376,11 +376,13 @@ export function resumeIntegratedVisitorShell(serialized: string | Record<string,
 export const LOCAL_MLV_LEARNING_HOST_ID: string;
 export const LOCAL_MLV_LEARNING_STORE_SCHEMA: string;
 export const LOCAL_MLV_ASSIGNMENT_PROGRESS_SCHEMA: string;
+export const LOCAL_MLV_TRACK_ENROLLMENT_SCHEMA: string;
 export const LOCAL_MLV_LEARNING_DEFAULT_PORT: number;
 export function resolveRepoRoot(input?: { repoRoot?: string }): string;
 export function resolveWaikeOpsRoot(repoRoot: string, override?: string): string | null;
 export function loadPathwayCrosswalk(repoRoot: string): Record<string, unknown>;
 export function listWaikeAssignments(waikeOpsRoot: string | null, digitalRcCourseId: string): Record<string, unknown>;
+export function listWaikeLessons(waikeOpsRoot: string | null, digitalRcCourseId: string): Record<string, unknown>;
 export class FileLearningSessionStore {
   constructor(storeDir: string);
   read(learnerId: string): Record<string, unknown> | null;
@@ -394,6 +396,10 @@ export class LocalMlvLearningHost {
   startLearnerTrack(token: string, input: { catalogTrackId?: string; now?: string }): Record<string, unknown>;
   startAssignment(token: string, input: { assignmentId?: string; now?: string }): Record<string, unknown>;
   saveAssignmentDraft(token: string, input: { assignmentId?: string; draft?: string; now?: string }): Record<string, unknown>;
+  readTrackEnrollment(token: string, input?: { requesterId?: string }): Record<string, unknown>;
+  listTrackCatalog(token: string): Record<string, unknown>;
+  submitAssignment(token: string, input: { assignmentId?: string; draft?: string; now?: string }): Record<string, unknown>;
+  writeInstructorFeedback(token: string, input: { targetLearnerId?: string; assignmentId?: string; feedback?: string; now?: string }): Record<string, unknown>;
   readAssignmentProgress(token: string, input: { assignmentId?: string; requesterId?: string }): Record<string, unknown>;
   reloadAfterRestart(token: string, input?: { now?: string }): Record<string, unknown>;
 }
