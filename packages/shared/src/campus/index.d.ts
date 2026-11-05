@@ -336,3 +336,20 @@ export function startWaikeLearnerSession(session: Record<string, unknown>, input
 export function saveWaikeLearnerSession(session: Record<string, unknown>, input?: Record<string, unknown>): Record<string, unknown>;
 export function returnFromWaikeLearnerSession(session: Record<string, unknown>, input?: Record<string, unknown>): Record<string, unknown>;
 export function resumeWaikeLearnerSession(session: Record<string, unknown>, serialized: string | Record<string, unknown>, input?: Record<string, unknown>): Record<string, unknown>;
+
+export const UX04_PACKET_REQUIREMENT_ID: 'UX-04';
+export const GALLERY_VISITOR_JOURNEY_ID: string;
+export const GALLERY_LOBBY: 'gallery-lobby';
+export const GALLERY_PUBLIC_WINGS: readonly ['gallery-local', 'gallery-institution', 'gallery-exchange', 'gallery-public'];
+export const GALLERY_MINE: 'gallery-mine';
+export function createGalleryShellSession(input?: { ownerId?: string; now?: string }): Record<string, unknown>;
+export function admitGalleryVisitor(session: Record<string, unknown>, input?: { ownerId?: string; visitorId?: string; now?: string }): Record<string, unknown>;
+export function enterGalleryPlace(session: Record<string, unknown>, input?: { actorId?: string; placeId?: string; bypassGrant?: boolean }): Record<string, unknown>;
+export function createGalleryDraft(session: Record<string, unknown>, input?: { actorId?: string; name?: string; mimeType?: string; body?: string; now?: string }): Record<string, unknown>;
+export function publishGalleryDraft(session: Record<string, unknown>, input?: { actorId?: string; assetId?: string; wing?: string; confirmed?: boolean; now?: string }): Record<string, unknown>;
+export function browseGalleryWing(session: Record<string, unknown>, input?: { actorId?: string; wingId?: string }): Record<string, unknown>;
+export function readMyGalleryAssets(session: Record<string, unknown>, input?: { actorId?: string }): Record<string, unknown>;
+export function saveGallerySession(session: Record<string, unknown>, input?: { now?: string }): Record<string, unknown>;
+export function resumeGallerySession(serialized: string | Record<string, unknown>, input?: { actorId?: string; now?: string }): Record<string, unknown>;
+export function revokeGalleryVisit(session: Record<string, unknown>, input?: { ownerId?: string; visitorId?: string; now?: string }): Record<string, unknown>;
+export function leaveGallery(session: Record<string, unknown>, input?: { actorId?: string; now?: string }): Record<string, unknown>;
