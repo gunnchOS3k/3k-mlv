@@ -226,6 +226,22 @@ export function createLocalMlvLearningHttpServer(host) {
         sendJson(res, status, result);
         return;
       }
+      if (req.method === 'GET' && url.pathname === '/api/v1/mlv/local-learning/gradebook/track') {
+        const requesterId = url.searchParams.get('requesterId');
+        const targetLearnerId = url.searchParams.get('targetLearnerId');
+        const result = host.readTrackGradebook(token, { requesterId, targetLearnerId });
+        if (result.ok) {
+          sendJson(res, 200, result);
+          return;
+        }
+        const status = result.reason === 'auth_required' || result.reason === 'session_not_found'
+          || result.reason === 'track_not_enrolled' || result.reason === 'owner_required'
+          || result.reason === 'instructor_assessment_view_denied'
+          ? 403
+          : 403;
+        sendJson(res, status, result);
+        return;
+      }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/reload') {
         const body = await readJson(req);
         const result = host.reloadAfterRestart(token, { now: body.now });

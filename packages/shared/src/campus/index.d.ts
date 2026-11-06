@@ -378,7 +378,12 @@ export const LOCAL_MLV_LEARNING_STORE_SCHEMA: string;
 export const LOCAL_MLV_ASSIGNMENT_PROGRESS_SCHEMA: string;
 export const LOCAL_MLV_TRACK_ENROLLMENT_SCHEMA: string;
 export const LOCAL_MLV_GRADEBOOK_ROW_SCHEMA: string;
+export const LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID: string;
 export const LOCAL_MLV_LEARNING_DEFAULT_PORT: number;
+export function listSubmittedTrackAssignmentProgress(
+  record: Record<string, unknown>,
+  digitalRcCourseId: string,
+): Record<string, unknown>[];
 export function deriveGradebookRow(input: {
   learnerId: string;
   assignmentId: string;
@@ -413,6 +418,7 @@ export class LocalMlvLearningHost {
   readInstructorAssessmentView(token: string, input: { targetLearnerId?: string; assignmentId?: string }): Record<string, unknown>;
   correctInstructorAssessment(token: string, input: { targetLearnerId?: string; assignmentId?: string; score?: number; note?: string; now?: string }): Record<string, unknown>;
   readGradebookRow(token: string, input: { assignmentId?: string; requesterId?: string }): Record<string, unknown>;
+  readTrackGradebook(token: string, input?: { requesterId?: string; targetLearnerId?: string }): Record<string, unknown>;
   reloadAfterRestart(token: string, input?: { now?: string }): Record<string, unknown>;
 }
 export function createLocalMlvLearningHost(options?: Record<string, unknown>): LocalMlvLearningHost;

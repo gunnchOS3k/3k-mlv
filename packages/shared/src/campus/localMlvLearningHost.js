@@ -36,6 +36,7 @@ export const LOCAL_MLV_LEARNING_STORE_SCHEMA = 'mlv.local.learning_host_store/v1
 export const LOCAL_MLV_ASSIGNMENT_PROGRESS_SCHEMA = 'mlv.waike.assignment_progress/v1';
 export const LOCAL_MLV_TRACK_ENROLLMENT_SCHEMA = 'mlv.waike.track_enrollment/v1';
 export const LOCAL_MLV_GRADEBOOK_ROW_SCHEMA = 'mlv.waike.gradebook_row/v1';
+export const LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID = 'HARDWARE_ENGINEERING';
 export const LOCAL_MLV_LEARNING_DEFAULT_PORT = 3929;
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
@@ -175,6 +176,19 @@ function learnerStorePath(storeDir, learnerId) {
   return join(storeDir, `${learnerId}.json`);
 }
 
+export function listSubmittedTrackAssignmentProgress(record, digitalRcCourseId) {
+  if (!record?.assignment_progress || !digitalRcCourseId) return [];
+  return Object.values(record.assignment_progress)
+    .filter(
+      (progress) => progress
+        && progress.digital_rc_course_id === digitalRcCourseId
+        && progress.catalog_track_id === LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID
+        && progress.phase === 'submitted'
+        && progress.submission,
+    )
+    .sort((left, right) => String(left.assignment_id).localeCompare(String(right.assignment_id)));
+}
+
 export function deriveGradebookRow({ learnerId, assignmentId, progress }) {
   if (!progress) return null;
   const row = {
@@ -258,6 +272,27 @@ export class LocalMlvLearningHost {
     if (!existingAssessment) return false;
     if (actorId === existingAssessment.instructor_id) return true;
     return this.authorizedAssessmentCorrectors.includes(actorId);
+  }
+
+  instructorMayViewLearnerTrackGradebook(actorId, targetRecord) {
+    if (!targetRecord || actorId === targetRecord.learner_id) return false;
+    for (const progress of Object.values(targetRecord.assignment_progress || {})) {
+      if (!progress) continue;
+      if (progress.instructor_feedback?.instructor_id === actorId) return true;
+      if (
+        progress.instructor_assessment
+        && this.instructorMayCorrectAssessment(actorId, progress.instructor_assessment)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  catalogTrackIdForRecord(record) {
+    return record.track_enrollment?.catalog_track_id
+      || record.shell?.campus?.learner_session?.catalog_track_id
+      || null;
   }
 
   issueToken(learnerId) {
@@ -913,6 +948,59 @@ export class LocalMlvLearningHost {
       learner_id: auth.record.learner_id,
       assignment_id: assignmentId,
       gradebook_row: gradebookRow,
+      grades: null,
+      progress_pct: null,
+      lesson_completed: null,
+      gradebook_written: false,
+    });
+  }
+
+  readTrackGradebook(token, { requesterId, targetLearnerId }) {
+    const auth = this.requireLearner(token);
+    if (!auth.ok) return auth;
+    const actorId = auth.record.learner_id;
+    if (requesterId && requesterId !== actorId) {
+      return boundary({ ok: false, reason: 'owner_required', learner_id: actorId });
+    }
+    const resolvedTargetId = targetLearnerId || actorId;
+    let targetRecord;
+    if (resolvedTargetId === actorId) {
+      targetRecord = auth.record;
+    } else {
+      targetRecord = this.store.read(resolvedTargetId);
+      if (!targetRecord || targetRecord.schema !== LOCAL_MLV_LEARNING_STORE_SCHEMA) {
+        return boundary({ ok: false, reason: 'target_learner_not_found' });
+      }
+      if (!this.instructorMayViewLearnerTrackGradebook(actorId, targetRecord)) {
+        return boundary({ ok: false, reason: 'instructor_assessment_view_denied' });
+      }
+    }
+    if (this.catalogTrackIdForRecord(targetRecord) !== LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID) {
+      return boundary({ ok: false, reason: 'track_not_enrolled' });
+    }
+    const digitalRcCourseId = this.digitalRcCourseIdForRecord(targetRecord);
+    if (!digitalRcCourseId) {
+      return boundary({ ok: false, reason: 'track_not_enrolled' });
+    }
+    const submitted = listSubmittedTrackAssignmentProgress(targetRecord, digitalRcCourseId);
+    const gradebookRows = submitted.map((progress) => ({
+      assignment_id: progress.assignment_id,
+      submission: progress.submission,
+      instructor_assessment: progress.instructor_assessment ?? null,
+      assessment_score: progress.instructor_assessment?.score ?? null,
+      gradebook_row: deriveGradebookRow({
+        learnerId: targetRecord.learner_id,
+        assignmentId: progress.assignment_id,
+        progress,
+      }),
+    }));
+    return boundary({
+      ok: true,
+      reason: null,
+      learner_id: targetRecord.learner_id,
+      catalog_track_id: LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID,
+      digital_rc_course_id: digitalRcCourseId,
+      gradebook_rows: gradebookRows,
       grades: null,
       progress_pct: null,
       lesson_completed: null,
