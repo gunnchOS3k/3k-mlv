@@ -143,6 +143,17 @@ export function createLocalMlvLearningHttpServer(host) {
         sendJson(res, result.ok ? 200 : 403, result);
         return;
       }
+      if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/assignments/return') {
+        const body = await readJson(req);
+        const result = host.returnAssignmentForRevision(token, {
+          targetLearnerId: body.targetLearnerId,
+          assignmentId: body.assignmentId,
+          note: body.note,
+          now: body.now,
+        });
+        sendJson(res, result.ok ? 200 : 403, result);
+        return;
+      }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/assignments/instructor-feedback') {
         const body = await readJson(req);
         const result = host.writeInstructorFeedback(token, {

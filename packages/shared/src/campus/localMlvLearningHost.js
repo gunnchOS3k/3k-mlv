@@ -508,9 +508,26 @@ export class LocalMlvLearningHost {
     const existing = auth.record.assignment_progress[key];
     if (!existing) return boundary({ ok: false, reason: 'assignment_not_started', assignment_id: assignmentId });
     if (typeof draft !== 'string') return boundary({ ok: false, reason: 'draft_required' });
+    if (existing.phase === 'submitted' && existing.revision_request?.status !== 'open') {
+      return boundary({
+        ok: false,
+        reason: 'revision_return_required',
+        assignment_id: assignmentId,
+        submission: existing.submission ?? null,
+        grades: null,
+        progress_pct: null,
+        lesson_completed: null,
+        full_18_accepted: false,
+      });
+    }
+    const revising = existing.revision_request?.status === 'open';
     existing.draft = draft;
-    existing.phase = 'saved';
-    existing.saved_at = now;
+    if (revising) {
+      existing.revision_request.draft_saved_at = now;
+    } else {
+      existing.phase = 'saved';
+      existing.saved_at = now;
+    }
     auth.record.assignment_progress[key] = existing;
 
     const savedLearner = saveIntegratedWaikeLearnerSession(auth.record.shell, {
@@ -531,6 +548,7 @@ export class LocalMlvLearningHost {
       learner_session_phase: auth.record.shell?.campus?.learner_session?.phase ?? null,
       grades: null,
       progress_pct: null,
+      lesson_completed: null,
     });
   }
 
@@ -629,12 +647,45 @@ export class LocalMlvLearningHost {
     const key = `${learnerSession.digital_rc_course_id}:${assignmentId}`;
     const existing = auth.record.assignment_progress[key];
     if (!existing) return boundary({ ok: false, reason: 'assignment_not_started', assignment_id: assignmentId });
+    const revisionOpen = existing.revision_request?.status === 'open';
+    if (existing.phase === 'submitted' && !revisionOpen) {
+      return boundary({
+        ok: false,
+        reason: 'revision_return_required',
+        assignment_id: assignmentId,
+        grades: null,
+        progress_pct: null,
+        lesson_completed: null,
+        full_18_accepted: false,
+      });
+    }
     const text = typeof draft === 'string' ? draft : existing.draft;
     if (typeof text !== 'string' || text.length === 0) {
       return boundary({ ok: false, reason: 'draft_required' });
     }
+    if (revisionOpen && text === existing.submission?.text) {
+      return boundary({
+        ok: false,
+        reason: 'revision_draft_required',
+        assignment_id: assignmentId,
+        grades: null,
+        progress_pct: null,
+        lesson_completed: null,
+        full_18_accepted: false,
+      });
+    }
+    if (revisionOpen) {
+      existing.prior_submission = existing.submission;
+      existing.revision_request = {
+        ...existing.revision_request,
+        status: 'resubmitted',
+        resubmitted_at: now,
+      };
+    }
     existing.draft = text;
-    existing.submission = { text, submitted_at: now };
+    existing.submission = revisionOpen
+      ? { text, submitted_at: now, revises_submitted_at: existing.prior_submission?.submitted_at ?? null }
+      : { text, submitted_at: now };
     existing.phase = 'submitted';
     existing.saved_at = existing.saved_at || now;
     auth.record.assignment_progress[key] = existing;
@@ -646,6 +697,7 @@ export class LocalMlvLearningHost {
       assignment_progress: existing,
       grades: null,
       progress_pct: null,
+      lesson_completed: null,
       instructor_feedback: existing.instructor_feedback,
       instructor_assessment: existing.instructor_assessment,
       assessment_score: existing.instructor_assessment?.score ?? null,
@@ -736,6 +788,17 @@ export class LocalMlvLearningHost {
     if (existing.phase !== 'submitted' || !existing.submission) {
       return boundary({ ok: false, reason: 'submission_required', assignment_id: assignmentId });
     }
+    if (existing.revision_request?.status === 'open') {
+      return boundary({
+        ok: false,
+        reason: 'revision_open',
+        assignment_id: assignmentId,
+        grades: null,
+        progress_pct: null,
+        lesson_completed: null,
+        full_18_accepted: false,
+      });
+    }
     if (existing.instructor_assessment) {
       return boundary({ ok: false, reason: 'assessment_already_recorded', assignment_id: assignmentId });
     }
@@ -759,6 +822,134 @@ export class LocalMlvLearningHost {
       assessment_score: score,
       grades: null,
       progress_pct: null,
+      lesson_completed: null,
+    });
+  }
+
+  returnAssignmentForRevision(token, {
+    targetLearnerId,
+    assignmentId,
+    note,
+    now = new Date().toISOString(),
+  }) {
+    const auth = this.requireLearner(token);
+    if (!auth.ok) return auth;
+    const instructorId = auth.record.learner_id;
+    if (!targetLearnerId || instructorId === targetLearnerId) {
+      return boundary({
+        ok: false,
+        reason: 'instructor_actor_required',
+        grades: null,
+        progress_pct: null,
+        lesson_completed: null,
+        full_18_accepted: false,
+      });
+    }
+    if (typeof note !== 'string' || note.length === 0) {
+      return boundary({
+        ok: false,
+        reason: 'revision_note_required',
+        grades: null,
+        progress_pct: null,
+        lesson_completed: null,
+        full_18_accepted: false,
+      });
+    }
+    const targetRecord = this.store.read(targetLearnerId);
+    if (!targetRecord || targetRecord.schema !== LOCAL_MLV_LEARNING_STORE_SCHEMA) {
+      return boundary({
+        ok: false,
+        reason: 'target_learner_not_found',
+        grades: null,
+        progress_pct: null,
+        lesson_completed: null,
+        full_18_accepted: false,
+      });
+    }
+    const digitalRcCourseId = targetRecord.track_enrollment?.digital_rc_course_id
+      || targetRecord.shell?.campus?.learner_session?.digital_rc_course_id;
+    if (!digitalRcCourseId) {
+      return boundary({
+        ok: false,
+        reason: 'target_not_enrolled',
+        grades: null,
+        progress_pct: null,
+        lesson_completed: null,
+        full_18_accepted: false,
+      });
+    }
+    const key = `${digitalRcCourseId}:${assignmentId}`;
+    const existing = targetRecord.assignment_progress[key];
+    if (!existing || existing.phase !== 'submitted' || !existing.submission) {
+      return boundary({
+        ok: false,
+        reason: 'submission_required',
+        assignment_id: assignmentId,
+        grades: null,
+        progress_pct: null,
+        lesson_completed: null,
+        full_18_accepted: false,
+      });
+    }
+    if (existing.instructor_feedback?.instructor_id !== instructorId) {
+      return boundary({
+        ok: false,
+        reason: 'instructor_return_denied',
+        assignment_id: assignmentId,
+        grades: null,
+        progress_pct: null,
+        lesson_completed: null,
+        full_18_accepted: false,
+      });
+    }
+    if (existing.instructor_assessment) {
+      return boundary({
+        ok: false,
+        reason: 'assessment_already_recorded',
+        assignment_id: assignmentId,
+        grades: null,
+        progress_pct: null,
+        lesson_completed: null,
+        full_18_accepted: false,
+      });
+    }
+    if (existing.revision_request?.status === 'open') {
+      return boundary({
+        ok: false,
+        reason: 'revision_already_open',
+        assignment_id: assignmentId,
+        grades: null,
+        progress_pct: null,
+        lesson_completed: null,
+        full_18_accepted: false,
+      });
+    }
+    existing.revision_request = {
+      status: 'open',
+      text: note,
+      instructor_id: instructorId,
+      returned_at: now,
+      draft_saved_at: null,
+      resubmitted_at: null,
+    };
+    targetRecord.assignment_progress[key] = existing;
+    this.persist(targetRecord, now);
+    return boundary({
+      ok: true,
+      reason: null,
+      learner_id: targetLearnerId,
+      instructor_id: instructorId,
+      assignment_id: assignmentId,
+      catalog_track_id: existing.catalog_track_id ?? null,
+      revision_request: existing.revision_request,
+      submission: existing.submission,
+      assessment_score: null,
+      instructor_assessment: null,
+      grades: null,
+      progress_pct: null,
+      lesson_completed: null,
+      full_18_accepted: false,
+      gradebook_written: false,
     });
   }
 
