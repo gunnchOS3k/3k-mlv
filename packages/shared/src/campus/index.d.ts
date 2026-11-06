@@ -377,7 +377,13 @@ export const LOCAL_MLV_LEARNING_HOST_ID: string;
 export const LOCAL_MLV_LEARNING_STORE_SCHEMA: string;
 export const LOCAL_MLV_ASSIGNMENT_PROGRESS_SCHEMA: string;
 export const LOCAL_MLV_TRACK_ENROLLMENT_SCHEMA: string;
+export const LOCAL_MLV_GRADEBOOK_ROW_SCHEMA: string;
 export const LOCAL_MLV_LEARNING_DEFAULT_PORT: number;
+export function deriveGradebookRow(input: {
+  learnerId: string;
+  assignmentId: string;
+  progress: Record<string, unknown> | null;
+}): Record<string, unknown> | null;
 export function resolveRepoRoot(input?: { repoRoot?: string }): string;
 export function resolveWaikeOpsRoot(repoRoot: string, override?: string): string | null;
 export function loadPathwayCrosswalk(repoRoot: string): Record<string, unknown>;
@@ -403,6 +409,10 @@ export class LocalMlvLearningHost {
   writeInstructorFeedback(token: string, input: { targetLearnerId?: string; assignmentId?: string; feedback?: string; now?: string }): Record<string, unknown>;
   writeInstructorAssessment(token: string, input: { targetLearnerId?: string; assignmentId?: string; score?: number; note?: string; now?: string }): Record<string, unknown>;
   readAssignmentProgress(token: string, input: { assignmentId?: string; requesterId?: string }): Record<string, unknown>;
+  readLearnerAssignmentReview(token: string, input: { assignmentId?: string; requesterId?: string }): Record<string, unknown>;
+  readInstructorAssessmentView(token: string, input: { targetLearnerId?: string; assignmentId?: string }): Record<string, unknown>;
+  correctInstructorAssessment(token: string, input: { targetLearnerId?: string; assignmentId?: string; score?: number; note?: string; now?: string }): Record<string, unknown>;
+  readGradebookRow(token: string, input: { assignmentId?: string; requesterId?: string }): Record<string, unknown>;
   reloadAfterRestart(token: string, input?: { now?: string }): Record<string, unknown>;
 }
 export function createLocalMlvLearningHost(options?: Record<string, unknown>): LocalMlvLearningHost;

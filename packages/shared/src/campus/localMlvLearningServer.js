@@ -166,6 +166,66 @@ export function createLocalMlvLearningHttpServer(host) {
         sendJson(res, result.ok ? 200 : 403, result);
         return;
       }
+      if (req.method === 'GET' && url.pathname === '/api/v1/mlv/local-learning/assignments/learner-review') {
+        const assignmentId = url.searchParams.get('assignmentId');
+        const requesterId = url.searchParams.get('requesterId');
+        const result = host.readLearnerAssignmentReview(token, { assignmentId, requesterId });
+        if (result.ok) {
+          sendJson(res, 200, result);
+          return;
+        }
+        const status = result.reason === 'auth_required' || result.reason === 'session_not_found'
+          ? 403
+          : result.reason === 'track_not_enrolled' || result.reason === 'owner_required'
+            || result.reason === 'submission_required'
+            ? 403
+            : result.reason === 'assignment_not_started'
+              ? 404
+              : 403;
+        sendJson(res, status, result);
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/v1/mlv/local-learning/assignments/instructor-assessment/view') {
+        const targetLearnerId = url.searchParams.get('targetLearnerId');
+        const assignmentId = url.searchParams.get('assignmentId');
+        const result = host.readInstructorAssessmentView(token, { targetLearnerId, assignmentId });
+        if (result.ok) {
+          sendJson(res, 200, result);
+          return;
+        }
+        const status = result.reason === 'assessment_not_recorded' || result.reason === 'assignment_not_started'
+          ? 404
+          : 403;
+        sendJson(res, status, result);
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/assignments/instructor-assessment/correct') {
+        const body = await readJson(req);
+        const result = host.correctInstructorAssessment(token, {
+          targetLearnerId: body.targetLearnerId,
+          assignmentId: body.assignmentId,
+          score: body.score,
+          note: body.note,
+          now: body.now,
+        });
+        sendJson(res, result.ok ? 200 : 403, result);
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/v1/mlv/local-learning/gradebook/row') {
+        const assignmentId = url.searchParams.get('assignmentId');
+        const requesterId = url.searchParams.get('requesterId');
+        const result = host.readGradebookRow(token, { assignmentId, requesterId });
+        if (result.ok) {
+          sendJson(res, 200, result);
+          return;
+        }
+        const status = result.reason === 'auth_required' || result.reason === 'session_not_found'
+          || result.reason === 'track_not_enrolled' || result.reason === 'owner_required'
+          ? 403
+          : 403;
+        sendJson(res, status, result);
+        return;
+      }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/reload') {
         const body = await readJson(req);
         const result = host.reloadAfterRestart(token, { now: body.now });
