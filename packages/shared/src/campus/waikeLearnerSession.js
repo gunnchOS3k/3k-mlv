@@ -285,7 +285,7 @@ export function saveWaikeLearnerSession(session, input = {}) {
   const placed = ownerInMyWaike(session, input.actorId);
   if (placed) return placed;
   const existing = session.learner_session;
-  if (!existing || (existing.phase !== 'started' && existing.phase !== 'resumed')) {
+  if (!existing || !['started', 'resumed', 'saved'].includes(existing.phase)) {
     return boundary({
       ok: false,
       reason: 'learner_session_not_started',

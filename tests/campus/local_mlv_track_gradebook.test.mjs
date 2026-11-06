@@ -72,9 +72,6 @@ async function enrollHardware(baseUrl, learnerId, { submitA01 = false, submitA02
   if (submitA01 || submitA02) {
     const assignmentIds = [submitA01 && 'a01', submitA02 && 'a02'].filter(Boolean);
     for (let index = 0; index < assignmentIds.length; index += 1) {
-      if (index > 0) {
-        await post(baseUrl, '/api/v1/mlv/local-learning/reload', { now: NOW }, token);
-      }
       const assignmentId = assignmentIds[index];
       await post(baseUrl, '/api/v1/mlv/local-learning/assignments/start', {
         assignmentId,

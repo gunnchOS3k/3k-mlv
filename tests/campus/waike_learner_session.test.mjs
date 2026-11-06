@@ -84,7 +84,15 @@ describe('UX-03 local WAIKE learner session handoff', () => {
     assert.equal(saved.serialized.includes(TODAY), false);
     assert.equal(saved.serialized.includes('HARDWARE_ENGINEERING'), true);
 
-    const returned = returnFromWaikeLearnerSession(saved.session, { actorId: OWNER, now: NOW });
+    const savedAgain = saveWaikeLearnerSession(saved.session, {
+      actorId: OWNER,
+      now: '2026-11-04T18:06:00.000Z',
+    });
+    assert.equal(savedAgain.ok, true);
+    assert.equal(savedAgain.learner_session.phase, 'saved');
+    assert.equal(savedAgain.learner_session.saved_at, '2026-11-04T18:06:00.000Z');
+
+    const returned = returnFromWaikeLearnerSession(savedAgain.session, { actorId: OWNER, now: NOW });
     assert.equal(returned.ok, true);
     assert.equal(returned.place, CAMPUS_THRESHOLD);
     assert.equal(returned.session.places[OWNER], CAMPUS_THRESHOLD);
