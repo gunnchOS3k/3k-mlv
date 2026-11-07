@@ -61,6 +61,15 @@ function hashToken(token) {
   return createHash('sha256').update(token).digest('hex');
 }
 
+export function resolveAuthorizedAssessmentCorrectors(options = {}) {
+  if (Array.isArray(options.authorizedAssessmentCorrectors)) {
+    return options.authorizedAssessmentCorrectors.filter((id) => typeof id === 'string' && id.length > 0);
+  }
+  const raw = process.env.MLV_AUTHORIZED_ASSESSMENT_CORRECTORS;
+  if (!raw || typeof raw !== 'string') return [];
+  return raw.split(',').map((item) => item.trim()).filter(Boolean);
+}
+
 export function resolveRepoRoot(input) {
   if (input?.repoRoot) return resolve(input.repoRoot);
   if (process.env.MLV_REPO_ROOT) return resolve(process.env.MLV_REPO_ROOT);
@@ -245,7 +254,7 @@ export class LocalMlvLearningHost {
     this.waikeOpsRoot = resolveWaikeOpsRoot(this.repoRoot, options.waikeOpsRoot);
     this.localSecret = options.localSecret || process.env.MLV_LOCAL_LEARNING_SECRET || 'local-dev-only';
     this.crosswalk = options.crosswalk || loadPathwayCrosswalk(this.repoRoot);
-    this.authorizedAssessmentCorrectors = options.authorizedAssessmentCorrectors || [];
+    this.authorizedAssessmentCorrectors = resolveAuthorizedAssessmentCorrectors(options);
     this.tokens = new Map();
   }
 
