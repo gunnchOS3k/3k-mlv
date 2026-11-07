@@ -117,6 +117,81 @@
   opacity: 0.45;
 }
 
+.mlv-waike-panel {
+  max-width: 52rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border-radius: 12px;
+  background: rgba(18, 24, 30, 0.95);
+  border: 1px solid rgba(246, 196, 69, 0.35);
+}
+
+.mlv-waike-panel__header h3 {
+  margin-top: 0;
+}
+
+.mlv-waike-panel__auth {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.mlv-waike-panel__roles {
+  border: 1px solid rgba(244, 241, 234, 0.2);
+  border-radius: 8px;
+  padding: 0.65rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.mlv-waike-panel label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.mlv-waike-panel input,
+.mlv-waike-panel textarea {
+  width: 100%;
+  max-width: 36rem;
+  font: inherit;
+  padding: 0.45rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid rgba(244, 241, 234, 0.25);
+  background: #0f1419;
+  color: inherit;
+}
+
+.mlv-waike-md {
+  line-height: 1.55;
+  max-width: 46rem;
+}
+
+.mlv-waike-md pre,
+.mlv-waike-pre {
+  overflow: auto;
+  font-size: 0.82rem;
+  background: #0b1014;
+  padding: 0.65rem;
+  border-radius: 8px;
+}
+
+.mlv-waike-md code {
+  font-family: ui-monospace, monospace;
+}
+
+.mlv-waike-draft {
+  margin-top: 1rem;
+}
+
+@media (max-width: 520px) {
+  .mlv-waike-panel {
+    padding: 0.75rem;
+  }
+  .mlv-waike-bar {
+    gap: 0.35rem;
+  }
+}
+
 .mlv-campus h1,
 .mlv-gallery h1 {
   margin: 0 0 0.35rem;

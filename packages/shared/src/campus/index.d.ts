@@ -426,3 +426,30 @@ export function createLocalMlvLearningHost(options?: Record<string, unknown>): L
 export function localLearningHealth(host: LocalMlvLearningHost): Record<string, unknown>;
 export function createLocalMlvLearningHttpServer(host: LocalMlvLearningHost): import('node:http').Server;
 export function startLocalMlvLearningServer(host: LocalMlvLearningHost, input?: { port?: number; hostName?: string }): Promise<{ server: import('node:http').Server; port: number; baseUrl: string }>;
+export const DEFAULT_LOCAL_MLV_LEARNING_BASE: string;
+export class LocalMlvLearningClient {
+  constructor(baseUrl?: string);
+  health(): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  signIn(input: { learnerId?: string; localSecret?: string; campusSlug?: string; now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  walkMyWaike(token: string, input: { now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  startTrack(token: string, input?: { catalogTrackId?: string; now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  catalog(token: string): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  lessonBody(token: string, lessonId: string): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  assignmentBody(token: string, assignmentId: string): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  startAssignment(token: string, input: { assignmentId?: string; now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  saveDraft(token: string, input: { assignmentId?: string; draft?: string; now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  submit(token: string, input: { assignmentId?: string; now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  progress(token: string, assignmentId: string): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  learnerReview(token: string, assignmentId: string): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  trackGradebook(token: string, input?: { targetLearnerId?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  instructorFeedback(token: string, body: Record<string, unknown>): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  instructorReturn(token: string, body: Record<string, unknown>): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  instructorAssessment(token: string, body: Record<string, unknown>): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  instructorAudit(token: string, input: { targetLearnerId: string; assignmentId: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  get(path: string, token?: string | null): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  post(path: string, payload?: Record<string, unknown>, token?: string | null): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+}
+export function escapeHtml(text: string): string;
+export function renderSanitizedMarkdown(markdown: string | null): { html: string; escapedRaw: boolean };
+export function buildWaikePathwayInventory(input: { repoRoot: string; waikeOpsRoot: string | null; crosswalk: Record<string, unknown> }): Array<Record<string, unknown>>;
+export function loadCrosswalkFromRepo(repoRoot: string): Record<string, unknown>;

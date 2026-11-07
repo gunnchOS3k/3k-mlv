@@ -480,8 +480,10 @@ export default function App() {
               />
             )}
             {site === 'CAMPUS' && route.kind === 'atlas' && <Atlas />}
-            {site === 'CAMPUS' && route.kind === 'academic' && (
-              <section className="mlv-campus"><WaikeCenter /></section>
+            {site === 'CAMPUS' && route.kind === 'academic' && actor && (
+              <section className="mlv-campus">
+                <WaikeCenter suggestedLearnerId={actor.id} campusSlug={campusSlug} />
+              </section>
             )}
             {site === 'CAMPUS' && route.kind === 'library' && <Library />}
             {site === 'CAMPUS' && route.kind === 'study' && actor && <StudyRooms actor={actor} />}
