@@ -200,6 +200,8 @@ describe('MLV learner gradebook and instructor correction journey', () => {
         assignmentId: 'a01',
         score: correctedScore,
         note: correctedNote,
+        previous_score: initialScore,
+        previous_note: initialNote,
         now: NOW,
       }, instructorToken);
       assert.equal(corrected.status, 200);
@@ -211,6 +213,8 @@ describe('MLV learner gradebook and instructor correction journey', () => {
         assignmentId: 'a01',
         score: Number.NaN,
         note: 'bad',
+        previous_score: correctedScore,
+        previous_note: correctedNote,
         now: NOW,
       }, instructorToken);
       assert.equal(badCorrect.status, 403);

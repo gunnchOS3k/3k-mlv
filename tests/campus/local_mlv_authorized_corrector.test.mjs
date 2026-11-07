@@ -188,6 +188,8 @@ describe('MLV authorized second assessment corrector', () => {
         assignmentId: 'a01',
         score: correctedScore,
         note: correctedNote,
+        previous_score: initialScore,
+        previous_note: initialNote,
         now: NOW,
       }, secondToken);
       assert.equal(corrected.status, 200);
@@ -201,6 +203,8 @@ describe('MLV authorized second assessment corrector', () => {
         assignmentId: 'a01',
         score: Number.NaN,
         note: '',
+        previous_score: correctedScore,
+        previous_note: correctedNote,
         now: NOW,
       }, secondToken);
       assert.equal(badCorrect.status, 403);

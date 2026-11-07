@@ -61,6 +61,49 @@ function hashToken(token) {
   return createHash('sha256').update(token).digest('hex');
 }
 
+function generateAssessmentId() {
+  return `asmt_${randomBytes(12).toString('hex')}`;
+}
+
+function generateAssessmentRevisionId() {
+  return `rev_${randomBytes(12).toString('hex')}`;
+}
+
+function clientSuppliedAssessmentAuditFields(input = {}) {
+  if (!input || typeof input !== 'object') return [];
+  const forbidden = [
+    'assessment_id',
+    'revision_id',
+    'correction_history',
+    'latest_revision_id',
+    'corrected_at',
+    'correction_timestamp',
+    'timestamp',
+  ];
+  return forbidden.filter((field) => {
+    if (!Object.prototype.hasOwnProperty.call(input, field)) return false;
+    const value = input[field];
+    return value !== undefined && value !== null;
+  });
+}
+
+function instructorAssessmentForResponse(assessment, { includeHistory = false } = {}) {
+  if (!assessment) return null;
+  const history = Array.isArray(assessment.correction_history) ? assessment.correction_history : [];
+  const { correction_history: _history, ...rest } = assessment;
+  if (includeHistory) {
+    return {
+      ...rest,
+      correction_history: history,
+      correction_history_exists: history.length > 0,
+    };
+  }
+  return {
+    ...rest,
+    correction_history_exists: history.length > 0,
+  };
+}
+
 export function resolveAuthorizedAssessmentCorrectors(options = {}) {
   if (Array.isArray(options.authorizedAssessmentCorrectors)) {
     return options.authorizedAssessmentCorrectors.filter((id) => typeof id === 'string' && id.length > 0);
@@ -221,7 +264,7 @@ export function deriveGradebookRow({ learnerId, assignmentId, progress }) {
     ...row,
     assessed: true,
     unassessed: false,
-    instructor_assessment: progress.instructor_assessment,
+    instructor_assessment: instructorAssessmentForResponse(progress.instructor_assessment),
     assessment_score: progress.instructor_assessment.score,
   };
 }
@@ -761,13 +804,22 @@ export class LocalMlvLearningHost {
     });
   }
 
-  writeInstructorAssessment(token, {
-    targetLearnerId,
-    assignmentId,
-    score,
-    note,
-    now = new Date().toISOString(),
-  }) {
+  writeInstructorAssessment(token, input = {}) {
+    const forbiddenCreateFields = clientSuppliedAssessmentAuditFields(input);
+    if (forbiddenCreateFields.length > 0) {
+      return boundary({
+        ok: false,
+        reason: 'assessment_client_metadata_forbidden',
+        forbidden_fields: forbiddenCreateFields,
+      });
+    }
+    const {
+      targetLearnerId,
+      assignmentId,
+      score,
+      note,
+      now = new Date().toISOString(),
+    } = input;
     const auth = this.requireLearner(token);
     if (!auth.ok) return auth;
     const instructorId = auth.record.learner_id;
@@ -818,6 +870,9 @@ export class LocalMlvLearningHost {
       assessed_at: now,
       corrected_at: null,
       corrected_by: null,
+      assessment_id: generateAssessmentId(),
+      latest_revision_id: null,
+      correction_history: [],
     };
     targetRecord.assignment_progress[key] = existing;
     this.persist(targetRecord, now);
@@ -827,7 +882,7 @@ export class LocalMlvLearningHost {
       learner_id: targetLearnerId,
       instructor_id: instructorId,
       assignment_id: assignmentId,
-      instructor_assessment: existing.instructor_assessment,
+      instructor_assessment: instructorAssessmentForResponse(existing.instructor_assessment),
       assessment_score: score,
       grades: null,
       progress_pct: null,
@@ -1015,7 +1070,7 @@ export class LocalMlvLearningHost {
       assignment_id: assignmentId,
       submission: progress.submission,
       instructor_feedback: progress.instructor_feedback ?? null,
-      instructor_assessment: progress.instructor_assessment ?? null,
+      instructor_assessment: instructorAssessmentForResponse(progress.instructor_assessment ?? null),
       assessment_score: progress.instructor_assessment?.score ?? null,
       gradebook_row: gradebookRow,
       grades: null,
@@ -1053,20 +1108,94 @@ export class LocalMlvLearningHost {
       instructor_id: actorId,
       assignment_id: assignmentId,
       submission: progress.submission ?? null,
-      instructor_assessment: progress.instructor_assessment,
+      instructor_assessment: instructorAssessmentForResponse(progress.instructor_assessment),
       assessment_score: progress.instructor_assessment.score,
       grades: null,
       progress_pct: null,
     });
   }
 
-  correctInstructorAssessment(token, {
-    targetLearnerId,
-    assignmentId,
-    score,
-    note,
-    now = new Date().toISOString(),
-  }) {
+  readInstructorAssessmentCorrectionAudit(token, { targetLearnerId, assignmentId }) {
+    const auth = this.requireLearner(token);
+    if (!auth.ok) return auth;
+    const actorId = auth.record.learner_id;
+    if (!targetLearnerId || actorId === targetLearnerId) {
+      return boundary({ ok: false, reason: 'instructor_actor_required' });
+    }
+    const targetRecord = this.store.read(targetLearnerId);
+    if (!targetRecord || targetRecord.schema !== LOCAL_MLV_LEARNING_STORE_SCHEMA) {
+      return boundary({ ok: false, reason: 'target_learner_not_found' });
+    }
+    const progress = this.assignmentProgressFor(targetRecord, assignmentId);
+    if (!progress) {
+      return boundary({ ok: false, reason: 'assignment_not_started', assignment_id: assignmentId });
+    }
+    const assessment = progress.instructor_assessment;
+    if (!assessment) {
+      return boundary({ ok: false, reason: 'assessment_not_recorded', assignment_id: assignmentId });
+    }
+    if (!this.instructorMayCorrectAssessment(actorId, assessment)) {
+      return boundary({ ok: false, reason: 'instructor_assessment_audit_denied' });
+    }
+    const history = Array.isArray(assessment.correction_history) ? assessment.correction_history : [];
+    return boundary({
+      ok: true,
+      reason: null,
+      learner_id: targetLearnerId,
+      instructor_id: assessment.instructor_id,
+      assignment_id: assignmentId,
+      assessment_id: assessment.assessment_id ?? null,
+      instructor_assessment: instructorAssessmentForResponse(assessment, { includeHistory: true }),
+      correction_history: history,
+      correction_history_exists: history.length > 0,
+      latest_revision_id: assessment.latest_revision_id ?? null,
+      grades: null,
+      progress_pct: null,
+    });
+  }
+
+  correctInstructorAssessment(token, input = {}) {
+    const forbiddenFields = clientSuppliedAssessmentAuditFields(input);
+    if (forbiddenFields.length > 0) {
+      const priorRecord = input?.targetLearnerId
+        ? this.store.read(input.targetLearnerId)
+        : null;
+      const priorProgress = priorRecord && input?.assignmentId
+        ? this.assignmentProgressFor(priorRecord, input.assignmentId)
+        : null;
+      const priorAssessment = priorProgress?.instructor_assessment;
+      const replayRevision = typeof input.revision_id === 'string'
+        && priorAssessment?.correction_history?.some((entry) => entry.revision_id === input.revision_id);
+      if (replayRevision) {
+        return boundary({
+          ok: false,
+          reason: 'assessment_revision_replay',
+          learner_id: input.targetLearnerId,
+          assignment_id: input.assignmentId,
+          assessment_score: priorAssessment?.score ?? null,
+          instructor_assessment: instructorAssessmentForResponse(priorAssessment),
+          grades: null,
+          progress_pct: null,
+          gradebook_written: false,
+        });
+      }
+      return boundary({
+        ok: false,
+        reason: 'assessment_client_metadata_forbidden',
+        forbidden_fields: forbiddenFields,
+        grades: null,
+        progress_pct: null,
+        gradebook_written: false,
+      });
+    }
+    const {
+      targetLearnerId,
+      assignmentId,
+      score,
+      note,
+      previousScore,
+      previousNote,
+    } = input;
     const auth = this.requireLearner(token);
     if (!auth.ok) return auth;
     const actorId = auth.record.learner_id;
@@ -1097,17 +1226,51 @@ export class LocalMlvLearningHost {
     if (!this.instructorMayCorrectAssessment(actorId, prior)) {
       return boundary({ ok: false, reason: 'instructor_correction_denied' });
     }
+    if (typeof previousScore !== 'number' || !Number.isFinite(previousScore)) {
+      return boundary({ ok: false, reason: 'previous_score_required' });
+    }
+    if (typeof previousNote !== 'string') {
+      return boundary({ ok: false, reason: 'previous_note_required' });
+    }
+    if (previousScore !== prior.score || previousNote !== prior.note) {
+      return boundary({
+        ok: false,
+        reason: 'assessment_correction_conflict',
+        learner_id: targetLearnerId,
+        assignment_id: assignmentId,
+        assessment_score: prior.score,
+        instructor_assessment: instructorAssessmentForResponse(prior),
+        grades: null,
+        progress_pct: null,
+        gradebook_written: false,
+      });
+    }
+    const assessmentId = prior.assessment_id || generateAssessmentId();
+    const revisionId = generateAssessmentRevisionId();
+    const correctedAt = new Date().toISOString();
+    const history = Array.isArray(prior.correction_history) ? [...prior.correction_history] : [];
+    history.push({
+      actor_id: actorId,
+      corrected_at: correctedAt,
+      assessment_id: assessmentId,
+      revision_id: revisionId,
+      previous: { score: prior.score, note: prior.note },
+      new: { score, note },
+    });
     progress.instructor_assessment = {
       ...prior,
       score,
       note,
-      corrected_at: now,
+      assessment_id: assessmentId,
+      latest_revision_id: revisionId,
+      correction_history: history,
+      corrected_at: correctedAt,
       corrected_by: actorId,
     };
     targetRecord.assignment_progress[
       `${progress.digital_rc_course_id}:${assignmentId}`
     ] = progress;
-    this.persist(targetRecord, now);
+    this.persist(targetRecord, correctedAt);
     return boundary({
       ok: true,
       reason: null,
@@ -1115,7 +1278,10 @@ export class LocalMlvLearningHost {
       instructor_id: prior.instructor_id,
       corrected_by: actorId,
       assignment_id: assignmentId,
-      instructor_assessment: progress.instructor_assessment,
+      assessment_id: assessmentId,
+      revision_id: revisionId,
+      correction_history_exists: history.length > 0,
+      instructor_assessment: instructorAssessmentForResponse(progress.instructor_assessment),
       assessment_score: score,
       submission: progress.submission,
       grades: null,
@@ -1186,7 +1352,7 @@ export class LocalMlvLearningHost {
     const gradebookRows = submitted.map((progress) => ({
       assignment_id: progress.assignment_id,
       submission: progress.submission,
-      instructor_assessment: progress.instructor_assessment ?? null,
+      instructor_assessment: instructorAssessmentForResponse(progress.instructor_assessment ?? null),
       assessment_score: progress.instructor_assessment?.score ?? null,
       gradebook_row: deriveGradebookRow({
         learnerId: targetRecord.learner_id,

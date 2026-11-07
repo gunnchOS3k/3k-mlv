@@ -416,7 +416,8 @@ export class LocalMlvLearningHost {
   readAssignmentProgress(token: string, input: { assignmentId?: string; requesterId?: string }): Record<string, unknown>;
   readLearnerAssignmentReview(token: string, input: { assignmentId?: string; requesterId?: string }): Record<string, unknown>;
   readInstructorAssessmentView(token: string, input: { targetLearnerId?: string; assignmentId?: string }): Record<string, unknown>;
-  correctInstructorAssessment(token: string, input: { targetLearnerId?: string; assignmentId?: string; score?: number; note?: string; now?: string }): Record<string, unknown>;
+  readInstructorAssessmentCorrectionAudit(token: string, input: { targetLearnerId?: string; assignmentId?: string }): Record<string, unknown>;
+  correctInstructorAssessment(token: string, input: { targetLearnerId?: string; assignmentId?: string; score?: number; note?: string; previousScore?: number; previousNote?: string; now?: string }): Record<string, unknown>;
   readGradebookRow(token: string, input: { assignmentId?: string; requesterId?: string }): Record<string, unknown>;
   readTrackGradebook(token: string, input?: { requesterId?: string; targetLearnerId?: string }): Record<string, unknown>;
   reloadAfterRestart(token: string, input?: { now?: string }): Record<string, unknown>;

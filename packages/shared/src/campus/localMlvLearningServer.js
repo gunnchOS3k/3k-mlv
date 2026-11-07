@@ -167,13 +167,7 @@ export function createLocalMlvLearningHttpServer(host) {
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/assignments/instructor-assessment') {
         const body = await readJson(req);
-        const result = host.writeInstructorAssessment(token, {
-          targetLearnerId: body.targetLearnerId,
-          assignmentId: body.assignmentId,
-          score: body.score,
-          note: body.note,
-          now: body.now,
-        });
+        const result = host.writeInstructorAssessment(token, body);
         sendJson(res, result.ok ? 200 : 403, result);
         return;
       }
@@ -210,14 +204,26 @@ export function createLocalMlvLearningHttpServer(host) {
         sendJson(res, status, result);
         return;
       }
+      if (req.method === 'GET' && url.pathname === '/api/v1/mlv/local-learning/assignments/instructor-assessment/audit') {
+        const targetLearnerId = url.searchParams.get('targetLearnerId');
+        const assignmentId = url.searchParams.get('assignmentId');
+        const result = host.readInstructorAssessmentCorrectionAudit(token, { targetLearnerId, assignmentId });
+        if (result.ok) {
+          sendJson(res, 200, result);
+          return;
+        }
+        const status = result.reason === 'assessment_not_recorded' || result.reason === 'assignment_not_started'
+          ? 404
+          : 403;
+        sendJson(res, status, result);
+        return;
+      }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/assignments/instructor-assessment/correct') {
         const body = await readJson(req);
         const result = host.correctInstructorAssessment(token, {
-          targetLearnerId: body.targetLearnerId,
-          assignmentId: body.assignmentId,
-          score: body.score,
-          note: body.note,
-          now: body.now,
+          ...body,
+          previousScore: body.previous_score,
+          previousNote: body.previous_note,
         });
         sendJson(res, result.ok ? 200 : 403, result);
         return;

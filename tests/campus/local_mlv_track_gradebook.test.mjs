@@ -159,11 +159,12 @@ describe('MLV HARDWARE_ENGINEERING track gradebook listing', () => {
       assert.equal(instructorList.body.gradebook_rows.length, 2);
 
       const initialScore = 79;
+      const initialNote = 'Track gradebook initial note.';
       const assessment = await post(baseUrl, '/api/v1/mlv/local-learning/assignments/instructor-assessment', {
         targetLearnerId: OWNER,
         assignmentId: 'a01',
         score: initialScore,
-        note: 'Track gradebook initial note.',
+        note: initialNote,
         now: NOW,
       }, instructorToken);
       assert.equal(assessment.status, 200);
@@ -185,11 +186,14 @@ describe('MLV HARDWARE_ENGINEERING track gradebook listing', () => {
       assert.equal(assessedA01.gradebook_row.assessed, true);
 
       const correctedScore = 86;
+      const correctedNote = 'Track gradebook corrected note.';
       await post(baseUrl, '/api/v1/mlv/local-learning/assignments/instructor-assessment/correct', {
         targetLearnerId: OWNER,
         assignmentId: 'a01',
         score: correctedScore,
-        note: 'Track gradebook corrected note.',
+        note: correctedNote,
+        previous_score: initialScore,
+        previous_note: initialNote,
         now: NOW,
       }, instructorToken);
 
@@ -198,6 +202,8 @@ describe('MLV HARDWARE_ENGINEERING track gradebook listing', () => {
         assignmentId: 'a01',
         score: Number.NaN,
         note: 'bad',
+        previous_score: correctedScore,
+        previous_note: correctedNote,
         now: NOW,
       }, instructorToken);
       assert.equal(badCorrect.status, 403);
