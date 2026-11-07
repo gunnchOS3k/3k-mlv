@@ -77,11 +77,15 @@ async function enrollAndSubmit(baseUrl, learnerId) {
     draft,
     now: NOW,
   }, token);
-  await post(baseUrl, '/api/v1/mlv/local-learning/assignments/submit', {
+  const submitted = await post(baseUrl, '/api/v1/mlv/local-learning/assignments/submit', {
     assignmentId: 'a01',
     now: NOW,
   }, token);
-  return { token, draft };
+  return {
+    token,
+    draft,
+    submissionRevisionId: submitted.body.assignment_progress.submission.revision_id,
+  };
 }
 
 describe('MLV learner gradebook and instructor correction journey', () => {
@@ -99,7 +103,7 @@ describe('MLV learner gradebook and instructor correction journey', () => {
       ({ server } = await startLocalMlvLearningServer(host, { port: 0 }));
       const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
-      const { token: ownerToken, draft } = await enrollAndSubmit(baseUrl, OWNER);
+      const { token: ownerToken, draft, submissionRevisionId } = await enrollAndSubmit(baseUrl, OWNER);
 
       const instructorSignIn = await post(baseUrl, '/api/v1/mlv/local-learning/sign-in', {
         learnerId: INSTRUCTOR,
@@ -122,6 +126,7 @@ describe('MLV learner gradebook and instructor correction journey', () => {
         assignmentId: 'a01',
         score: initialScore,
         note: initialNote,
+        submission_revision_id: submissionRevisionId,
         now: NOW,
       }, instructorToken);
       assert.equal(assessment.status, 200);

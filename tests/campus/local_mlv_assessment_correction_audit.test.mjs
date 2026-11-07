@@ -86,11 +86,14 @@ async function enrollAndSubmit(baseUrl, learnerId) {
     draft: 'Assessment audit journey draft.',
     now: NOW,
   }, token);
-  await post(baseUrl, '/api/v1/mlv/local-learning/assignments/submit', {
+  const submitted = await post(baseUrl, '/api/v1/mlv/local-learning/assignments/submit', {
     assignmentId: 'a01',
     now: NOW,
   }, token);
-  return token;
+  return {
+    token,
+    submissionRevisionId: submitted.body.assignment_progress.submission.revision_id,
+  };
 }
 
 describe('MLV durable assessment correction audit', () => {
@@ -109,7 +112,7 @@ describe('MLV durable assessment correction audit', () => {
       ({ server } = await startLocalMlvLearningServer(host, { port: 0 }));
       const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
-      const ownerToken = await enrollAndSubmit(baseUrl, OWNER);
+      const { token: ownerToken, submissionRevisionId } = await enrollAndSubmit(baseUrl, OWNER);
 
       const instructorSignIn = await post(baseUrl, '/api/v1/mlv/local-learning/sign-in', {
         learnerId: INSTRUCTOR,
@@ -125,6 +128,7 @@ describe('MLV durable assessment correction audit', () => {
         assignmentId: 'a01',
         score: initialScore,
         note: initialNote,
+        submission_revision_id: submissionRevisionId,
         now: NOW,
       }, instructorToken);
       assert.equal(assessment.status, 200);
@@ -135,7 +139,12 @@ describe('MLV durable assessment correction audit', () => {
         assignmentId: 'a02',
         now: NOW,
       }, ownerToken);
-      await post(baseUrl, '/api/v1/mlv/local-learning/assignments/submit', {
+      await post(baseUrl, '/api/v1/mlv/local-learning/assignments/save', {
+        assignmentId: 'a02',
+        draft: 'Second assignment for forbidden metadata probe.',
+        now: NOW,
+      }, ownerToken);
+      const a02Submitted = await post(baseUrl, '/api/v1/mlv/local-learning/assignments/submit', {
         assignmentId: 'a02',
         now: NOW,
       }, ownerToken);
@@ -146,6 +155,7 @@ describe('MLV durable assessment correction audit', () => {
         score: 50,
         note: 'blocked',
         assessment_id: 'client-asmt',
+        submission_revision_id: a02Submitted.body.assignment_progress.submission.revision_id,
         now: NOW,
       }, instructorToken);
       assert.equal(forbiddenCreate.status, 403);

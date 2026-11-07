@@ -126,6 +126,23 @@ export function createLocalMlvLearningHttpServer(host) {
         sendJson(res, status, result);
         return;
       }
+      if (req.method === 'GET' && url.pathname === '/api/v1/mlv/local-learning/assignments/body') {
+        const assignmentId = url.searchParams.get('assignmentId');
+        const result = host.readAssignmentBody(token, { assignmentId });
+        if (result.ok) {
+          sendJson(res, 200, result);
+          return;
+        }
+        const status = result.reason === 'auth_required' || result.reason === 'session_not_found'
+          ? 403
+          : result.reason === 'track_not_enrolled'
+            ? 403
+            : result.reason === 'unknown_assignment' || result.reason === 'assignment_source_missing'
+              ? 404
+              : 403;
+        sendJson(res, status, result);
+        return;
+      }
       if (req.method === 'GET' && url.pathname === '/api/v1/mlv/local-learning/assignments/progress') {
         const assignmentId = url.searchParams.get('assignmentId');
         const requesterId = url.searchParams.get('requesterId');

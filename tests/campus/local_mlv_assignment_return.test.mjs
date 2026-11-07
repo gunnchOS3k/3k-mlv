@@ -194,6 +194,7 @@ describe('MLV instructor return and learner resubmit', () => {
         assignmentId: 'a01',
         score: 90,
         note: 'Must not score text that is out for revision.',
+        submission_revision_id: submitted.body.assignment_progress.submission.revision_id,
         now: NOW,
       }, instructorToken);
       assert.equal(duringOpen.status, 403);
@@ -241,11 +242,23 @@ describe('MLV instructor return and learner resubmit', () => {
       assert.equal(gradebook.body.lesson_completed, null);
       assert.equal(gradebook.body.full_18_accepted, false);
 
+      const staleAssess = await post(baseUrl, '/api/v1/mlv/local-learning/assignments/instructor-assessment', {
+        targetLearnerId: OWNER,
+        assignmentId: 'a01',
+        score: 70,
+        note: 'Stale first-revision assess must not bind.',
+        submission_revision_id: submitted.body.assignment_progress.submission.revision_id,
+        now: LATER,
+      }, instructorToken);
+      assert.equal(staleAssess.status, 403);
+      assert.equal(staleAssess.body.reason, 'submission_revision_stale');
+
       const assessment = await post(baseUrl, '/api/v1/mlv/local-learning/assignments/instructor-assessment', {
         targetLearnerId: OWNER,
         assignmentId: 'a01',
         score: 81,
         note: 'Score attaches only after the revision is resubmitted.',
+        submission_revision_id: resubmitted.body.assignment_progress.submission.revision_id,
         now: LATER,
       }, instructorToken);
       assert.equal(assessment.status, 200);

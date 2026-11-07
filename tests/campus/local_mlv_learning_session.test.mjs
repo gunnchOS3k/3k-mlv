@@ -183,6 +183,7 @@ describe('MLV local hosted WAIKE learning session', () => {
       assignmentId: 'a01',
       score: assessmentScore,
       note: assessmentNote,
+      submission_revision_id: submitted.body.assignment_progress.submission.revision_id,
       now: NOW,
     }, instructorSignIn.body.token);
     assert.equal(assessment.status, 200);

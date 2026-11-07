@@ -69,6 +69,44 @@ function generateAssessmentRevisionId() {
   return `rev_${randomBytes(12).toString('hex')}`;
 }
 
+function generateSubmissionRevisionId() {
+  return `subrev_${randomBytes(12).toString('hex')}`;
+}
+
+function submissionRevisionHistory(progress) {
+  const history = [];
+  if (progress?.prior_submission) {
+    history.push({
+      revision_id: progress.prior_submission.revision_id ?? null,
+      text: progress.prior_submission.text,
+      submitted_at: progress.prior_submission.submitted_at,
+      role: 'prior',
+    });
+  }
+  if (progress?.submission) {
+    history.push({
+      revision_id: progress.submission.revision_id ?? null,
+      text: progress.submission.text,
+      submitted_at: progress.submission.submitted_at,
+      role: 'current',
+    });
+  }
+  return history;
+}
+
+function assessmentMatchesLatestSubmission(progress) {
+  if (!progress?.instructor_assessment || !progress?.submission) return false;
+  const bound = progress.instructor_assessment.submission_revision_id;
+  const latest = progress.submission.revision_id;
+  if (typeof bound !== 'string' || typeof latest !== 'string') return false;
+  return bound === latest;
+}
+
+function learnerVisibleAssessment(progress) {
+  if (!assessmentMatchesLatestSubmission(progress)) return null;
+  return instructorAssessmentForResponse(progress.instructor_assessment);
+}
+
 function clientSuppliedAssessmentAuditFields(input = {}) {
   if (!input || typeof input !== 'object') return [];
   const forbidden = [
@@ -259,13 +297,14 @@ export function deriveGradebookRow({ learnerId, assignmentId, progress }) {
     progress_pct: null,
     lesson_completed: null,
   };
-  if (!progress.instructor_assessment) return row;
+  if (!progress.instructor_assessment || !assessmentMatchesLatestSubmission(progress)) return row;
   return {
     ...row,
     assessed: true,
     unassessed: false,
     instructor_assessment: instructorAssessmentForResponse(progress.instructor_assessment),
     assessment_score: progress.instructor_assessment.score,
+    submission_revision_id: progress.submission?.revision_id ?? null,
   };
 }
 
@@ -691,6 +730,44 @@ export class LocalMlvLearningHost {
     });
   }
 
+  readAssignmentBody(token, { assignmentId }) {
+    const auth = this.requireLearner(token);
+    if (!auth.ok) return auth;
+    const enrollment = auth.record.track_enrollment;
+    const learnerSession = auth.record.shell?.campus?.learner_session;
+    const digitalRcCourseId = enrollment?.digital_rc_course_id
+      || learnerSession?.digital_rc_course_id;
+    if (!digitalRcCourseId) {
+      return boundary({ ok: false, reason: 'track_not_enrolled' });
+    }
+    if (!assignmentId) {
+      return boundary({ ok: false, reason: 'assignment_required' });
+    }
+    const waikeOpsRoot = auth.record.waike_ops_root || this.waikeOpsRoot;
+    const catalog = listWaikeAssignments(waikeOpsRoot, digitalRcCourseId);
+    if (!catalog.ok) return catalog;
+    if (!catalog.assignment_ids.includes(assignmentId)) {
+      return boundary({ ok: false, reason: 'unknown_assignment', assignment_id: assignmentId });
+    }
+    const assignmentBody = readAssignmentMarkdown(waikeOpsRoot, digitalRcCourseId, assignmentId);
+    if (!assignmentBody) {
+      return boundary({ ok: false, reason: 'assignment_source_missing', assignment_id: assignmentId });
+    }
+    return boundary({
+      ok: true,
+      reason: null,
+      learner_id: auth.record.learner_id,
+      assignment_id: assignmentId,
+      catalog_track_id: enrollment?.catalog_track_id || learnerSession?.catalog_track_id || null,
+      digital_rc_course_id: digitalRcCourseId,
+      assignment_body: assignmentBody,
+      waike_source_tip: WAIKE_SOURCE_TIP,
+      grades: null,
+      progress_pct: null,
+      lesson_completed: null,
+    });
+  }
+
   submitAssignment(token, { assignmentId, draft, now = new Date().toISOString() }) {
     const auth = this.requireLearner(token);
     if (!auth.ok) return auth;
@@ -735,9 +812,15 @@ export class LocalMlvLearningHost {
       };
     }
     existing.draft = text;
+    const submissionRevisionId = generateSubmissionRevisionId();
     existing.submission = revisionOpen
-      ? { text, submitted_at: now, revises_submitted_at: existing.prior_submission?.submitted_at ?? null }
-      : { text, submitted_at: now };
+      ? {
+        text,
+        submitted_at: now,
+        revision_id: submissionRevisionId,
+        revises_submitted_at: existing.prior_submission?.submitted_at ?? null,
+      }
+      : { text, submitted_at: now, revision_id: submissionRevisionId };
     existing.phase = 'submitted';
     existing.saved_at = existing.saved_at || now;
     auth.record.assignment_progress[key] = existing;
@@ -818,6 +901,7 @@ export class LocalMlvLearningHost {
       assignmentId,
       score,
       note,
+      submission_revision_id: submissionRevisionId,
       now = new Date().toISOString(),
     } = input;
     const auth = this.requireLearner(token);
@@ -860,6 +944,21 @@ export class LocalMlvLearningHost {
         full_18_accepted: false,
       });
     }
+    if (typeof submissionRevisionId !== 'string' || submissionRevisionId.length === 0) {
+      return boundary({ ok: false, reason: 'submission_revision_required', assignment_id: assignmentId });
+    }
+    if (submissionRevisionId !== existing.submission.revision_id) {
+      return boundary({
+        ok: false,
+        reason: 'submission_revision_stale',
+        assignment_id: assignmentId,
+        expected_revision_id: existing.submission.revision_id,
+        grades: null,
+        progress_pct: null,
+        lesson_completed: null,
+        full_18_accepted: false,
+      });
+    }
     if (existing.instructor_assessment) {
       return boundary({ ok: false, reason: 'assessment_already_recorded', assignment_id: assignmentId });
     }
@@ -871,6 +970,7 @@ export class LocalMlvLearningHost {
       corrected_at: null,
       corrected_by: null,
       assessment_id: generateAssessmentId(),
+      submission_revision_id: submissionRevisionId,
       latest_revision_id: null,
       correction_history: [],
     };
@@ -1063,15 +1163,20 @@ export class LocalMlvLearningHost {
       assignmentId,
       progress,
     });
+    const visibleAssessment = learnerVisibleAssessment(progress);
     return boundary({
       ok: true,
       reason: null,
       learner_id: auth.record.learner_id,
       assignment_id: assignmentId,
       submission: progress.submission,
+      prior_submission: progress.prior_submission ?? null,
+      revision_request: progress.revision_request ?? null,
+      revision_history: submissionRevisionHistory(progress),
       instructor_feedback: progress.instructor_feedback ?? null,
-      instructor_assessment: instructorAssessmentForResponse(progress.instructor_assessment ?? null),
-      assessment_score: progress.instructor_assessment?.score ?? null,
+      instructor_assessment: visibleAssessment,
+      assessment_score: visibleAssessment?.score ?? null,
+      assessment_matches_latest_submission: assessmentMatchesLatestSubmission(progress),
       gradebook_row: gradebookRow,
       grades: null,
       progress_pct: null,
@@ -1349,17 +1454,23 @@ export class LocalMlvLearningHost {
       return boundary({ ok: false, reason: 'track_not_enrolled' });
     }
     const submitted = listSubmittedTrackAssignmentProgress(targetRecord, digitalRcCourseId);
-    const gradebookRows = submitted.map((progress) => ({
-      assignment_id: progress.assignment_id,
-      submission: progress.submission,
-      instructor_assessment: instructorAssessmentForResponse(progress.instructor_assessment ?? null),
-      assessment_score: progress.instructor_assessment?.score ?? null,
-      gradebook_row: deriveGradebookRow({
-        learnerId: targetRecord.learner_id,
-        assignmentId: progress.assignment_id,
-        progress,
-      }),
-    }));
+    const gradebookRows = submitted.map((progress) => {
+      const visibleAssessment = learnerVisibleAssessment(progress);
+      return {
+        assignment_id: progress.assignment_id,
+        submission: progress.submission,
+        prior_submission: progress.prior_submission ?? null,
+        revision_request: progress.revision_request ?? null,
+        revision_history: submissionRevisionHistory(progress),
+        instructor_assessment: visibleAssessment,
+        assessment_score: visibleAssessment?.score ?? null,
+        gradebook_row: deriveGradebookRow({
+          learnerId: targetRecord.learner_id,
+          assignmentId: progress.assignment_id,
+          progress,
+        }),
+      };
+    });
     return boundary({
       ok: true,
       reason: null,

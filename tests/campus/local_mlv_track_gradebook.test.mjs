@@ -118,6 +118,12 @@ describe('MLV HARDWARE_ENGINEERING track gradebook listing', () => {
       assert.equal(emptyList.body.full_18_accepted, false);
 
       const ownerToken = await enrollHardware(baseUrl, OWNER, { submitA01: true, submitA02: true });
+      const a01Progress = await get(
+        baseUrl,
+        '/api/v1/mlv/local-learning/assignments/progress?assignmentId=a01',
+        ownerToken,
+      );
+      const a01SubmissionRevisionId = a01Progress.body.assignment_progress.submission.revision_id;
 
       const beforeAssessment = await get(baseUrl, '/api/v1/mlv/local-learning/gradebook/track', ownerToken);
       assert.equal(beforeAssessment.status, 200);
@@ -165,6 +171,7 @@ describe('MLV HARDWARE_ENGINEERING track gradebook listing', () => {
         assignmentId: 'a01',
         score: initialScore,
         note: initialNote,
+        submission_revision_id: a01SubmissionRevisionId,
         now: NOW,
       }, instructorToken);
       assert.equal(assessment.status, 200);
@@ -174,6 +181,7 @@ describe('MLV HARDWARE_ENGINEERING track gradebook listing', () => {
         assignmentId: 'a01',
         score: 55,
         note: 'duplicate blocked',
+        submission_revision_id: a01SubmissionRevisionId,
         now: NOW,
       }, instructorToken);
       assert.equal(duplicateAssessment.status, 403);
