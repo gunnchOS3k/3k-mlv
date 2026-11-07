@@ -91,9 +91,12 @@ describe('mlv-web WAIKE learning UI support', () => {
 
       await client.startAssignment(learnerToken, { assignmentId: 'a01', now: NOW });
       await client.saveDraft(learnerToken, { assignmentId: 'a01', draft: 'UI path draft', now: NOW });
-      const submitted = await client.submit(learnerToken, { assignmentId: 'a01', now: NOW });
-      assert.equal(submitted.ok, true);
-      const firstRev = submitted.body.assignment_progress.submission.revision_id;
+      const submittedFromSaved = await client.submit(learnerToken, { assignmentId: 'a01', draft: '', now: NOW });
+      assert.equal(submittedFromSaved.ok, true);
+      const firstRev = submittedFromSaved.body.assignment_progress.submission.revision_id;
+      const restartOpen = await client.startAssignment(learnerToken, { assignmentId: 'a01', now: NOW });
+      assert.equal(restartOpen.ok, true);
+      assert.equal(restartOpen.body.assignment_progress.submission.revision_id, firstRev);
 
       const instructorIn = await client.signIn({
         learnerId: INSTRUCTOR,

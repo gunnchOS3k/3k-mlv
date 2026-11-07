@@ -95,6 +95,11 @@ export default function WaikeLearningPanel({
     setError(`${prefix}: ${reason}`);
   }, []);
 
+  const beginStatusTransition = useCallback(() => {
+    setStatus('');
+    setError('');
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -246,8 +251,8 @@ export default function WaikeLearningPanel({
   const saveDraft = useCallback(async () => {
     const token = learnerSession.token;
     if (!token) return;
+    beginStatusTransition();
     setBusy(true);
-    setError('');
     const saved = await client.saveDraft(token, { assignmentId, draft, now: isoNow() });
     setBusy(false);
     if (!saved.ok) {
@@ -256,14 +261,22 @@ export default function WaikeLearningPanel({
     }
     setStatus('Draft saved.');
     await refreshAssignmentState();
-  }, [assignmentId, client, draft, learnerSession.token, refreshAssignmentState, showError]);
+  }, [assignmentId, beginStatusTransition, client, draft, learnerSession.token, refreshAssignmentState, showError]);
 
   const submitDraft = useCallback(async () => {
     const token = learnerSession.token;
     if (!token) return;
+    beginStatusTransition();
     setBusy(true);
-    setError('');
-    const submitted = await client.submit(token, { assignmentId, draft, now: isoNow() });
+    let submitText = draft;
+    if (!submitText.trim()) {
+      const prog = await client.progress(token, assignmentId);
+      if (prog.ok) {
+        const serverDraft = (prog.body.assignment_progress as { draft?: string })?.draft;
+        if (typeof serverDraft === 'string' && serverDraft.length > 0) submitText = serverDraft;
+      }
+    }
+    const submitted = await client.submit(token, { assignmentId, draft: submitText, now: isoNow() });
     setBusy(false);
     if (!submitted.ok) {
       showError(submitted, 'Submit failed');
@@ -272,7 +285,7 @@ export default function WaikeLearningPanel({
     setStatus('Submission recorded.');
     await refreshAssignmentState();
     setView('review');
-  }, [assignmentId, client, learnerSession.token, refreshAssignmentState, showError]);
+  }, [assignmentId, beginStatusTransition, client, draft, learnerSession.token, refreshAssignmentState, showError]);
 
   const runInstructorFeedback = useCallback(async () => {
     const token = instructorSession.token;
@@ -280,6 +293,7 @@ export default function WaikeLearningPanel({
       setError('Sign in as instructor first.');
       return;
     }
+    beginStatusTransition();
     setBusy(true);
     const res = await client.instructorFeedback(token, {
       targetLearnerId: targetLearnerId.trim(),
@@ -294,7 +308,7 @@ export default function WaikeLearningPanel({
     }
     setStatus('Instructor feedback recorded (required before return).');
     await loadInstructorGradebook();
-  }, [assignmentId, client, feedbackNote, instructorSession.token, showError, targetLearnerId]);
+  }, [assignmentId, beginStatusTransition, client, feedbackNote, instructorSession.token, showError, targetLearnerId]);
 
   const loadInstructorGradebook = useCallback(async () => {
     const token = instructorSession.token;
@@ -312,6 +326,7 @@ export default function WaikeLearningPanel({
   const runInstructorReturn = useCallback(async () => {
     const token = instructorSession.token;
     if (!token) return;
+    beginStatusTransition();
     setBusy(true);
     const res = await client.instructorReturn(token, {
       targetLearnerId: targetLearnerId.trim(),
@@ -327,13 +342,13 @@ export default function WaikeLearningPanel({
     setStatus('Assignment returned for revision.');
     await loadInstructorGradebook();
     void refreshAssignmentState();
-  }, [assignmentId, client, instructorSession.token, loadInstructorGradebook, refreshAssignmentState, returnNote, showError, targetLearnerId]);
+  }, [assignmentId, beginStatusTransition, client, instructorSession.token, loadInstructorGradebook, refreshAssignmentState, returnNote, showError, targetLearnerId]);
 
   const runInstructorAssess = useCallback(async () => {
     const token = instructorSession.token;
     if (!token) return;
+    beginStatusTransition();
     setBusy(true);
-    setError('');
     const gb = await client.trackGradebook(token, { targetLearnerId: targetLearnerId.trim() });
     if (!gb.ok) {
       setBusy(false);
@@ -342,7 +357,8 @@ export default function WaikeLearningPanel({
     }
     const row = (gb.body.gradebook_rows as Array<Record<string, unknown>> | undefined)
       ?.find((item) => item.assignment_id === assignmentId);
-    const revisionId = (row?.submission as { revision_id?: string } | undefined)?.revision_id;
+    const revisionId = (row?.submission as { revision_id?: string } | undefined)?.revision_id
+      ?? (instructorGradebook?.submission as { revision_id?: string } | undefined)?.revision_id;
     if (!revisionId) {
       setBusy(false);
       setError('No current submission revision to assess. Load learner submission after resubmit.');
@@ -480,7 +496,7 @@ export default function WaikeLearningPanel({
         <button type="button" className={`mlv-chip${view === 'instructor' ? ' is-active' : ''}`} aria-pressed={view === 'instructor'} onClick={() => setView('instructor')} aria-label="Open instructor desk">Instructor</button>
       </nav>
 
-      {status && <p className="mlv-status" role="status">{status}</p>}
+      <p className="mlv-status" role="status" aria-live="polite">{status || '\u00a0'}</p>
       {error && <p className="mlv-warning" role="alert">{error}</p>}
 
       {view === 'track' && (
@@ -571,6 +587,16 @@ export default function WaikeLearningPanel({
               <p>Assessment score (server): {String(review.assessment_score ?? '—')}</p>
               <p>Matches latest submission: {String(review.assessment_matches_latest_submission ?? false)}</p>
               <p>Return note: {String((review.revision_request as { text?: string })?.text ?? '—')}</p>
+              <p>
+                Instructor feedback: {String((review.instructor_feedback as { text?: string } | undefined)?.text ?? '—')}
+              </p>
+              <p>
+                Final assessment note: {String((review.instructor_assessment as { note?: string } | undefined)?.note ?? '—')}
+              </p>
+              <h5>Revision history (server)</h5>
+              <pre className="mlv-waike-pre" aria-label="Submission revision history">
+                {JSON.stringify(review.revision_history ?? [], null, 2)}
+              </pre>
             </>
           ) : (
             <p>Submit at least once to open learner review.</p>

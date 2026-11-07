@@ -627,6 +627,17 @@ export class LocalMlvLearningHost {
     );
     if (!prompt) return boundary({ ok: false, reason: 'assignment_source_missing', assignment_id: assignmentId });
     const key = `${digitalRcCourseId}:${assignmentId}`;
+    const existing = auth.record.assignment_progress[key];
+    if (existing) {
+      return boundary({
+        ok: true,
+        reason: null,
+        learner_id: auth.record.learner_id,
+        assignment_progress: existing,
+        grades: null,
+        progress_pct: null,
+      });
+    }
     const progress = {
       schema: LOCAL_MLV_ASSIGNMENT_PROGRESS_SCHEMA,
       assignment_id: assignmentId,
