@@ -37,7 +37,17 @@ export const LOCAL_MLV_ASSIGNMENT_PROGRESS_SCHEMA = 'mlv.waike.assignment_progre
 export const LOCAL_MLV_TRACK_ENROLLMENT_SCHEMA = 'mlv.waike.track_enrollment/v1';
 export const LOCAL_MLV_GRADEBOOK_ROW_SCHEMA = 'mlv.waike.gradebook_row/v1';
 export const LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID = 'HARDWARE_ENGINEERING';
+/** Catalog tracks with campus panel + local host gradebook wiring (not instructional completeness). */
+export const LOCAL_MLV_CAMPUS_WIRED_TRACK_IDS = Object.freeze([
+  'HARDWARE_ENGINEERING',
+  'SOFTWARE_BUILDER',
+]);
+export const LOCAL_MLV_LEARNING_IDENTITY_MODE = 'development-only';
 export const LOCAL_MLV_LEARNING_DEFAULT_PORT = 3929;
+
+export function isLocalMlvCampusWiredTrack(catalogTrackId) {
+  return LOCAL_MLV_CAMPUS_WIRED_TRACK_IDS.includes(catalogTrackId);
+}
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_REPO_ROOT = resolve(MODULE_DIR, '../../../..');
@@ -266,13 +276,13 @@ function learnerStorePath(storeDir, learnerId) {
   return join(storeDir, `${learnerId}.json`);
 }
 
-export function listSubmittedTrackAssignmentProgress(record, digitalRcCourseId) {
+export function listSubmittedTrackAssignmentProgress(record, digitalRcCourseId, catalogTrackId) {
   if (!record?.assignment_progress || !digitalRcCourseId) return [];
   return Object.values(record.assignment_progress)
     .filter(
       (progress) => progress
         && progress.digital_rc_course_id === digitalRcCourseId
-        && progress.catalog_track_id === LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID
+        && (!catalogTrackId || progress.catalog_track_id === catalogTrackId)
         && progress.phase === 'submitted'
         && progress.submission,
     )
@@ -487,9 +497,17 @@ export class LocalMlvLearningHost {
     });
   }
 
-  startLearnerTrack(token, { catalogTrackId, now = new Date().toISOString() }) {
+  startLearnerTrack(token, { catalogTrackId = LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID, now = new Date().toISOString() }) {
     const auth = this.requireLearner(token);
     if (!auth.ok) return auth;
+    if (!isLocalMlvCampusWiredTrack(catalogTrackId)) {
+      return boundary({
+        ok: false,
+        reason: 'campus_track_not_wired',
+        catalog_track_id: catalogTrackId,
+        wired_track_ids: [...LOCAL_MLV_CAMPUS_WIRED_TRACK_IDS],
+      });
+    }
     const currentPlace = auth.record.shell?.campus?.places?.[auth.record.learner_id];
     if (currentPlace !== CAMPUS_MY_WAIKE) {
       const walked = this.walkOwnerToMyWaike(auth.record, { now });
@@ -1446,14 +1464,19 @@ export class LocalMlvLearningHost {
         return boundary({ ok: false, reason: 'instructor_assessment_view_denied' });
       }
     }
-    if (this.catalogTrackIdForRecord(targetRecord) !== LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID) {
+    const enrolledCatalogTrackId = this.catalogTrackIdForRecord(targetRecord);
+    if (!enrolledCatalogTrackId || !isLocalMlvCampusWiredTrack(enrolledCatalogTrackId)) {
       return boundary({ ok: false, reason: 'track_not_enrolled' });
     }
     const digitalRcCourseId = this.digitalRcCourseIdForRecord(targetRecord);
     if (!digitalRcCourseId) {
       return boundary({ ok: false, reason: 'track_not_enrolled' });
     }
-    const submitted = listSubmittedTrackAssignmentProgress(targetRecord, digitalRcCourseId);
+    const submitted = listSubmittedTrackAssignmentProgress(
+      targetRecord,
+      digitalRcCourseId,
+      enrolledCatalogTrackId,
+    );
     const gradebookRows = submitted.map((progress) => {
       const visibleAssessment = learnerVisibleAssessment(progress);
       return {
@@ -1475,7 +1498,7 @@ export class LocalMlvLearningHost {
       ok: true,
       reason: null,
       learner_id: targetRecord.learner_id,
-      catalog_track_id: LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID,
+      catalog_track_id: enrolledCatalogTrackId,
       digital_rc_course_id: digitalRcCourseId,
       gradebook_rows: gradebookRows,
       grades: null,
@@ -1531,6 +1554,8 @@ export function localLearningHealth(host) {
     crosswalk_tip: crosswalkTip ?? null,
     waike_ops_configured: Boolean(waikeOpsRoot),
     consumer_summary_endpoint: WAIKE_CONSUMER_SUMMARY_ENDPOINT,
+    identity_mode: LOCAL_MLV_LEARNING_IDENTITY_MODE,
+    wired_campus_track_ids: [...LOCAL_MLV_CAMPUS_WIRED_TRACK_IDS],
     live_endpoint_called: false,
   });
 }

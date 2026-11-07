@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID,
+  LOCAL_MLV_LEARNING_IDENTITY_MODE,
   LocalMlvLearningClient,
   DEFAULT_LOCAL_MLV_LEARNING_BASE,
   renderSanitizedMarkdown,
@@ -15,6 +15,7 @@ type SessionRole = {
 
 type Props = {
   campusSlug?: string | null;
+  catalogTrackId: string;
   suggestedLearnerId: string;
   returnHref: string;
   /** courses | assignments | study — opens the matching tab when possible */
@@ -34,7 +35,13 @@ function isoNow() {
   return new Date().toISOString();
 }
 
-export default function WaikeLearningPanel({ campusSlug, suggestedLearnerId, returnHref, surfaceId }: Props) {
+export default function WaikeLearningPanel({
+  campusSlug,
+  catalogTrackId,
+  suggestedLearnerId,
+  returnHref,
+  surfaceId,
+}: Props) {
   const baseUrl = import.meta.env.VITE_LOCAL_MLV_LEARNING_URL || DEFAULT_LOCAL_MLV_LEARNING_BASE;
   const client = useMemo(() => new LocalMlvLearningClient(baseUrl), [baseUrl]);
   const resolvedCampus = campusSlug || campusFromHash() || 'gary';
@@ -119,7 +126,7 @@ export default function WaikeLearningPanel({ campusSlug, suggestedLearnerId, ret
     if (role === 'learner') {
       setLearnerSession((prev) => ({ ...prev, token }));
       await client.walkMyWaike(token, { now: isoNow() });
-      const track = await client.startTrack(token, { now: isoNow() });
+      const track = await client.startTrack(token, { catalogTrackId, now: isoNow() });
       if (!track.ok) {
         showError(track, 'Track start failed');
         return;
@@ -135,7 +142,7 @@ export default function WaikeLearningPanel({ campusSlug, suggestedLearnerId, ret
       setInstructorSession((prev) => ({ ...prev, token }));
       setStatus('Instructor signed in (in-memory token).');
     }
-  }, [client, instructorSession.learnerId, learnerSession.learnerId, localSecret, resolvedCampus, showError]);
+  }, [catalogTrackId, client, instructorSession.learnerId, learnerSession.learnerId, localSecret, resolvedCampus, showError]);
 
   const refreshAssignmentState = useCallback(async () => {
     const token = learnerSession.token;
@@ -342,7 +349,8 @@ export default function WaikeLearningPanel({ campusSlug, suggestedLearnerId, ret
       <header className="mlv-waike-panel__header">
         <h3>My WAIKE learning console</h3>
         <p className="mlv-kicker">
-          Track {LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID} on campus {resolvedCampus}.
+          Track {catalogTrackId} on campus {resolvedCampus}. Identity mode {LOCAL_MLV_LEARNING_IDENTITY_MODE}:
+          the learner id below is for the local host only, not your MLV workspace account.
           Server restart clears in-memory tokens — sign in again. No grades are cached when the host is down.
         </p>
         {hostState === 'down' && (
@@ -414,7 +422,7 @@ export default function WaikeLearningPanel({ campusSlug, suggestedLearnerId, ret
 
       {view === 'track' && (
         <article>
-          <h4>{LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID}</h4>
+          <h4>{catalogTrackId}</h4>
           <p>Lessons: {(catalog?.lesson_ids || [lessonId]).join(', ')}</p>
           <p>Assignments: {(catalog?.assignment_ids || [assignmentId]).join(', ')}</p>
         </article>

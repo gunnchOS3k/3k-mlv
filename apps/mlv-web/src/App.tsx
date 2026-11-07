@@ -9,6 +9,7 @@ import {
   type MlvWorldPlacement,
   type Project,
 } from '@3k-mlv/shared';
+import { suggestLocalLearningLearnerId } from '@3k-mlv/campus';
 import Phone from './ui/Phone';
 import ListWorkspace from './ui/ListWorkspace';
 import FileViewer from './ui/FileViewer';
@@ -106,6 +107,12 @@ export default function App() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+
+  useEffect(() => {
+    if (route.kind !== 'academic') return;
+    const panel = document.querySelector('.mlv-waike-panel');
+    panel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [route.kind, route.uri]);
 
   useEffect(() => {
     let unsubscribe = () => {};
@@ -482,7 +489,10 @@ export default function App() {
             {site === 'CAMPUS' && route.kind === 'atlas' && <Atlas />}
             {site === 'CAMPUS' && route.kind === 'academic' && actor && (
               <section className="mlv-campus">
-                <WaikeCenter suggestedLearnerId={actor.id} campusSlug={campusSlug} />
+                <WaikeCenter
+                  suggestedLearnerId={suggestLocalLearningLearnerId(actor.id)}
+                  campusSlug={campusSlug}
+                />
               </section>
             )}
             {site === 'CAMPUS' && route.kind === 'library' && <Library />}

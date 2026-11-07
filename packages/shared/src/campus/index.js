@@ -10,6 +10,7 @@ export * from './integratedVisitorShell.js';
 export * from './localMlvLearningHost.js';
 export * from './localMlvLearningServer.js';
 export * from './localMlvLearningClient.js';
+export * from './localMlvLearningIdentity.js';
 export * from './sanitizeMarkdown.js';
 export * from './waikePathwayInventory.js';
 export * from './waikeContract.js';

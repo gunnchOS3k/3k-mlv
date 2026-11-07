@@ -1,6 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID } from './localMlvLearningHost.js';
+import {
+  LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID,
+  isLocalMlvCampusWiredTrack,
+} from './localMlvLearningHost.js';
 
 function hasLessonWeek(waikeOpsRoot, courseId) {
   const weeksDir = join(waikeOpsRoot, 'curriculum/digital_rc', courseId, 'weeks');
@@ -24,17 +27,22 @@ export function buildWaikePathwayInventory({ repoRoot, waikeOpsRoot, crosswalk }
     const source = `waike-research-ops/curriculum/digital_rc/${courseId}`;
     const lessonExists = waikeOpsRoot ? hasLessonWeek(waikeOpsRoot, courseId) : null;
     const assignmentExists = waikeOpsRoot ? hasAssignments(waikeOpsRoot, courseId) : null;
-    const apiCoverage = courseId === LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID
-      ? 'local_mlv_learning_host_HE_w01_a01'
+    const wired = isLocalMlvCampusWiredTrack(courseId);
+    const apiCoverage = wired
+      ? (courseId === LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID
+        ? 'local_mlv_learning_host_HE_w01_a01'
+        : 'local_mlv_learning_host_track_w01_a01')
       : 'not_wired_local_host';
-    const campusUi = courseId === LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID
-      ? 'WaikeLearningPanel_HE_track'
+    const campusUi = wired
+      ? (courseId === LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID
+        ? 'WaikeLearningPanel_HE_track'
+        : 'WaikeLearningPanel_parametric_track')
       : 'shared_panel_next_tracks';
     const missing = [];
     if (!lessonExists) missing.push('lesson_files');
     if (!assignmentExists) missing.push('assignment_files');
     if (apiCoverage === 'not_wired_local_host') missing.push('local_host_enrollment');
-    if (campusUi !== 'WaikeLearningPanel_HE_track') missing.push('campus_panel_track_binding');
+    if (!wired) missing.push('campus_panel_track_binding');
     missing.push('completion_rules_not_defined');
     return {
       catalog_track_id: row.catalog_track_id,

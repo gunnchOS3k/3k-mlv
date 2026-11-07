@@ -82,7 +82,7 @@ export default defineConfig({
     }
   },
   server: {
-    port: 3001,
+    port: Number(process.env.VITE_MLV_WEB_PORT) || 3930,
     host: true,
     fs: {
       allow: [path.resolve(__dirname, '../..')],

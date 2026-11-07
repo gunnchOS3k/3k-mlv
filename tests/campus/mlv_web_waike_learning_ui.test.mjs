@@ -156,7 +156,7 @@ describe('mlv-web WAIKE learning UI support', () => {
     }
   });
 
-  it('(inventory) lists 18 pathways with HE campus UI coverage only on HARDWARE_ENGINEERING', () => {
+  it('(inventory) lists 18 pathways with campus-wired UI on HE and SOFTWARE_BUILDER only', () => {
     const crosswalk = loadCrosswalkFromRepo(REPO_ROOT);
     assert.equal(crosswalk.rows.length, 18);
     const inventory = buildWaikePathwayInventory({
@@ -167,7 +167,41 @@ describe('mlv-web WAIKE learning UI support', () => {
     assert.equal(inventory.length, 18);
     const he = inventory.find((row) => row.catalog_track_id === 'HARDWARE_ENGINEERING');
     assert.equal(he.campus_ui_coverage, 'WaikeLearningPanel_HE_track');
-    const other = inventory.find((row) => row.catalog_track_id === 'SOFTWARE_BUILDER');
-    assert.equal(other.campus_ui_coverage, 'shared_panel_next_tracks');
+    const sb = inventory.find((row) => row.catalog_track_id === 'SOFTWARE_BUILDER');
+    assert.equal(sb.campus_ui_coverage, 'WaikeLearningPanel_parametric_track');
+    assert.equal(sb.api_coverage, 'local_mlv_learning_host_track_w01_a01');
+    const cyber = inventory.find((row) => row.catalog_track_id === 'CYBER_SOC');
+    assert.equal(cyber.campus_ui_coverage, 'shared_panel_next_tracks');
+  });
+
+  it('(API-backed UI client) SOFTWARE_BUILDER enrolls and serves w01 lesson bytes', async () => {
+    assert.ok(WAIKE_OPS_ROOT);
+    const host = createLocalMlvLearningHost({
+      repoRoot: REPO_ROOT,
+      storeDir,
+      waikeOpsRoot: WAIKE_OPS_ROOT,
+      localSecret: LOCAL_SECRET,
+    });
+    let server;
+    try {
+      ({ server } = await startLocalMlvLearningServer(host, { port: 0 }));
+      const client = new LocalMlvLearningClient(`http://127.0.0.1:${server.address().port}`);
+      const signed = await client.signIn({
+        learnerId: 'sb-track-learner',
+        localSecret: LOCAL_SECRET,
+        now: NOW,
+      });
+      const token = signed.body.token;
+      const track = await client.startTrack(token, { catalogTrackId: 'SOFTWARE_BUILDER', now: NOW });
+      assert.equal(track.ok, true);
+      assert.equal(track.body.catalog_track_id, 'SOFTWARE_BUILDER');
+      const lesson = await client.lessonBody(token, 'w01');
+      assert.equal(lesson.ok, true);
+      const lessonPath = `${WAIKE_OPS_ROOT}/curriculum/digital_rc/SOFTWARE_BUILDER/weeks/w01/lesson.md`;
+      const { readFileSync } = await import('node:fs');
+      assert.equal(lesson.body.lesson_body, readFileSync(lessonPath, 'utf8'));
+    } finally {
+      await closeServer(server);
+    }
   });
 });

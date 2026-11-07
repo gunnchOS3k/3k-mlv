@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { consumeWaikeContract } from '@3k-mlv/campus';
+import { consumeWaikeContract, LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID } from '@3k-mlv/campus';
 import { readReturnContext } from '../world/ReturnContext';
 import { returnSceneHash } from '../world/handoffRoutes.mjs';
 import WaikeLearningPanel from './WaikeLearningPanel';
@@ -24,12 +24,22 @@ function academicSurfaceFromHash(): string | null {
   return null;
 }
 
-function campusSlugFromHash(): string | null {
-  if (typeof window === 'undefined') return null;
+function hashQueryParams(): URLSearchParams {
+  if (typeof window === 'undefined') return new URLSearchParams();
   const hash = window.location.hash || '';
   const queryIndex = hash.indexOf('?');
-  if (queryIndex < 0) return null;
-  return new URLSearchParams(hash.slice(queryIndex + 1)).get('campus');
+  if (queryIndex < 0) return new URLSearchParams();
+  return new URLSearchParams(hash.slice(queryIndex + 1));
+}
+
+function campusSlugFromHash(): string | null {
+  return hashQueryParams().get('campus');
+}
+
+function catalogTrackFromHash(): string {
+  const track = hashQueryParams().get('track');
+  if (track && /^[A-Z0-9_]{3,64}$/.test(track)) return track;
+  return LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID;
 }
 
 type Props = {
@@ -41,8 +51,12 @@ export default function WaikeCenter({ suggestedLearnerId = '', campusSlug }: Pro
   const contract = consumeWaikeContract(null);
   const returnHref = returnSceneHash(readReturnContext());
   const [surfaceId, setSurfaceId] = useState(() => academicSurfaceFromHash());
+  const [catalogTrackId, setCatalogTrackId] = useState(() => catalogTrackFromHash());
   useEffect(() => {
-    const sync = () => setSurfaceId(academicSurfaceFromHash());
+    const sync = () => {
+      setSurfaceId(academicSurfaceFromHash());
+      setCatalogTrackId(catalogTrackFromHash());
+    };
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
   }, []);
@@ -73,6 +87,7 @@ export default function WaikeCenter({ suggestedLearnerId = '', campusSlug }: Pro
       </div>
       <WaikeLearningPanel
         campusSlug={resolvedCampus}
+        catalogTrackId={catalogTrackId}
         suggestedLearnerId={suggestedLearnerId}
         returnHref={returnHref}
         surfaceId={surfaceId}
