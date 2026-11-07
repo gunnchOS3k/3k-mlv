@@ -16,7 +16,14 @@ function waikeTarget(destination) {
     if (url.protocol !== 'waike:') return null;
     const surface = (url.hostname || url.pathname.replace(/^\//, '')).toLowerCase();
     if (!SAFE_TARGET.test(surface)) return null;
-    return { surface, campus: url.searchParams.get('campus') || null };
+    const track = url.searchParams.get('track');
+    const catalogTrackId =
+      track && /^[A-Z0-9_]{3,64}$/.test(track) ? track : null;
+    return {
+      surface,
+      campus: url.searchParams.get('campus') || null,
+      catalogTrackId,
+    };
   } catch {
     return null;
   }
@@ -33,6 +40,26 @@ function researchTarget(destination) {
     return null;
   }
 }
+
+const WIRED_TRACKS = new Set(['HARDWARE_ENGINEERING', 'SOFTWARE_BUILDER']);
+
+export function appendTrackToWaikeCoursesDestination(destination, catalogTrackId) {
+  if (!destination || !catalogTrackId || !WIRED_TRACKS.has(catalogTrackId)) {
+    return destination;
+  }
+  try {
+    const url = new URL(destination);
+    if (url.protocol !== 'waike:') return destination;
+    const surface = (url.hostname || url.pathname.replace(/^\//, '')).toLowerCase();
+    if (surface !== 'courses') return destination;
+    url.searchParams.set('track', catalogTrackId);
+    return url.toString();
+  } catch {
+    return destination;
+  }
+}
+
+export const LOCAL_MLV_CAMPUS_NAV_TRACK_SESSION_KEY = 'mlv.campus.active_room_catalog_track';
 
 export function returnSceneHash(context) {
   const sceneId = String(context?.zone || '').toLowerCase();
@@ -55,11 +82,14 @@ export function createHandoffPlan(kind, destination, options = {}) {
       base.searchParams.set('return_to', returnTo);
       return { ok: true, method: 'web', url: base.toString(), returnTo, target: target.surface };
     }
-    const campus = target.campus ? `?campus=${encodeURIComponent(target.campus)}` : '';
+    const params = new URLSearchParams();
+    if (target.campus) params.set('campus', target.campus);
+    if (target.catalogTrackId) params.set('track', target.catalogTrackId);
+    const query = params.toString();
     return {
       ok: true,
       method: 'internal_contract_surface',
-      url: `#/mlv/academic/${encodeURIComponent(target.surface)}${campus}`,
+      url: `#/mlv/academic/${encodeURIComponent(target.surface)}${query ? `?${query}` : ''}`,
       returnTo,
       target: target.surface,
     };

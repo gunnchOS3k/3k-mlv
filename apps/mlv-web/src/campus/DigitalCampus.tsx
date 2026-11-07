@@ -8,6 +8,11 @@ import {
   roomsAvailableAtPhase,
   specialistWaikeDeepLink,
 } from '@3k-mlv/campus';
+import {
+  LOCAL_MLV_CAMPUS_NAV_TRACK_SESSION_KEY,
+  buildAcademicCampusHash,
+  catalogTrackIdForCampusRoom,
+} from '@3k-mlv/campus/track-navigation';
 import EvidencePanel from './EvidencePanel';
 import WaikeCenter from './WaikeCenter';
 import GaryPilotJourney from './GaryPilotJourney';
@@ -52,6 +57,19 @@ export default function DigitalCampus({ slug }: { slug: string }) {
   );
   const phase = campus?.phases.find((item) => item.id === phaseId);
   const selected = rooms.find((room) => room.key === roomKey) || rooms[0];
+  const wiredCatalogTrackId = selected?.key ? catalogTrackIdForCampusRoom(selected.key) : null;
+
+  function focusRoom(key: string) {
+    setRoomKey(key);
+    const trackId = catalogTrackIdForCampusRoom(key);
+    if (trackId) {
+      try {
+        sessionStorage.setItem(LOCAL_MLV_CAMPUS_NAV_TRACK_SESSION_KEY, trackId);
+      } catch {
+        /* ignore */
+      }
+    }
+  }
   const requirements = useMemo(
     () => (campus ? expandCampusRequirements(campus) : []),
     [campus],
@@ -154,7 +172,7 @@ export default function DigitalCampus({ slug }: { slug: string }) {
               <button
                 type="button"
                 aria-pressed={selected?.key === room.key}
-                onClick={() => setRoomKey(room.key)}
+                onClick={() => focusRoom(room.key)}
               >
                 Open {mode === 'map' ? 'on map' : 'in list'}
               </button>
@@ -165,6 +183,22 @@ export default function DigitalCampus({ slug }: { slug: string }) {
                 <p className="mlv-kicker">
                   WAIKE deep link: {specialistWaikeDeepLink(SPECIALIST_WAIKE_TRACKS[room.key as keyof typeof SPECIALIST_WAIKE_TRACKS])}
                 </p>
+              )}
+              {catalogTrackIdForCampusRoom(room.key) && (
+                <button
+                  type="button"
+                  className="mlv-chip"
+                  onClick={() => {
+                    focusRoom(room.key);
+                    window.location.hash = buildAcademicCampusHash({
+                      surface: 'courses',
+                      campus: campus.slug,
+                      catalogTrackId: catalogTrackIdForCampusRoom(room.key) || undefined,
+                    });
+                  }}
+                >
+                  Open WAIKE console ({catalogTrackIdForCampusRoom(room.key)})
+                </button>
               )}
             </article>
           </li>
@@ -188,7 +222,7 @@ export default function DigitalCampus({ slug }: { slug: string }) {
       {slug === 'gary' && (
         <GaryPilotJourney
           learnerId="local-learner"
-          onRoomFocus={(key) => { if (key) setRoomKey(key); }}
+          onRoomFocus={(key) => { if (key) focusRoom(key); }}
         />
       )}
       {slug === 'ghana' && <NubukeHeritageExperience learnerId="local-learner" embed="campus" />}
@@ -196,18 +230,23 @@ export default function DigitalCampus({ slug }: { slug: string }) {
       {slug === 'geelong' && (
         <GeelongDesignBuildJourney
           learnerId="local-learner"
-          onRoomFocus={(key) => { if (key) setRoomKey(key); }}
+          onRoomFocus={(key) => { if (key) focusRoom(key); }}
           onPhaseHint={(hint) => {
             const id = phaseIdFromHint(campus, hint);
             if (id) setPhaseId(id);
           }}
         />
       )}
+      {wiredCatalogTrackId && (
+        <p className="mlv-kicker" data-testid="campus-wired-track-hint">
+          Active room maps to catalog track {wiredCatalogTrackId} (navigation hint; server enrollment still required).
+        </p>
+      )}
       {(slug === 'germany' || slug === 'guyana' || slug === 'graham-land' || slug === 'ghana' || slug === 'gaza') && (
         <RoomBoundSpecialtyJourney
           slug={slug}
           learnerId="local-learner"
-          onRoomFocus={(key) => { if (key) setRoomKey(key); }}
+          onRoomFocus={(key) => { if (key) focusRoom(key); }}
           onPhaseHint={(hint) => {
             const id = phaseIdFromHint(campus, hint);
             if (id) setPhaseId(id);

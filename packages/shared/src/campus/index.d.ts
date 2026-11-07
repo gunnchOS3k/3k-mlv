@@ -132,6 +132,16 @@ export function consumeWaikeContract(adapter: { readSurfaces: () => Record<strin
   reason: string | null;
   surfaces: Record<string, { id: string; items: unknown[]; available: boolean }>;
 };
+export const LOCAL_MLV_CAMPUS_ROOM_CATALOG_TRACKS: Readonly<Record<string, string>>;
+export function parseCatalogTrackIdFromHash(hash?: string): string | null;
+export function catalogTrackIdForCampusRoom(roomKey: string): string | null;
+export function resolveCampusWaikeCatalogTrackId(input?: {
+  hashTrackId?: string | null;
+  enrolledCatalogTrackId?: string | null;
+  roomCatalogTrackId?: string | null;
+}): string;
+export function buildAcademicCampusHash(input: { surface?: string; campus?: string; catalogTrackId?: string }): string;
+export function appendTrackToWaikeCoursesDestination(destination: string, catalogTrackId: string): string;
 export function specialistWaikeDeepLink(trackId: string): string | null;
 export function galleryPublicOnly<T extends { visibility: string; deleted_at?: string | null }>(nodes: T[]): T[];
 export const GALLERY_PRODUCT_ZONES: readonly string[];
@@ -434,6 +444,7 @@ export class LocalMlvLearningClient {
   walkMyWaike(token: string, input: { now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   startTrack(token: string, input?: { catalogTrackId?: string; now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   catalog(token: string): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  enrollment(token: string, input?: { requesterId?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   lessonBody(token: string, lessonId: string): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   assignmentBody(token: string, assignmentId: string): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   startAssignment(token: string, input: { assignmentId?: string; now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;

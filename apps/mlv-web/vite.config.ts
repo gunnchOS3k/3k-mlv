@@ -58,11 +58,32 @@ export default defineConfig({
     })
   ],
   resolve: {
-    alias: {
-      '@3k-mlv/shared': path.resolve(__dirname, '../../packages/shared/src/index.ts'),
-      '@3k-mlv/shared/networkTwin': path.resolve(__dirname, '../../packages/shared/src/networkTwin/web.js'),
-      '@3k-mlv/campus': path.resolve(__dirname, '../../packages/shared/src/campus/index.js'),
-    },
+    alias: [
+      {
+        find: '@3k-mlv/campus/track-navigation',
+        replacement: path.resolve(__dirname, '../../packages/shared/src/campus/campusWaikeTrackNavigation.js'),
+      },
+      {
+        find: '@3k-mlv/campus/identity',
+        replacement: path.resolve(__dirname, '../../packages/shared/src/campus/localMlvLearningIdentity.browser.js'),
+      },
+      {
+        find: '@3k-mlv/campus/client',
+        replacement: path.resolve(__dirname, '../../packages/shared/src/campus/localMlvLearningClient.js'),
+      },
+      {
+        find: '@3k-mlv/shared/networkTwin',
+        replacement: path.resolve(__dirname, '../../packages/shared/src/networkTwin/web.js'),
+      },
+      {
+        find: '@3k-mlv/shared',
+        replacement: path.resolve(__dirname, '../../packages/shared/src/index.ts'),
+      },
+      {
+        find: '@3k-mlv/campus',
+        replacement: path.resolve(__dirname, '../../packages/shared/src/campus/web.js'),
+      },
+    ],
   },
   cacheDir: path.resolve(__dirname, '../../.vite-spatial'),
   base,

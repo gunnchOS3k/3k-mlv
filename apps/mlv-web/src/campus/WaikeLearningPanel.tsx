@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  LOCAL_MLV_LEARNING_IDENTITY_MODE,
-  LocalMlvLearningClient,
   DEFAULT_LOCAL_MLV_LEARNING_BASE,
+  LocalMlvLearningClient,
   renderSanitizedMarkdown,
 } from '@3k-mlv/campus';
+import { resolveCampusWaikeCatalogTrackId } from '@3k-mlv/campus/track-navigation';
+
+const LOCAL_MLV_LEARNING_IDENTITY_MODE = 'development-only';
 
 type PanelView = 'track' | 'lesson' | 'assignment' | 'review' | 'instructor';
 
@@ -67,11 +69,16 @@ export default function WaikeLearningPanel({
   const [review, setReview] = useState<Record<string, unknown> | null>(null);
   const [gradebookRow, setGradebookRow] = useState<Record<string, unknown> | null>(null);
   const [instructorGradebook, setInstructorGradebook] = useState<Record<string, unknown> | null>(null);
+  const [activeCatalogTrackId, setActiveCatalogTrackId] = useState(catalogTrackId);
   const [audit, setAudit] = useState<Record<string, unknown> | null>(null);
   const [assessScore, setAssessScore] = useState('84');
   const [assessNote, setAssessNote] = useState('Revision matches rubric.');
   const [returnNote, setReturnNote] = useState('Name the ground node, then resubmit.');
   const [feedbackNote, setFeedbackNote] = useState('Reviewing your submission.');
+
+  useEffect(() => {
+    setActiveCatalogTrackId(catalogTrackId);
+  }, [catalogTrackId]);
 
   const lessonId = catalog?.lesson_ids?.[0] || 'w01';
   const assignmentId = catalog?.assignment_ids?.[0] || 'a01';
@@ -126,7 +133,15 @@ export default function WaikeLearningPanel({
     if (role === 'learner') {
       setLearnerSession((prev) => ({ ...prev, token }));
       await client.walkMyWaike(token, { now: isoNow() });
-      const track = await client.startTrack(token, { catalogTrackId, now: isoNow() });
+      const enrolled = await client.enrollment(token);
+      const effectiveTrack = resolveCampusWaikeCatalogTrackId({
+        hashTrackId: catalogTrackId,
+        enrolledCatalogTrackId: enrolled.ok
+          ? (enrolled.body.track_enrollment as { catalog_track_id?: string } | null)?.catalog_track_id
+          : null,
+      });
+      setActiveCatalogTrackId(effectiveTrack);
+      const track = await client.startTrack(token, { catalogTrackId: effectiveTrack, now: isoNow() });
       if (!track.ok) {
         showError(track, 'Track start failed');
         return;
@@ -349,7 +364,7 @@ export default function WaikeLearningPanel({
       <header className="mlv-waike-panel__header">
         <h3>My WAIKE learning console</h3>
         <p className="mlv-kicker">
-          Track {catalogTrackId} on campus {resolvedCampus}. Identity mode {LOCAL_MLV_LEARNING_IDENTITY_MODE}:
+          Track {activeCatalogTrackId} on campus {resolvedCampus}. Identity mode {LOCAL_MLV_LEARNING_IDENTITY_MODE}:
           the learner id below is for the local host only, not your MLV workspace account.
           Server restart clears in-memory tokens — sign in again. No grades are cached when the host is down.
         </p>
@@ -422,7 +437,7 @@ export default function WaikeLearningPanel({
 
       {view === 'track' && (
         <article>
-          <h4>{catalogTrackId}</h4>
+          <h4>{activeCatalogTrackId}</h4>
           <p>Lessons: {(catalog?.lesson_ids || [lessonId]).join(', ')}</p>
           <p>Assignments: {(catalog?.assignment_ids || [assignmentId]).join(', ')}</p>
         </article>

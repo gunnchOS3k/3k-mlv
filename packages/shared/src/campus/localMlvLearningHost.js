@@ -500,6 +500,15 @@ export class LocalMlvLearningHost {
   startLearnerTrack(token, { catalogTrackId = LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID, now = new Date().toISOString() }) {
     const auth = this.requireLearner(token);
     if (!auth.ok) return auth;
+    const enrolledTrackId = auth.record.track_enrollment?.catalog_track_id ?? null;
+    if (enrolledTrackId && enrolledTrackId !== catalogTrackId) {
+      return boundary({
+        ok: false,
+        reason: 'enrollment_track_mismatch',
+        catalog_track_id: enrolledTrackId,
+        requested_catalog_track_id: catalogTrackId,
+      });
+    }
     if (!isLocalMlvCampusWiredTrack(catalogTrackId)) {
       return boundary({
         ok: false,

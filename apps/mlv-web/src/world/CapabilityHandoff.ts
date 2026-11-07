@@ -1,5 +1,10 @@
 import { persistReturnContext } from './ReturnContext';
-import { createHandoffPlan, returnSceneHash } from './handoffRoutes.mjs';
+import {
+  appendTrackToWaikeCoursesDestination,
+  createHandoffPlan,
+  LOCAL_MLV_CAMPUS_NAV_TRACK_SESSION_KEY,
+  returnSceneHash,
+} from './handoffRoutes.mjs';
 import type { ReturnContext } from './types';
 
 export const ANIME_PACKAGE = 'com.gunnchos.animeaggressors';
@@ -64,7 +69,18 @@ export function launchAnimeAggressors(returnCtx: ReturnContext): HandoffResult {
 export function launchWaike(destination: string, returnCtx: ReturnContext): HandoffResult {
   const persistenceFailure = persistForHandoff(returnCtx);
   if (persistenceFailure) return persistenceFailure;
-  const plan = createHandoffPlan('waike', destination, {
+  let resolvedDestination = destination;
+  if (typeof window !== 'undefined') {
+    try {
+      const navTrack = sessionStorage.getItem(LOCAL_MLV_CAMPUS_NAV_TRACK_SESSION_KEY);
+      if (navTrack) {
+        resolvedDestination = appendTrackToWaikeCoursesDestination(destination, navTrack) || destination;
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  const plan = createHandoffPlan('waike', resolvedDestination, {
     returnContext: returnCtx,
     webBaseUrl: import.meta.env.VITE_WAIKE_WEB_URL,
     protocolEnabled: import.meta.env.VITE_WAIKE_PROTOCOL_ENABLED === 'true',

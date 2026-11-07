@@ -30,6 +30,16 @@ function bearerToken(req) {
   return match ? match[1] : null;
 }
 
+function applyLocalDevCors(req, res) {
+  const origin = req.headers.origin;
+  if (origin && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin)) {
+    res.setHeader('access-control-allow-origin', origin);
+    res.setHeader('access-control-allow-methods', 'GET,POST,OPTIONS');
+    res.setHeader('access-control-allow-headers', 'content-type, authorization');
+    res.setHeader('vary', 'Origin');
+  }
+}
+
 function sendJson(res, status, body) {
   const payload = JSON.stringify(body);
   res.writeHead(status, {
@@ -43,6 +53,12 @@ export function createLocalMlvLearningHttpServer(host) {
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url || '/', 'http://127.0.0.1');
+      applyLocalDevCors(req, res);
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204);
+        res.end();
+        return;
+      }
       if (req.method === 'GET' && url.pathname === '/health') {
         sendJson(res, 200, localLearningHealth(host));
         return;

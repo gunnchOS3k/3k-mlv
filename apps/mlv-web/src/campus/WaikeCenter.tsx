@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { consumeWaikeContract, LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID } from '@3k-mlv/campus';
+import { consumeWaikeContract } from '@3k-mlv/campus';
+import {
+  LOCAL_MLV_CAMPUS_NAV_TRACK_SESSION_KEY,
+  parseCatalogTrackIdFromHash,
+  resolveCampusWaikeCatalogTrackId,
+} from '@3k-mlv/campus/track-navigation';
 import { readReturnContext } from '../world/ReturnContext';
 import { returnSceneHash } from '../world/handoffRoutes.mjs';
 import WaikeLearningPanel from './WaikeLearningPanel';
@@ -36,10 +41,23 @@ function campusSlugFromHash(): string | null {
   return hashQueryParams().get('campus');
 }
 
-function catalogTrackFromHash(): string {
-  const track = hashQueryParams().get('track');
-  if (track && /^[A-Z0-9_]{3,64}$/.test(track)) return track;
-  return LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID;
+function navigationTrackFromSession(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const track = sessionStorage.getItem(LOCAL_MLV_CAMPUS_NAV_TRACK_SESSION_KEY);
+    if (track && /^[A-Z0-9_]{3,64}$/.test(track)) return track;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+function catalogTrackFromNavigation(): string {
+  const hash = typeof window !== 'undefined' ? window.location.hash : '';
+  return resolveCampusWaikeCatalogTrackId({
+    hashTrackId: parseCatalogTrackIdFromHash(hash),
+    roomCatalogTrackId: navigationTrackFromSession(),
+  });
 }
 
 type Props = {
@@ -51,11 +69,11 @@ export default function WaikeCenter({ suggestedLearnerId = '', campusSlug }: Pro
   const contract = consumeWaikeContract(null);
   const returnHref = returnSceneHash(readReturnContext());
   const [surfaceId, setSurfaceId] = useState(() => academicSurfaceFromHash());
-  const [catalogTrackId, setCatalogTrackId] = useState(() => catalogTrackFromHash());
+  const [catalogTrackId, setCatalogTrackId] = useState(() => catalogTrackFromNavigation());
   useEffect(() => {
     const sync = () => {
       setSurfaceId(academicSurfaceFromHash());
-      setCatalogTrackId(catalogTrackFromHash());
+      setCatalogTrackId(catalogTrackFromNavigation());
     };
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);

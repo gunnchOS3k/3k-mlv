@@ -41,6 +41,11 @@ export class LocalMlvLearningClient {
     return this.get('/api/v1/mlv/local-learning/track/catalog', token);
   }
 
+  async enrollment(token, { requesterId } = {}) {
+    const query = requesterId ? `?requesterId=${encodeURIComponent(requesterId)}` : '';
+    return this.get(`/api/v1/mlv/local-learning/enrollment${query}`, token);
+  }
+
   async lessonBody(token, lessonId) {
     return this.get(`/api/v1/mlv/local-learning/lessons/body?lessonId=${encodeURIComponent(lessonId)}`, token);
   }
