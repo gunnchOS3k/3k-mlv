@@ -27,6 +27,16 @@ describe('campus-wired WAIKE curriculum files', () => {
   assert.ok(WAIKE_OPS_ROOT, 'waike-research-ops root must resolve for curriculum tests');
 
   for (const catalogTrackId of CAMPUS_WIRED) {
+    it(`(${catalogTrackId}) week w02 lesson.md exists on disk`, () => {
+      const lessonPath = join(
+        WAIKE_OPS_ROOT,
+        'curriculum/digital_rc',
+        catalogTrackId,
+        'weeks/w02/lesson.md',
+      );
+      assert.ok(readFileSync(lessonPath).length > 40);
+    });
+
     it(`(${catalogTrackId}) week w01 lesson.md and assignment a01.md exist with stable bytes`, () => {
       const crosswalk = loadCrosswalkFromRepo(REPO_ROOT);
       const row = crosswalk.rows.find((item) => item.catalog_track_id === catalogTrackId);

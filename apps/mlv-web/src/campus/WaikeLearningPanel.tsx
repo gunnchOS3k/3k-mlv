@@ -62,6 +62,8 @@ export default function WaikeLearningPanel({
   const [busy, setBusy] = useState(false);
 
   const [catalog, setCatalog] = useState<{ lesson_ids: string[]; assignment_ids: string[] } | null>(null);
+  const [selectedLessonId, setSelectedLessonId] = useState('');
+  const [selectedAssignmentId, setSelectedAssignmentId] = useState('');
   const [lessonHtml, setLessonHtml] = useState('');
   const [assignmentHtml, setAssignmentHtml] = useState('');
   const [draft, setDraft] = useState('');
@@ -80,8 +82,13 @@ export default function WaikeLearningPanel({
     setActiveCatalogTrackId(catalogTrackId);
   }, [catalogTrackId]);
 
-  const lessonId = catalog?.lesson_ids?.[0] || 'w01';
-  const assignmentId = catalog?.assignment_ids?.[0] || 'a01';
+  useEffect(() => {
+    const id = learnerSession.learnerId?.trim();
+    if (id) setTargetLearnerId(id);
+  }, [learnerSession.learnerId]);
+
+  const lessonId = selectedLessonId || catalog?.lesson_ids?.[0] || '';
+  const assignmentId = selectedAssignmentId || catalog?.assignment_ids?.[0] || '';
 
   const showError = useCallback((res: { body?: { reason?: string; message?: string } }, prefix: string) => {
     const reason = res?.body?.reason || res?.body?.message || 'request_failed';
@@ -151,6 +158,8 @@ export default function WaikeLearningPanel({
         const lessonIds = Array.isArray(listed.body.lesson_ids) ? listed.body.lesson_ids as string[] : [];
         const assignmentIds = Array.isArray(listed.body.assignment_ids) ? listed.body.assignment_ids as string[] : [];
         setCatalog({ lesson_ids: lessonIds, assignment_ids: assignmentIds });
+        setSelectedLessonId((prev) => (prev && lessonIds.includes(prev) ? prev : (lessonIds[0] || '')));
+        setSelectedAssignmentId((prev) => (prev && assignmentIds.includes(prev) ? prev : (assignmentIds[0] || '')));
       }
       setStatus('Learner signed in. Session token is in memory only; restart the host and sign in again.');
     } else {
@@ -179,15 +188,20 @@ export default function WaikeLearningPanel({
     }
   }, [assignmentId, client, learnerSession.token]);
 
-  const openLesson = useCallback(async () => {
+  const openLesson = useCallback(async (lessonIdOverride?: string) => {
     setError('');
     const token = learnerSession.token;
     if (!token) {
       setError('Sign in as learner first.');
       return;
     }
+    const resolvedLessonId = lessonIdOverride || lessonId;
+    if (!resolvedLessonId) {
+      setError('No lesson selected. Enrolled pathway catalog is empty or unavailable.');
+      return;
+    }
     setBusy(true);
-    const lesson = await client.lessonBody(token, lessonId);
+    const lesson = await client.lessonBody(token, resolvedLessonId);
     setBusy(false);
     if (!lesson.ok) {
       showError(lesson, 'Lesson unavailable');
@@ -196,19 +210,25 @@ export default function WaikeLearningPanel({
     const rendered = renderSanitizedMarkdown(lesson.body.lesson_body as string);
     setLessonHtml(rendered.html);
     setView('lesson');
-    setStatus(`Opened lesson ${lessonId}.`);
+    setSelectedLessonId(resolvedLessonId);
+    setStatus(`Opened lesson ${resolvedLessonId}.`);
   }, [client, learnerSession.token, lessonId, showError]);
 
-  const openAssignment = useCallback(async () => {
+  const openAssignment = useCallback(async (assignmentIdOverride?: string) => {
     setError('');
     const token = learnerSession.token;
     if (!token) {
       setError('Sign in as learner first.');
       return;
     }
+    const resolvedAssignmentId = assignmentIdOverride || assignmentId;
+    if (!resolvedAssignmentId) {
+      setError('No assignment selected. Enrolled pathway catalog is empty or unavailable.');
+      return;
+    }
     setBusy(true);
-    await client.startAssignment(token, { assignmentId, now: isoNow() });
-    const body = await client.assignmentBody(token, assignmentId);
+    await client.startAssignment(token, { assignmentId: resolvedAssignmentId, now: isoNow() });
+    const body = await client.assignmentBody(token, resolvedAssignmentId);
     if (!body.ok) {
       setBusy(false);
       showError(body, 'Assignment unavailable');
@@ -218,8 +238,9 @@ export default function WaikeLearningPanel({
     setAssignmentHtml(rendered.html);
     await refreshAssignmentState();
     setBusy(false);
+    setSelectedAssignmentId(resolvedAssignmentId);
     setView('assignment');
-    setStatus(`Opened assignment ${assignmentId}.`);
+    setStatus(`Opened assignment ${resolvedAssignmentId}.`);
   }, [assignmentId, client, learnerSession.token, refreshAssignmentState, showError]);
 
   const saveDraft = useCallback(async () => {
@@ -242,7 +263,7 @@ export default function WaikeLearningPanel({
     if (!token) return;
     setBusy(true);
     setError('');
-    const submitted = await client.submit(token, { assignmentId, now: isoNow() });
+    const submitted = await client.submit(token, { assignmentId, draft, now: isoNow() });
     setBusy(false);
     if (!submitted.ok) {
       showError(submitted, 'Submit failed');
@@ -311,14 +332,23 @@ export default function WaikeLearningPanel({
   const runInstructorAssess = useCallback(async () => {
     const token = instructorSession.token;
     if (!token) return;
-    const submission = (instructorGradebook as { submission?: { revision_id?: string } })?.submission
-      || (gradebookRow as { submission?: { revision_id?: string } })?.submission;
-    const revisionId = submission?.revision_id;
-    if (!revisionId) {
-      setError('No current submission revision to assess. Refresh instructor gradebook after resubmit.');
+    setBusy(true);
+    setError('');
+    const gb = await client.trackGradebook(token, { targetLearnerId: targetLearnerId.trim() });
+    if (!gb.ok) {
+      setBusy(false);
+      showError(gb, 'Instructor gradebook refresh failed');
       return;
     }
-    setBusy(true);
+    const row = (gb.body.gradebook_rows as Array<Record<string, unknown>> | undefined)
+      ?.find((item) => item.assignment_id === assignmentId);
+    const revisionId = (row?.submission as { revision_id?: string } | undefined)?.revision_id;
+    if (!revisionId) {
+      setBusy(false);
+      setError('No current submission revision to assess. Load learner submission after resubmit.');
+      return;
+    }
+    if (row) setInstructorGradebook(row);
     const res = await client.instructorAssessment(token, {
       targetLearnerId: targetLearnerId.trim(),
       assignmentId,
@@ -426,8 +456,26 @@ export default function WaikeLearningPanel({
 
       <nav className="mlv-waike-bar" aria-label="Learning panel views">
         <button type="button" className={`mlv-chip${view === 'track' ? ' is-active' : ''}`} aria-pressed={view === 'track'} onClick={() => setView('track')}>Track</button>
-        <button type="button" className={`mlv-chip${view === 'lesson' ? ' is-active' : ''}`} aria-pressed={view === 'lesson'} onClick={() => { void openLesson(); }} aria-label="Open week 1 lesson">Lesson</button>
-        <button type="button" className={`mlv-chip${view === 'assignment' ? ' is-active' : ''}`} aria-pressed={view === 'assignment'} onClick={() => { void openAssignment(); }} aria-label="Open assignment a01">Assignment</button>
+        <button
+          type="button"
+          className={`mlv-chip${view === 'lesson' ? ' is-active' : ''}`}
+          aria-pressed={view === 'lesson'}
+          disabled={!lessonId}
+          onClick={() => { void openLesson(); }}
+          aria-label={lessonId ? `Open lesson view for ${lessonId}` : 'Lesson unavailable'}
+        >
+          Lesson
+        </button>
+        <button
+          type="button"
+          className={`mlv-chip${view === 'assignment' ? ' is-active' : ''}`}
+          aria-pressed={view === 'assignment'}
+          disabled={!assignmentId}
+          onClick={() => { void openAssignment(); }}
+          aria-label={assignmentId ? `Open assignment view for ${assignmentId}` : 'Assignment unavailable'}
+        >
+          Assignment
+        </button>
         <button type="button" className={`mlv-chip${view === 'review' ? ' is-active' : ''}`} aria-pressed={view === 'review'} onClick={() => { void refreshAssignmentState(); setView('review'); }} aria-label="Open learner review and gradebook">Review</button>
         <button type="button" className={`mlv-chip${view === 'instructor' ? ' is-active' : ''}`} aria-pressed={view === 'instructor'} onClick={() => setView('instructor')} aria-label="Open instructor desk">Instructor</button>
       </nav>
@@ -437,9 +485,50 @@ export default function WaikeLearningPanel({
 
       {view === 'track' && (
         <article>
-          <h4>{activeCatalogTrackId}</h4>
-          <p>Lessons: {(catalog?.lesson_ids || [lessonId]).join(', ')}</p>
-          <p>Assignments: {(catalog?.assignment_ids || [assignmentId]).join(', ')}</p>
+          <h4>Enrolled pathway: {activeCatalogTrackId}</h4>
+          {!catalog && <p className="mlv-kicker">Sign in as learner to load weeks and assignments from disk.</p>}
+          {catalog && (
+            <>
+              <h5 id="mlv-waike-lessons-heading">Week lessons (catalog)</h5>
+              {catalog.lesson_ids.length === 0 ? (
+                <p className="mlv-warning" role="status">Lesson catalog unavailable — no week lesson files on disk.</p>
+              ) : (
+                <div className="mlv-waike-bar" role="group" aria-labelledby="mlv-waike-lessons-heading">
+                  {catalog.lesson_ids.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`mlv-chip${selectedLessonId === id ? ' is-active' : ''}`}
+                      aria-pressed={selectedLessonId === id}
+                      aria-label={`Open lesson ${id}`}
+                      onClick={() => { setSelectedLessonId(id); void openLesson(id); }}
+                    >
+                      {id}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <h5 id="mlv-waike-assignments-heading">Assignments (catalog)</h5>
+              {catalog.assignment_ids.length === 0 ? (
+                <p className="mlv-warning" role="status">Assignment catalog unavailable — no assignment files on disk.</p>
+              ) : (
+                <div className="mlv-waike-bar" role="group" aria-labelledby="mlv-waike-assignments-heading">
+                  {catalog.assignment_ids.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`mlv-chip${selectedAssignmentId === id ? ' is-active' : ''}`}
+                      aria-pressed={selectedAssignmentId === id}
+                      aria-label={`Open assignment ${id}`}
+                      onClick={() => { setSelectedAssignmentId(id); void openAssignment(id); }}
+                    >
+                      {id}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
         </article>
       )}
 

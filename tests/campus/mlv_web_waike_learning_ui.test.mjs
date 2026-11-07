@@ -172,6 +172,38 @@ describe('mlv-web WAIKE learning UI support', () => {
     assert.equal(sb.api_coverage, 'local_mlv_learning_host_track_w01_a01');
     const cyber = inventory.find((row) => row.catalog_track_id === 'CYBER_SOC');
     assert.equal(cyber.campus_ui_coverage, 'shared_panel_next_tracks');
+    assert.equal(cyber.api_coverage, 'local_mlv_learning_host_catalog_loader');
+  });
+
+  it('(API-backed UI client) HARDWARE_ENGINEERING catalog lists w02 and serves lesson bytes', async () => {
+    assert.ok(WAIKE_OPS_ROOT);
+    const host = createLocalMlvLearningHost({
+      repoRoot: REPO_ROOT,
+      storeDir,
+      waikeOpsRoot: WAIKE_OPS_ROOT,
+      localSecret: LOCAL_SECRET,
+    });
+    let server;
+    try {
+      ({ server } = await startLocalMlvLearningServer(host, { port: 0 }));
+      const client = new LocalMlvLearningClient(`http://127.0.0.1:${server.address().port}`);
+      const signed = await client.signIn({
+        learnerId: 'ui-he-w02-learner',
+        localSecret: LOCAL_SECRET,
+        now: NOW,
+      });
+      const token = signed.body.token;
+      await client.startTrack(token, { catalogTrackId: 'HARDWARE_ENGINEERING', now: NOW });
+      const listed = await client.catalog(token);
+      assert.ok(listed.body.lesson_ids.includes('w02'));
+      const lesson = await client.lessonBody(token, 'w02');
+      assert.equal(lesson.ok, true);
+      const lessonPath = join(WAIKE_OPS_ROOT, 'curriculum/digital_rc/HARDWARE_ENGINEERING/weeks/w02/lesson.md');
+      const { readFileSync } = await import('node:fs');
+      assert.equal(lesson.body.lesson_body, readFileSync(lessonPath, 'utf8'));
+    } finally {
+      await closeServer(server);
+    }
   });
 
   it('(API-backed UI client) SOFTWARE_BUILDER enrolls and serves w01 lesson bytes', async () => {

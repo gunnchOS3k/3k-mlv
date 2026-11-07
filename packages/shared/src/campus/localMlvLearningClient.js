@@ -65,8 +65,8 @@ export class LocalMlvLearningClient {
     return this.post('/api/v1/mlv/local-learning/assignments/save', { assignmentId, draft, now }, token);
   }
 
-  async submit(token, { assignmentId, now }) {
-    return this.post('/api/v1/mlv/local-learning/assignments/submit', { assignmentId, now }, token);
+  async submit(token, { assignmentId, draft, now }) {
+    return this.post('/api/v1/mlv/local-learning/assignments/submit', { assignmentId, draft, now }, token);
   }
 
   async progress(token, assignmentId) {

@@ -71,10 +71,10 @@ async function main() {
       await page.getByLabel('Local learning host dev secret').fill(secret);
       await page.getByLabel('Learner id for local host').fill(learnerId);
       await page.getByRole('button', { name: 'Sign in learner' }).click();
-      await page.getByRole('button', { name: 'Open week 1 lesson' }).click();
+      await page.getByRole('button', { name: 'Open lesson w01' }).click();
       await page.getByLabel('Sanitized lesson markdown').waitFor({ state: 'visible', timeout: 120_000 });
 
-      await page.getByRole('button', { name: 'Open assignment a01' }).click();
+      await page.locator('.mlv-waike-panel').getByRole('button', { name: 'Open assignment a01', exact: true }).click();
       const draft = page.getByLabel('Assignment draft');
       await draft.waitFor({ state: 'visible', timeout: 120_000 });
       await draft.fill('Campus chrome walk draft for HARDWARE_ENGINEERING a01.');
@@ -92,7 +92,7 @@ async function main() {
       await page.getByRole('button', { name: 'Post instructor feedback' }).click();
       await page.getByRole('button', { name: 'Return assignment for revision' }).click();
       await page.getByRole('button', { name: 'Sign in learner' }).click();
-      await page.getByRole('button', { name: 'Open assignment a01' }).click();
+      await page.locator('.mlv-waike-panel').getByRole('button', { name: 'Open assignment a01', exact: true }).click();
       await draft.fill('Campus chrome walk revision after instructor return.');
       await page.getByRole('button', { name: 'Save draft' }).click();
       await page.getByRole('button', { name: 'Submit assignment' }).click();

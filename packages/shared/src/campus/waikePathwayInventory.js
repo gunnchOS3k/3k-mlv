@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import {
   LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID,
   isLocalMlvCampusWiredTrack,
+  isLocalMlvCatalogLoaderTrack,
 } from './localMlvLearningHost.js';
 
 function hasLessonWeek(waikeOpsRoot, courseId) {
@@ -28,11 +29,14 @@ export function buildWaikePathwayInventory({ repoRoot, waikeOpsRoot, crosswalk }
     const lessonExists = waikeOpsRoot ? hasLessonWeek(waikeOpsRoot, courseId) : null;
     const assignmentExists = waikeOpsRoot ? hasAssignments(waikeOpsRoot, courseId) : null;
     const wired = isLocalMlvCampusWiredTrack(courseId);
+    const catalogLoader = isLocalMlvCatalogLoaderTrack(courseId, crosswalk);
     const apiCoverage = wired
       ? (courseId === LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID
         ? 'local_mlv_learning_host_HE_w01_a01'
         : 'local_mlv_learning_host_track_w01_a01')
-      : 'not_wired_local_host';
+      : (catalogLoader
+        ? 'local_mlv_learning_host_catalog_loader'
+        : 'not_wired_local_host');
     const campusUi = wired
       ? (courseId === LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID
         ? 'WaikeLearningPanel_HE_track'
@@ -43,6 +47,7 @@ export function buildWaikePathwayInventory({ repoRoot, waikeOpsRoot, crosswalk }
     if (!assignmentExists) missing.push('assignment_files');
     if (apiCoverage === 'not_wired_local_host') missing.push('local_host_enrollment');
     if (!wired) missing.push('campus_panel_track_binding');
+    if (!catalogLoader) missing.push('catalog_loader_track_binding');
     missing.push('completion_rules_not_defined');
     return {
       catalog_track_id: row.catalog_track_id,

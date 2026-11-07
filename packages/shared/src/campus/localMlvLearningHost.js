@@ -49,6 +49,23 @@ export function isLocalMlvCampusWiredTrack(catalogTrackId) {
   return LOCAL_MLV_CAMPUS_WIRED_TRACK_IDS.includes(catalogTrackId);
 }
 
+/** Crosswalk rows with unambiguous catalog_track_id → digital_rc_course_id mapping. */
+export function catalogLoaderTrackIdsFromCrosswalk(crosswalk) {
+  const rows = crosswalk?.rows || [];
+  return rows
+    .filter((row) => (
+      row?.catalog_track_id
+      && row.catalog_track_id === row.digital_rc_course_id
+      && row.digital_rc_present !== false
+    ))
+    .map((row) => row.catalog_track_id);
+}
+
+export function isLocalMlvCatalogLoaderTrack(catalogTrackId, crosswalk) {
+  if (!catalogTrackId) return false;
+  return catalogLoaderTrackIdsFromCrosswalk(crosswalk).includes(catalogTrackId);
+}
+
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_REPO_ROOT = resolve(MODULE_DIR, '../../../..');
 
@@ -509,12 +526,13 @@ export class LocalMlvLearningHost {
         requested_catalog_track_id: catalogTrackId,
       });
     }
-    if (!isLocalMlvCampusWiredTrack(catalogTrackId)) {
+    if (!isLocalMlvCatalogLoaderTrack(catalogTrackId, this.crosswalk)) {
       return boundary({
         ok: false,
-        reason: 'campus_track_not_wired',
+        reason: 'catalog_track_not_loader_ready',
         catalog_track_id: catalogTrackId,
-        wired_track_ids: [...LOCAL_MLV_CAMPUS_WIRED_TRACK_IDS],
+        wired_campus_track_ids: [...LOCAL_MLV_CAMPUS_WIRED_TRACK_IDS],
+        catalog_loader_track_ids: catalogLoaderTrackIdsFromCrosswalk(this.crosswalk),
       });
     }
     const currentPlace = auth.record.shell?.campus?.places?.[auth.record.learner_id];
@@ -528,7 +546,28 @@ export class LocalMlvLearningHost {
       crosswalk: this.crosswalk,
       now,
     });
-    if (!started.ok) return boundary({ ...started, session: undefined });
+    if (!started.ok) {
+      const existingSession = auth.record.shell?.campus?.learner_session;
+      const existingEnrollment = auth.record.track_enrollment;
+      if (
+        started.reason === 'learner_session_open'
+        && existingSession
+        && existingEnrollment?.catalog_track_id === catalogTrackId
+      ) {
+        return boundary({
+          ok: true,
+          reason: null,
+          learner_id: auth.record.learner_id,
+          catalog_track_id: catalogTrackId,
+          track_enrollment: existingEnrollment,
+          learner_session: existingSession,
+          grades: null,
+          progress_pct: null,
+          live_endpoint_called: false,
+        });
+      }
+      return boundary({ ...started, session: undefined });
+    }
     auth.record.shell = started.session;
     const enrollment = {
       schema: LOCAL_MLV_TRACK_ENROLLMENT_SCHEMA,
@@ -815,7 +854,7 @@ export class LocalMlvLearningHost {
         full_18_accepted: false,
       });
     }
-    const text = typeof draft === 'string' ? draft : existing.draft;
+    const text = (typeof draft === 'string' && draft.length > 0) ? draft : existing.draft;
     if (typeof text !== 'string' || text.length === 0) {
       return boundary({ ok: false, reason: 'draft_required' });
     }
@@ -1565,6 +1604,7 @@ export function localLearningHealth(host) {
     consumer_summary_endpoint: WAIKE_CONSUMER_SUMMARY_ENDPOINT,
     identity_mode: LOCAL_MLV_LEARNING_IDENTITY_MODE,
     wired_campus_track_ids: [...LOCAL_MLV_CAMPUS_WIRED_TRACK_IDS],
+    catalog_loader_track_ids: catalogLoaderTrackIdsFromCrosswalk(host.crosswalk),
     live_endpoint_called: false,
   });
 }
