@@ -163,7 +163,7 @@ try {
   await page.locator('[data-scene-id="home-office"]').waitFor({ timeout: 30000 });
   await page.getByRole('button', { name: 'LIST', exact: true }).click();
   await page.getByRole('button', { name: /Private file workbench/ }).click();
-  await page.getByText('Opened the office workbench').waitFor({ timeout: 10000 });
+  await page.getByText('Opened the owner-private workspace. Nothing was published.').waitFor({ timeout: 10000 });
   const panel = page.locator('#home-office-workbench');
   await panel.waitFor();
   await panel.getByText(/Identity mode server-account/).waitFor({ timeout: 30000 });
