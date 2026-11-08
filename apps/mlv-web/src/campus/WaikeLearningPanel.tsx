@@ -1,11 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_LOCAL_MLV_LEARNING_BASE,
   LocalMlvLearningClient,
+  createClearedProtectedLearnerUiState,
   renderSanitizedMarkdown,
+  shouldRenderInstructorProtectedSurfaces,
+  shouldRenderLearnerProtectedSurfaces,
 } from '@3k-mlv/campus';
-import { resolveCampusWaikeCatalogTrackId } from '@3k-mlv/campus/track-navigation';
-
+import {
+  buildAcademicCampusHash,
+  resolveCampusWaikeCatalogTrackId,
+} from '@3k-mlv/campus/track-navigation';
 const LOCAL_MLV_LEARNING_IDENTITY_MODE = 'development-only';
 
 type PanelView = 'track' | 'lesson' | 'assignment' | 'review' | 'instructor';
@@ -73,10 +78,55 @@ export default function WaikeLearningPanel({
   const [instructorGradebook, setInstructorGradebook] = useState<Record<string, unknown> | null>(null);
   const [activeCatalogTrackId, setActiveCatalogTrackId] = useState(catalogTrackId);
   const [audit, setAudit] = useState<Record<string, unknown> | null>(null);
-  const [assessScore, setAssessScore] = useState('84');
-  const [assessNote, setAssessNote] = useState('Revision matches rubric.');
-  const [returnNote, setReturnNote] = useState('Name the ground node, then resubmit.');
-  const [feedbackNote, setFeedbackNote] = useState('Reviewing your submission.');
+  const clearedUi = createClearedProtectedLearnerUiState();
+  const [assessScore, setAssessScore] = useState(clearedUi.assessScore);
+  const [assessNote, setAssessNote] = useState(clearedUi.assessNote);
+  const [returnNote, setReturnNote] = useState(clearedUi.returnNote);
+  const [feedbackNote, setFeedbackNote] = useState(clearedUi.feedbackNote);
+  const [catalogLoaderTrackIds, setCatalogLoaderTrackIds] = useState<string[]>([]);
+  const [enrolledCatalogTrackId, setEnrolledCatalogTrackId] = useState<string | null>(null);
+
+  const catalogPathwayRows = useMemo(
+    () => catalogLoaderTrackIds.map((catalogTrackId) => ({
+      catalogTrackId,
+      courseId: catalogTrackId,
+    })),
+    [catalogLoaderTrackIds],
+  );
+
+  const clearProtectedLearnerUi = useCallback(() => {
+    const next = createClearedProtectedLearnerUiState();
+    setCatalog(null);
+    setSelectedLessonId('');
+    setSelectedAssignmentId('');
+    setLessonHtml('');
+    setAssignmentHtml('');
+    setDraft('');
+    setProgress(null);
+    setReview(null);
+    setGradebookRow(null);
+    setInstructorGradebook(null);
+    setAudit(null);
+    setAssessScore(next.assessScore);
+    setAssessNote(next.assessNote);
+    setReturnNote(next.returnNote);
+    setFeedbackNote(next.feedbackNote);
+    setEnrolledCatalogTrackId(null);
+    setView('track');
+  }, []);
+
+  const clearProtectedInstructorUi = useCallback(() => {
+    setInstructorGradebook(null);
+    setAudit(null);
+    const next = createClearedProtectedLearnerUiState();
+    setAssessScore(next.assessScore);
+    setAssessNote(next.assessNote);
+    setReturnNote(next.returnNote);
+    setFeedbackNote(next.feedbackNote);
+  }, []);
+
+  const learnerProtected = shouldRenderLearnerProtectedSurfaces(learnerSession);
+  const instructorProtected = shouldRenderInstructorProtectedSurfaces(instructorSession);
 
   useEffect(() => {
     setActiveCatalogTrackId(catalogTrackId);
@@ -86,6 +136,16 @@ export default function WaikeLearningPanel({
     const id = learnerSession.learnerId?.trim();
     if (id) setTargetLearnerId(id);
   }, [learnerSession.learnerId]);
+
+  const boundLearnerIdRef = useRef(learnerSession.learnerId);
+  useEffect(() => {
+    if (learnerSession.token && boundLearnerIdRef.current.trim() !== learnerSession.learnerId.trim()) {
+      setLearnerSession((prev) => ({ ...prev, token: null }));
+      clearProtectedLearnerUi();
+      setError('Learner id changed while a session was active. Sign in again; prior protected records were cleared.');
+    }
+    boundLearnerIdRef.current = learnerSession.learnerId;
+  }, [clearProtectedLearnerUi, learnerSession.learnerId, learnerSession.token]);
 
   const lessonId = selectedLessonId || catalog?.lesson_ids?.[0] || '';
   const assignmentId = selectedAssignmentId || catalog?.assignment_ids?.[0] || '';
@@ -108,6 +168,10 @@ export default function WaikeLearningPanel({
       if (health.ok) {
         setHostState('up');
         setHostDetail('Local learning host is reachable.');
+        const loaderIds = health.body?.catalog_loader_track_ids;
+        if (Array.isArray(loaderIds)) {
+          setCatalogLoaderTrackIds(loaderIds.filter((id): id is string => typeof id === 'string'));
+        }
       } else {
         setHostState('down');
         setHostDetail('Local learning host is unavailable. Start `pnpm learning:local` and sign in again. Grades are not cached offline.');
@@ -116,9 +180,28 @@ export default function WaikeLearningPanel({
     return () => { cancelled = true; };
   }, [client]);
 
+  const signOutLearner = useCallback(() => {
+    setLearnerSession((prev) => ({ ...prev, token: null }));
+    clearProtectedLearnerUi();
+    setStatus('Learner signed out. Protected records cleared from this panel.');
+  }, [clearProtectedLearnerUi]);
+
+  const signOutInstructor = useCallback(() => {
+    setInstructorSession((prev) => ({ ...prev, token: null }));
+    clearProtectedInstructorUi();
+    setStatus('Instructor signed out. Instructor desk data cleared from this panel.');
+  }, [clearProtectedInstructorUi]);
+
   const signInRole = useCallback(async (role: 'learner' | 'instructor') => {
     setError('');
     setBusy(true);
+    if (role === 'learner') {
+      clearProtectedLearnerUi();
+      setLearnerSession((prev) => ({ ...prev, token: null }));
+    } else {
+      clearProtectedInstructorUi();
+      setInstructorSession((prev) => ({ ...prev, token: null }));
+    }
     const learnerId = role === 'learner' ? learnerSession.learnerId : instructorSession.learnerId;
     if (!learnerId?.trim()) {
       setError('Learner id is required.');
@@ -138,6 +221,13 @@ export default function WaikeLearningPanel({
     });
     setBusy(false);
     if (!signed.ok) {
+      if (role === 'learner') {
+        setLearnerSession((prev) => ({ ...prev, token: null }));
+        clearProtectedLearnerUi();
+      } else {
+        setInstructorSession((prev) => ({ ...prev, token: null }));
+        clearProtectedInstructorUi();
+      }
       showError(signed, 'Sign-in failed');
       return;
     }
@@ -153,6 +243,11 @@ export default function WaikeLearningPanel({
           : null,
       });
       setActiveCatalogTrackId(effectiveTrack);
+      setEnrolledCatalogTrackId(
+        enrolled.ok
+          ? (enrolled.body.track_enrollment as { catalog_track_id?: string } | null)?.catalog_track_id ?? effectiveTrack
+          : effectiveTrack,
+      );
       const track = await client.startTrack(token, { catalogTrackId: effectiveTrack, now: isoNow() });
       if (!track.ok) {
         showError(track, 'Track start failed');
@@ -171,7 +266,68 @@ export default function WaikeLearningPanel({
       setInstructorSession((prev) => ({ ...prev, token }));
       setStatus('Instructor signed in (in-memory token).');
     }
-  }, [catalogTrackId, client, instructorSession.learnerId, learnerSession.learnerId, localSecret, resolvedCampus, showError]);
+  }, [
+    catalogTrackId,
+    clearProtectedInstructorUi,
+    clearProtectedLearnerUi,
+    client,
+    instructorSession.learnerId,
+    learnerSession.learnerId,
+    localSecret,
+    resolvedCampus,
+    showError,
+  ]);
+
+  const selectCatalogPathway = useCallback(async (nextTrackId: string) => {
+    setError('');
+    setActiveCatalogTrackId(nextTrackId);
+    if (typeof window !== 'undefined') {
+      window.location.hash = buildAcademicCampusHash({
+        surface: surfaceId === 'assignments' ? 'assignments' : 'courses',
+        campus: resolvedCampus,
+        catalogTrackId: nextTrackId,
+      });
+    }
+    const token = learnerSession.token;
+    if (!token) {
+      setStatus(`Selected pathway ${nextTrackId}. Sign in as learner to load catalog from disk.`);
+      return;
+    }
+    setBusy(true);
+    const track = await client.startTrack(token, { catalogTrackId: nextTrackId, now: isoNow() });
+    setBusy(false);
+    if (!track.ok) {
+      showError(track, 'Track start failed');
+      if (track.body?.reason === 'enrollment_track_mismatch' && enrolledCatalogTrackId) {
+        setError(
+          `Track start failed: enrollment_track_mismatch. Server enrollment is ${enrolledCatalogTrackId}. `
+          + 'Sign out and use a fresh local learner id to enroll a different pathway (development-only).',
+        );
+      }
+      return;
+    }
+    setEnrolledCatalogTrackId(nextTrackId);
+    const listed = await client.catalog(token);
+    if (listed.ok) {
+      const lessonIds = Array.isArray(listed.body.lesson_ids) ? listed.body.lesson_ids as string[] : [];
+      const assignmentIds = Array.isArray(listed.body.assignment_ids) ? listed.body.assignment_ids as string[] : [];
+      setCatalog({ lesson_ids: lessonIds, assignment_ids: assignmentIds });
+      setSelectedLessonId(lessonIds[0] || '');
+      setSelectedAssignmentId(assignmentIds[0] || '');
+    } else {
+      setCatalog({ lesson_ids: [], assignment_ids: [] });
+    }
+    setView('track');
+    setStatus(`Opened enrolled pathway ${nextTrackId}.`);
+  }, [
+    clearProtectedLearnerUi,
+    client,
+    enrolledCatalogTrackId,
+    learnerSession.token,
+    resolvedCampus,
+    showError,
+    surfaceId,
+  ]);
 
   const refreshAssignmentState = useCallback(async () => {
     const token = learnerSession.token;
@@ -445,6 +601,9 @@ export default function WaikeLearningPanel({
           <button type="button" disabled={busy || hostState !== 'up'} onClick={() => { void signInRole('learner'); }}>
             Sign in learner
           </button>
+          <button type="button" disabled={busy || !learnerSession.token} onClick={signOutLearner}>
+            Sign out learner
+          </button>
         </fieldset>
         <fieldset className="mlv-waike-panel__roles">
           <legend>Instructor session</legend>
@@ -467,8 +626,46 @@ export default function WaikeLearningPanel({
           <button type="button" disabled={busy || hostState !== 'up'} onClick={() => { void signInRole('instructor'); }}>
             Sign in instructor
           </button>
+          <button type="button" disabled={busy || !instructorSession.token} onClick={signOutInstructor}>
+            Sign out instructor
+          </button>
         </fieldset>
       </div>
+
+      <section className="mlv-waike-panel__discovery" aria-label="Authorized WAIKE catalog pathways">
+        <h4>Course pathways (catalog)</h4>
+        <p className="mlv-kicker">
+          Server enrollment rules apply. URL track params and editable ids are navigation hints only, not authorization.
+        </p>
+        {catalogPathwayRows.length === 0 && (
+          <p className="mlv-kicker" role="status">Connect the local learning host to list enrollable catalog pathways.</p>
+        )}
+        <div className="mlv-waike-bar" role="list">
+          {catalogPathwayRows.map(({ catalogTrackId }) => {
+            const hostAllows = catalogLoaderTrackIds.includes(catalogTrackId);
+            const enrolled = enrolledCatalogTrackId === catalogTrackId;
+            const unavailable = !hostAllows;
+            return (
+              <button
+                key={catalogTrackId}
+                type="button"
+                role="listitem"
+                className={`mlv-chip${activeCatalogTrackId === catalogTrackId ? ' is-active' : ''}`}
+                aria-pressed={activeCatalogTrackId === catalogTrackId}
+                disabled={busy || unavailable}
+                aria-label={
+                  unavailable
+                    ? `${catalogTrackId} unavailable on learning host`
+                    : `Open pathway ${catalogTrackId}${enrolled ? ' (enrolled)' : ''}`
+                }
+                onClick={() => { void selectCatalogPathway(catalogTrackId); }}
+              >
+                {catalogTrackId}{enrolled ? ' · enrolled' : ''}{unavailable ? ' · unavailable' : ''}
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       <nav className="mlv-waike-bar" aria-label="Learning panel views">
         <button type="button" className={`mlv-chip${view === 'track' ? ' is-active' : ''}`} aria-pressed={view === 'track'} onClick={() => setView('track')}>Track</button>
@@ -492,7 +689,23 @@ export default function WaikeLearningPanel({
         >
           Assignment
         </button>
-        <button type="button" className={`mlv-chip${view === 'review' ? ' is-active' : ''}`} aria-pressed={view === 'review'} onClick={() => { void refreshAssignmentState(); setView('review'); }} aria-label="Open learner review and gradebook">Review</button>
+        <button
+          type="button"
+          className={`mlv-chip${view === 'review' ? ' is-active' : ''}`}
+          aria-pressed={view === 'review'}
+          disabled={!learnerProtected}
+          onClick={() => {
+            if (!learnerProtected) {
+              setError('Sign in as learner first.');
+              return;
+            }
+            void refreshAssignmentState();
+            setView('review');
+          }}
+          aria-label="Open learner review and gradebook"
+        >
+          Review
+        </button>
         <button type="button" className={`mlv-chip${view === 'instructor' ? ' is-active' : ''}`} aria-pressed={view === 'instructor'} onClick={() => setView('instructor')} aria-label="Open instructor desk">Instructor</button>
       </nav>
 
@@ -548,15 +761,18 @@ export default function WaikeLearningPanel({
         </article>
       )}
 
-      {view === 'lesson' && (
+      {view === 'lesson' && learnerProtected && (
         <article
           className="mlv-waike-md"
           dangerouslySetInnerHTML={{ __html: lessonHtml }}
           aria-label="Sanitized lesson markdown"
         />
       )}
+      {view === 'lesson' && !learnerProtected && (
+        <p className="mlv-warning" role="status">Sign in as learner to view lesson content.</p>
+      )}
 
-      {view === 'assignment' && (
+      {view === 'assignment' && learnerProtected && (
         <>
           <article
             className="mlv-waike-md"
@@ -578,8 +794,11 @@ export default function WaikeLearningPanel({
           </div>
         </>
       )}
+      {view === 'assignment' && !learnerProtected && (
+        <p className="mlv-warning" role="status">Sign in as learner to view assignment content.</p>
+      )}
 
-      {view === 'review' && (
+      {view === 'review' && learnerProtected && (
         <article>
           <h4>Learner review</h4>
           {review ? (
@@ -610,8 +829,11 @@ export default function WaikeLearningPanel({
           <button type="button" onClick={() => { void refreshAssignmentState(); }} aria-label="Refresh review without reload">Refresh review</button>
         </article>
       )}
+      {view === 'review' && !learnerProtected && (
+        <p className="mlv-warning" role="status">Sign in as learner to view grades and revision history.</p>
+      )}
 
-      {view === 'instructor' && (
+      {view === 'instructor' && instructorProtected && (
         <article>
           <h4>Instructor desk</h4>
           <label>
@@ -644,6 +866,9 @@ export default function WaikeLearningPanel({
             </>
           )}
         </article>
+      )}
+      {view === 'instructor' && !instructorProtected && (
+        <p className="mlv-warning" role="status">Sign in as instructor to view the instructor desk.</p>
       )}
 
       <p>

@@ -41,10 +41,10 @@ function researchTarget(destination) {
   }
 }
 
-const WIRED_TRACKS = new Set(['HARDWARE_ENGINEERING', 'SOFTWARE_BUILDER']);
+const TRACK_PARAM_RE = /^[A-Z0-9_]{3,64}$/;
 
 export function appendTrackToWaikeCoursesDestination(destination, catalogTrackId) {
-  if (!destination || !catalogTrackId || !WIRED_TRACKS.has(catalogTrackId)) {
+  if (!destination || !catalogTrackId || !TRACK_PARAM_RE.test(catalogTrackId)) {
     return destination;
   }
   try {

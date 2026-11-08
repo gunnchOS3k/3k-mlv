@@ -184,17 +184,60 @@ export function resolveRepoRoot(input) {
   return DEFAULT_REPO_ROOT;
 }
 
+function scoreWaikeOpsRootForCrosswalk(candidate, crosswalk) {
+  const base = join(candidate, 'curriculum/digital_rc');
+  if (!existsSync(base)) return -1;
+  const rows = crosswalk?.rows || [];
+  let score = 0;
+  for (const row of rows) {
+    const courseId = row.digital_rc_course_id || row.catalog_track_id;
+    if (!courseId) continue;
+    const courseDir = join(base, courseId);
+    if (!existsSync(courseDir)) continue;
+    score += 1;
+    const weeksDir = join(courseDir, 'weeks');
+    if (existsSync(weeksDir) && readdirSync(weeksDir).some((name) => existsSync(join(weeksDir, name, 'lesson.md')))) {
+      score += 1;
+    }
+    const assignmentsDir = join(courseDir, 'assignments');
+    if (existsSync(assignmentsDir) && readdirSync(assignmentsDir).some((name) => name.endsWith('.md'))) {
+      score += 1;
+    }
+  }
+  return score;
+}
+
 export function resolveWaikeOpsRoot(repoRoot, override) {
   if (override) return resolve(override);
   if (process.env.MLV_WAIKE_OPS_ROOT) return resolve(process.env.MLV_WAIKE_OPS_ROOT);
+  let crosswalk = null;
+  const crosswalkPath = join(repoRoot, 'data/fidelity/WAIKE_PATHWAY_CROSSWALK.json');
+  if (existsSync(crosswalkPath)) {
+    try {
+      crosswalk = JSON.parse(readFileSync(crosswalkPath, 'utf8'));
+    } catch {
+      crosswalk = null;
+    }
+  }
   const candidates = [
+    join(repoRoot, '../../_open_lab_worktrees/waike-ops-isolate-20261101'),
     join(repoRoot, '../../waike-research-ops'),
     join(repoRoot, '../../../repos/waike-research-ops'),
     join(repoRoot, '../../../waike-research-ops'),
+    join(repoRoot, '../waike-ops-isolate-20261101'),
   ];
+  let best = null;
+  let bestScore = -1;
   for (const candidate of candidates) {
-    if (existsSync(join(candidate, 'curriculum/digital_rc'))) return resolve(candidate);
+    const score = crosswalk
+      ? scoreWaikeOpsRootForCrosswalk(candidate, crosswalk)
+      : (existsSync(join(candidate, 'curriculum/digital_rc')) ? 1 : -1);
+    if (score > bestScore) {
+      bestScore = score;
+      best = candidate;
+    }
   }
+  if (best && bestScore >= 0) return resolve(best);
   return null;
 }
 

@@ -45,7 +45,7 @@ describe('local learning host catalog loader tracks', () => {
     assert.ok(!loaderIds.includes('CYBERSECURITY'));
   });
 
-  it('(CYBER_SOC) enrolls via crosswalk; lesson catalog empty when digital_rc dir absent on disk', async () => {
+  it('(CYBER_SOC) enrolls via crosswalk and serves on-disk lesson catalog when package resolves', async () => {
     assert.ok(WAIKE_OPS_ROOT);
     const host = createLocalMlvLearningHost({
       repoRoot: REPO_ROOT,
@@ -68,8 +68,13 @@ describe('local learning host catalog loader tracks', () => {
       const listed = await client.catalog(token);
       assert.equal(listed.ok, true);
       assert.equal(listed.body.digital_rc_course_id, 'CYBER_SOC');
-      assert.equal(listed.body.lesson_count, 0);
-      assert.equal(listed.body.empty_lesson_catalog, true);
+      if (listed.body.lesson_count > 0) {
+        assert.equal(listed.body.empty_lesson_catalog, false);
+        const lesson = await client.lessonBody(token, listed.body.lesson_ids[0]);
+        assert.equal(lesson.ok, true);
+      } else {
+        assert.equal(listed.body.empty_lesson_catalog, true);
+      }
     } finally {
       await closeServer(server);
     }

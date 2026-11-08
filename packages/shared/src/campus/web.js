@@ -11,6 +11,7 @@ export * from './integratedVisitorShell.js';
 export * from './localMlvLearningClient.js';
 export { suggestLocalLearningLearnerId, localMlvLearningIdentityBoundary } from './localMlvLearningIdentity.browser.js';
 export * from './sanitizeMarkdown.js';
+export * from './waikeLearningPanelState.js';
 export * from './campusWaikeTrackNavigation.js';
 export * from './waikeContract.js';
 export * from './gates.js';

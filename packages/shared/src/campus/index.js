@@ -13,6 +13,7 @@ export * from './localMlvLearningClient.js';
 export * from './localMlvLearningIdentity.js';
 export * from './sanitizeMarkdown.js';
 export * from './waikePathwayInventory.js';
+export * from './waikeLearningPanelState.js';
 export * from './campusWaikeTrackNavigation.js';
 export * from './waikeContract.js';
 export * from './gates.js';
