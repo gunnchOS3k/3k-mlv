@@ -129,3 +129,140 @@ test('world runtime reuses proximity, one history stack, and the capsule avatar'
   assert.match(app, /sceneIdForAcademicHash/);
   assert.match(avatar, /capsuleGeometry/);
 });
+
+function axesFor(method, intentX, intentZ) {
+  const x = intentX > 0 ? 1 : intentX < 0 ? -1 : 0;
+  const z = intentZ > 0 ? 1 : intentZ < 0 ? -1 : 0;
+  if (method === 'keyboard') return { mx: x, my: z };
+  if (method === 'touch') return { mx: x, my: z };
+  throw new Error(`unknown method ${method}`);
+}
+
+function approachBy(method, scene, predicate, start = scene.spawn) {
+  let pos = start.slice();
+  const facing = Math.PI;
+  let near = null;
+  for (let step = 0; step < 900; step += 1) {
+    near = nearestInteractable(pos, scene.interactables, 1.6);
+    if (near && predicate(near)) return { reached: true, pos, near, steps: step };
+    const goal = scene.interactables.find(predicate);
+    if (!goal) return { reached: false, pos, near, steps: step, reason: 'missing' };
+    let intentX = 0;
+    let intentZ = 0;
+    if (goal.position[0] - pos[0] > 0.2) intentX = 1;
+    else if (pos[0] - goal.position[0] > 0.2) intentX = -1;
+    if (goal.position[2] - pos[2] > 0.2) intentZ = 1;
+    else if (pos[2] - goal.position[2] > 0.2) intentZ = -1;
+    const { mx, my } = axesFor(method, intentX, intentZ);
+    const [dx, dz] = locomotionDelta(facing, -my, mx, 3.2 / 60);
+    const next = resolveMovementXZ(pos, dx, dz, scene.collisions);
+    if (Math.hypot(next[0] - pos[0], next[2] - pos[2]) < 1e-4) break;
+    pos = next;
+  }
+  return { reached: false, pos, near, steps: 900 };
+}
+
+function poseOf(pos) {
+  return [pos[0], pos[1], pos[2]];
+}
+
+function cross(method, stack, fromSceneId, toSceneId, fromPosition) {
+  if (method !== 'touch' && method !== 'keyboard') throw new Error(`unknown method ${method}`);
+  return transitionDestination(stack, {
+    fromSceneId,
+    toSceneId,
+    fromPosition,
+    fromFacing: Math.PI,
+    fromHash: sceneHash(fromSceneId),
+    toHash: sceneHash(toSceneId),
+  });
+}
+
+/** Campus transit and Gallery wing, activated the same way touch INTERACT and keyboard E share activate(). */
+function touchComparableJourney(method) {
+  const learner = { track: 'HARDWARE_ENGINEERING' };
+  let stack = [];
+  const depart = (sceneId, predicate, label) => {
+    const reached = approachBy(method, WORLD_GRAPH[sceneId], predicate);
+    assert.equal(reached.reached, true, `${method} ${label}`);
+    return poseOf(reached.pos);
+  };
+  const transitDeparture = depart('transit', (item) => item.targetScene === 'gary-arrival', 'transit door');
+  let decision = cross(method, stack, 'transit', 'gary-arrival', transitDeparture);
+  assert.equal(decision.returning, false);
+  stack = decision.stack;
+  const arrivalDeparture = depart('gary-arrival', (item) => item.targetScene === 'gary-lobby', 'arrival door');
+  decision = cross(method, stack, 'gary-arrival', 'gary-lobby', arrivalDeparture);
+  stack = decision.stack;
+  const lobbyDeparture = depart('gary-lobby', (item) => item.targetScene === 'gary-learning', 'learning door');
+  decision = cross(method, stack, 'gary-lobby', 'gary-learning', lobbyDeparture);
+  stack = decision.stack;
+  const consoleReached = approachBy(method, WORLD_GRAPH['gary-learning'], (item) => item.capability === 'WAIKE_LEARNER');
+  assert.equal(consoleReached.reached, true, `${method} waike console`);
+  assert.equal(consoleReached.near.capability, 'WAIKE_LEARNER');
+  const learningConsole = poseOf(consoleReached.pos);
+  const duringConsole = JSON.stringify(stack);
+  assert.equal(duringConsole.includes(learner.track), false);
+  assert.equal(duringConsole.includes('private_home_note'), false);
+  decision = cross(method, stack, 'gary-learning', 'gary-lobby', learningConsole);
+  assert.equal(decision.returning, true);
+  assert.deepEqual(decision.arrivalPosition, lobbyDeparture);
+  stack = decision.stack;
+  const lobbyReturnDoor = approachBy(
+    method,
+    WORLD_GRAPH['gary-lobby'],
+    (item) => item.targetScene === 'gary-arrival',
+    decision.arrivalPosition,
+  );
+  assert.equal(lobbyReturnDoor.reached, true, `${method} lobby return`);
+  decision = cross(method, stack, 'gary-lobby', 'gary-arrival', poseOf(lobbyReturnDoor.pos));
+  assert.equal(decision.returning, true);
+  assert.deepEqual(decision.arrivalPosition, arrivalDeparture);
+  stack = decision.stack;
+  const arrivalReturnDoor = approachBy(
+    method,
+    WORLD_GRAPH['gary-arrival'],
+    (item) => item.targetScene === 'transit',
+    decision.arrivalPosition,
+  );
+  assert.equal(arrivalReturnDoor.reached, true, `${method} transit return`);
+  decision = cross(method, stack, 'gary-arrival', 'transit', poseOf(arrivalReturnDoor.pos));
+  assert.equal(decision.returning, true);
+  assert.deepEqual(decision.arrivalPosition, transitDeparture);
+
+  let galleryStack = [];
+  const galleryDeparture = depart('gallery-lobby', (item) => item.targetScene === 'gallery-local', 'local culture door');
+  const enteredWing = cross(method, galleryStack, 'gallery-lobby', 'gallery-local', galleryDeparture);
+  assert.equal(enteredWing.returning, false);
+  galleryStack = enteredWing.stack;
+  const wingReturn = approachBy(method, WORLD_GRAPH['gallery-local'], (item) => item.targetScene === 'gallery-lobby');
+  assert.equal(wingReturn.reached, true, `${method} gallery return`);
+  const galleryBack = cross(method, galleryStack, 'gallery-local', 'gallery-lobby', poseOf(wingReturn.pos));
+  assert.equal(galleryBack.returning, true);
+  assert.deepEqual(galleryBack.arrivalPosition, galleryDeparture);
+  return {
+    learnerTrack: learner.track,
+    transitDeparture,
+    transitReturn: decision.arrivalPosition,
+    learningConsole,
+    galleryDeparture,
+    galleryReturn: galleryBack.arrivalPosition,
+  };
+}
+
+test('campus transit and gallery touch journeys match the keyboard return poses', () => {
+  const runtime = readFileSync(path.join(ROOT, 'apps/mlv-web/src/world/WorldRuntime.tsx'), 'utf8');
+  const avatar = readFileSync(path.join(ROOT, 'apps/mlv-web/src/world/AvatarController.tsx'), 'utf8');
+  assert.match(runtime, /onInteract=\{\(\) => \{ if \(near\) activate\(near\); \}\}/);
+  assert.match(runtime, /if \(near\) \{\s*event\.preventDefault\(\);\s*activate\(near\);/);
+  assert.match(avatar, /moveInput\.x/);
+  assert.match(avatar, /keys\.current\['w'\] \|\| keys\.current\['arrowup'\]\) my -= 1/);
+  assert.deepEqual(axesFor('touch', 1, -1), axesFor('keyboard', 1, -1));
+  const touch = touchComparableJourney('touch');
+  const keyboard = touchComparableJourney('keyboard');
+  assert.deepEqual(touch, keyboard);
+  assert.deepEqual(touch.transitReturn, touch.transitDeparture);
+  assert.deepEqual(touch.galleryReturn, touch.galleryDeparture);
+  assert.equal(touch.learnerTrack, 'HARDWARE_ENGINEERING');
+  assert.notDeepEqual(touch.learningConsole, touch.transitDeparture);
+});

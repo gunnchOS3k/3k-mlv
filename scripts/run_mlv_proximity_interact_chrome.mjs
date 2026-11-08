@@ -284,6 +284,127 @@ try {
   if (trackAfter !== 'HARDWARE_ENGINEERING') throw new Error(`track session changed to ${trackAfter}`);
   log('learner_track_persisted=HARDWARE_ENGINEERING');
   log('learner_token_persisted=false in-memory token was not minted');
+  const keyboardLearningReturn = afterWaike;
+
+  async function touchInteract(label) {
+    const button = page.getByRole('button', { name: 'INTERACT', exact: true });
+    const box = await button.boundingBox();
+    if (!box) throw new Error(`${label} INTERACT control missing`);
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  }
+
+  await page.goto(`${webBase}/#/mlv/scene/transit`, { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-scene-id="transit"]').waitFor({ timeout: 30000 });
+  await blur();
+  const beforeCampusStick = await readPose();
+  const campusStick = page.getByRole('slider', { name: 'Move avatar' });
+  const campusStickBox = await campusStick.boundingBox();
+  if (!campusStickBox) throw new Error('campus move stick missing');
+  const campusTouchClient = await page.context().newCDPSession(page);
+  const campusTouchX = campusStickBox.x + campusStickBox.width / 2;
+  const campusTouchY = campusStickBox.y + 12;
+  let campusTouchMoved = 0;
+  try {
+    await campusTouchClient.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: campusTouchX, y: campusTouchY }],
+    });
+    for (let step = 0; step < 12; step += 1) {
+      await campusTouchClient.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: campusTouchX, y: campusTouchY }],
+      });
+      await page.waitForTimeout(80);
+    }
+    await campusTouchClient.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const afterCampusStick = await readPose();
+    campusTouchMoved = Math.hypot(afterCampusStick.x - beforeCampusStick.x, afterCampusStick.z - beforeCampusStick.z);
+  } catch (error) {
+    log(`campus_touch_stick_error ${error.message}`);
+  } finally {
+    await campusTouchClient.detach().catch(() => undefined);
+  }
+  log(`campus_touch_stick_delta ${campusTouchMoved.toFixed(2)}`);
+
+  await walkTo('transit', (item) => item.targetScene === 'gary-arrival' || item.id === 'portal-transit-to-gary-arrival', 'touch-transit-door');
+  const touchTransitDeparted = await settle();
+  await touchInteract('transit-arrival');
+  await page.locator('[data-scene-id="gary-arrival"]').waitFor({ timeout: 10000 });
+  log('interact_fired method=touch control=INTERACT to=gary-arrival');
+  await blur();
+  await walkTo('gary-arrival', (item) => item.targetScene === 'gary-lobby' || item.id === 'portal-gary-arrival-to-gary-lobby', 'touch-arrival-lobby');
+  await settle();
+  await touchInteract('arrival-lobby');
+  await page.locator('[data-scene-id="gary-lobby"]').waitFor({ timeout: 10000 });
+  log('interact_fired method=touch control=INTERACT to=gary-lobby');
+  await blur();
+  await walkTo('gary-lobby', (item) => item.targetScene === 'gary-learning' || item.id === 'portal-gary-lobby-to-gary-learning', 'touch-lobby-learning');
+  await settle();
+  await touchInteract('lobby-learning');
+  await page.locator('[data-scene-id="gary-learning"]').waitFor({ timeout: 10000 });
+  log('interact_fired method=touch control=INTERACT to=gary-learning');
+  await blur();
+  const touchWaikeNear = await walkTo('gary-learning', (item) => item.capability === 'WAIKE_LEARNER' || item.id === 'gary-waike', 'touch-waike-console');
+  const touchWaikePose = await settle();
+  await touchInteract('waike-console');
+  await page.getByRole('region', { name: 'WAIKE Academic Center' }).waitFor({ timeout: 30000 });
+  const touchDuringConsole = await readPose();
+  if (touchDuringConsole.scene !== 'gary-learning') {
+    throw new Error(`touch console replaced the learning scene with ${touchDuringConsole.scene}`);
+  }
+  const touchPanel = await page.locator('.mlv-waike-panel').innerText();
+  if (!touchPanel.includes('HARDWARE_ENGINEERING')) throw new Error('touch WAIKE console lost the persisted catalog track');
+  if (!touchPanel.includes('server-account')) throw new Error('touch WAIKE console was not the server-account panel');
+  log(`interact_fired method=touch control=INTERACT to=waike near=${touchWaikeNear.near} scene_during_console=${touchDuringConsole.scene} x=${touchDuringConsole.x} z=${touchDuringConsole.z}`);
+  await page.getByRole('link', { name: 'Return to the saved world location' }).click();
+  await page.locator('[data-scene-id="gary-learning"]').waitFor({ timeout: 10000 });
+  await page.waitForTimeout(250);
+  const touchAfterWaike = await readPose();
+  const touchWaikeDx = Math.abs(touchAfterWaike.x - touchWaikePose.x);
+  const touchWaikeDz = Math.abs(touchAfterWaike.z - touchWaikePose.z);
+  log(`campus_touch_learning_return x=${touchAfterWaike.x} z=${touchAfterWaike.z} departed_x=${touchWaikePose.x} departed_z=${touchWaikePose.z} dx=${touchWaikeDx.toFixed(2)} dz=${touchWaikeDz.toFixed(2)}`);
+  if (touchAfterWaike.scene !== 'gary-learning' || touchWaikeDx > 0.25 || touchWaikeDz > 0.25) {
+    throw new Error('touch campus return lost the learning-studio position');
+  }
+  const touchTrack = await page.evaluate(() => sessionStorage.getItem('mlv.campus.active_room_catalog_track'));
+  if (touchTrack !== 'HARDWARE_ENGINEERING') throw new Error(`touch journey track changed to ${touchTrack}`);
+  const learningMatchDx = Math.abs(touchAfterWaike.x - keyboardLearningReturn.x);
+  const learningMatchDz = Math.abs(touchAfterWaike.z - keyboardLearningReturn.z);
+  log(`campus_touch_vs_keyboard_learning dx=${learningMatchDx.toFixed(2)} dz=${learningMatchDz.toFixed(2)} touch_x=${touchAfterWaike.x} touch_z=${touchAfterWaike.z} keyboard_x=${keyboardLearningReturn.x} keyboard_z=${keyboardLearningReturn.z} touch_near=${touchWaikePose.near} keyboard_near=${waikePose.near}`);
+  if (touchWaikePose.near !== waikePose.near || touchWaikePose.near !== 'gary-waike') {
+    throw new Error(`touch and keyboard learning returns were not the same console (${touchWaikePose.near} vs ${waikePose.near})`);
+  }
+  log('campus_touch_learning_return_matches_keyboard=true');
+
+  await blur();
+  await walkTo('gary-learning', (item) => item.targetScene === 'gary-lobby' || item.id === 'portal-gary-learning-to-gary-lobby', 'touch-learning-return');
+  await settle();
+  await touchInteract('learning-lobby');
+  await page.locator('[data-scene-id="gary-lobby"]').waitFor({ timeout: 10000 });
+  await blur();
+  await walkTo('gary-lobby', (item) => item.targetScene === 'gary-arrival' || item.id === 'portal-gary-lobby-to-gary-arrival', 'touch-lobby-return');
+  await settle();
+  await touchInteract('lobby-arrival');
+  await page.locator('[data-scene-id="gary-arrival"]').waitFor({ timeout: 10000 });
+  await blur();
+  await walkTo('gary-arrival', (item) => item.targetScene === 'transit' || item.id === 'portal-gary-arrival-to-transit', 'touch-arrival-return');
+  await settle();
+  await touchInteract('arrival-transit');
+  await page.locator('[data-scene-id="transit"]').waitFor({ timeout: 10000 });
+  await page.waitForTimeout(200);
+  const touchTransitBack = await readPose();
+  const transitDx = Math.abs(touchTransitBack.x - touchTransitDeparted.x);
+  const transitDz = Math.abs(touchTransitBack.z - touchTransitDeparted.z);
+  log(`campus_transit_return x=${touchTransitBack.x} z=${touchTransitBack.z} departed_x=${touchTransitDeparted.x} departed_z=${touchTransitDeparted.z} dx=${transitDx.toFixed(2)} dz=${transitDz.toFixed(2)}`);
+  if (touchTransitBack.scene !== 'transit' || transitDx > 0.25 || transitDz > 0.25) {
+    throw new Error('touch campus return did not restore the transit departure pose');
+  }
+  const trackAfterTransit = await page.evaluate(() => sessionStorage.getItem('mlv.campus.active_room_catalog_track'));
+  if (trackAfterTransit !== 'HARDWARE_ENGINEERING') throw new Error(`track lost on transit return: ${trackAfterTransit}`);
+  log('campus_touch_transit_return_matches_departure=true');
+  log('learner_track_after_touch_return=HARDWARE_ENGINEERING');
+  if (campusTouchMoved < 0.2) log('campus_touch_movement untested_stick_did_not_move_avatar; campus transitions used the INTERACT control');
+  else log('campus_touch_movement verified_on_move_stick');
 
   await page.goto(`${webBase}/#/mlv/home`, { waitUntil: 'domcontentloaded' });
   await page.locator('[data-scene-id="home-yard"]').waitFor({ timeout: 30000 });
@@ -362,6 +483,33 @@ try {
   if (touchMoved < 0.2) log('touch_movement untested_stick_did_not_move_avatar; touch interact used the INTERACT control');
   else log('touch_movement verified_on_move_stick');
 
+  await blur();
+  await walkTo('gallery-lobby', (item) => item.targetScene === 'gallery-local' || item.id === 'portal-gallery-lobby-to-gallery-local', 'gallery-keyboard-door');
+  const keyboardGalleryDeparted = await settle();
+  await page.keyboard.press('e');
+  await page.locator('[data-scene-id="gallery-local"]').waitFor({ timeout: 10000 });
+  log('interact_fired method=keyboard key=E to=gallery-local');
+  await blur();
+  await walkTo('gallery-local', (item) => item.targetScene === 'gallery-lobby' || item.id === 'portal-gallery-local-to-gallery-lobby', 'gallery-keyboard-return');
+  await settle();
+  await page.keyboard.press('e');
+  await page.locator('[data-scene-id="gallery-lobby"]').waitFor({ timeout: 10000 });
+  await page.waitForTimeout(200);
+  const keyboardGalleryBack = await readPose();
+  const keyboardGalleryDx = Math.abs(keyboardGalleryBack.x - keyboardGalleryDeparted.x);
+  const keyboardGalleryDz = Math.abs(keyboardGalleryBack.z - keyboardGalleryDeparted.z);
+  log(`gallery_keyboard_return x=${keyboardGalleryBack.x} z=${keyboardGalleryBack.z} departed_x=${keyboardGalleryDeparted.x} departed_z=${keyboardGalleryDeparted.z} dx=${keyboardGalleryDx.toFixed(2)} dz=${keyboardGalleryDz.toFixed(2)}`);
+  if (keyboardGalleryBack.scene !== 'gallery-lobby' || keyboardGalleryDx > 0.25 || keyboardGalleryDz > 0.25) {
+    throw new Error('keyboard gallery return did not restore the lobby doorway position');
+  }
+  const galleryMatchDx = Math.abs(galleryBack.x - keyboardGalleryBack.x);
+  const galleryMatchDz = Math.abs(galleryBack.z - keyboardGalleryBack.z);
+  log(`gallery_touch_vs_keyboard dx=${galleryMatchDx.toFixed(2)} dz=${galleryMatchDz.toFixed(2)} touch_x=${galleryBack.x} touch_z=${galleryBack.z} keyboard_x=${keyboardGalleryBack.x} keyboard_z=${keyboardGalleryBack.z} touch_near=${galleryDepartedLobby.near} keyboard_near=${keyboardGalleryDeparted.near}`);
+  if (!galleryDepartedLobby.near || galleryDepartedLobby.near !== keyboardGalleryDeparted.near) {
+    throw new Error(`touch and keyboard gallery returns were not the same doorway (${galleryDepartedLobby.near} vs ${keyboardGalleryDeparted.near})`);
+  }
+  log('gallery_touch_return_matches_keyboard=true');
+
   await page.goto(`${webBase}/${visitHomeHash('other-home-visitor')}`, { waitUntil: 'domcontentloaded' });
   await page.locator('[data-home-privacy="other"]').waitFor({ timeout: 30000 });
   await page.locator('[data-home-files="hidden"]').waitFor();
@@ -400,8 +548,8 @@ try {
 
 const body = [
   commitBound
-    ? 'MLV in-world proximity interaction Chrome check (commit-bound)'
-    : 'MLV in-world proximity interaction Chrome check (pre-commit, not commit-bound)',
+    ? 'MLV campus and gallery touch journey Chrome check (commit-bound)'
+    : 'MLV campus and gallery touch journey Chrome check (pre-commit, not commit-bound)',
   `running_sha ${sha}`,
   commitBound ? `commit_binding: ${sha}` : 'commit_binding: pre-commit',
   pass ? 'result: pass' : 'result: fail',
@@ -416,7 +564,7 @@ const body = [
   ...shots.map((shot) => `screenshot_path ${shot.file}`),
   '',
 ].join('\n');
-const logPath = join(outDir, `MLV-PROXIMITY-CHROME-${evidenceTag}.txt`);
+const logPath = join(outDir, `MLV-TOUCH-JOURNEY-CHROME-${evidenceTag}.txt`);
 writeFileSync(logPath, body);
 const digest = createHash('sha256').update(body).digest('hex');
 process.stdout.write(`log_path: ${logPath}\n`);
