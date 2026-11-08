@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID,
@@ -8,6 +8,7 @@ import {
   loadPathwayCrosswalk,
   resolveWaikeOpsCanonicalMainRoot,
   resolveWaikeOpsFallbackRoot,
+  readWorktreeHeadSha,
   resolveWaikeOpsRootForCourse,
   waikeCourseDirectoryPresent,
 } from './localMlvLearningHost.js';
@@ -33,21 +34,7 @@ function countAssignments(waikeOpsRoot, courseId) {
 }
 
 function waikeGitTipFromRoot(waikeOpsRoot) {
-  try {
-    const headPath = join(waikeOpsRoot || '', '.git/HEAD');
-    if (!waikeOpsRoot || !existsSync(headPath)) return null;
-    const head = readFileSync(headPath, 'utf8').trim();
-    if (head.startsWith('ref:')) {
-      const ref = head.slice(5).trim();
-      const refPath = join(waikeOpsRoot, '.git', ref);
-      if (existsSync(refPath)) {
-        return readFileSync(refPath, 'utf8').trim().slice(0, 7);
-      }
-    }
-    return head.slice(0, 7);
-  } catch {
-    return null;
-  }
+  return readWorktreeHeadSha(waikeOpsRoot);
 }
 
 function contentSourceTreeLabel(contentRoot, mainRoot, fallbackRoot) {

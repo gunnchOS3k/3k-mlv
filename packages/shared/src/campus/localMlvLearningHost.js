@@ -13,6 +13,17 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import {
+  FileAccountStore,
+  LOCAL_MLV_ACCOUNT_SCHEMA,
+  LOCAL_MLV_ACCOUNT_SESSION_SCHEMA,
+  MLV_ACCOUNT_ASSERTION_BLOCKER,
+  SERVER_LEARNER_ID_RE,
+  forgedActorReason,
+  hashAccountSecret,
+  newAccountCredentials,
+  serverLearnerIdForAccount,
+} from './localMlvAccountBinding.js';
 import { fileURLToPath } from 'node:url';
 import { CAMPUS_MY_WAIKE } from './campusVisitorJourney.js';
 import { HOME_THRESHOLD } from './homeVisitorJourney.js';
@@ -43,7 +54,17 @@ export const LOCAL_MLV_CAMPUS_WIRED_TRACK_IDS = Object.freeze([
   'SOFTWARE_BUILDER',
 ]);
 export const LOCAL_MLV_LEARNING_IDENTITY_MODE = 'development-only';
+export const LOCAL_MLV_SERVER_ACCOUNT_IDENTITY_MODE = 'server-account';
 export const LOCAL_MLV_LEARNING_DEFAULT_PORT = 3929;
+export const WAIKE_OPS_FALLBACK_PIN_SHA = '0c348cfba22ff7624ae8a6e474321c2ecf9475bd';
+export const WAIKE_FALLBACK_ONLY_CATALOG_IDS = Object.freeze([
+  'CYBER_SOC',
+  'DIGITAL_CONFIDENCE',
+  'IT_SUPPORT_HARDWARE',
+  'NETWORKING_INFRA',
+  'SEVEN_GC_APPRENTICESHIP',
+]);
+export { MLV_ACCOUNT_ASSERTION_BLOCKER };
 
 export function isLocalMlvCampusWiredTrack(catalogTrackId) {
   return LOCAL_MLV_CAMPUS_WIRED_TRACK_IDS.includes(catalogTrackId);
@@ -213,9 +234,63 @@ export function resolveWaikeOpsCanonicalMainRoot(repoRoot) {
   return firstWaikeOpsRootWithDigitalRc(WAIKE_OPS_MAIN_CANDIDATES(repoRoot));
 }
 
+function readLooseOrPackedRef(gitDir, ref) {
+  const loose = join(gitDir, ref);
+  if (existsSync(loose)) {
+    const sha = readFileSync(loose, 'utf8').trim();
+    if (/^[0-9a-f]{40}$/.test(sha)) return sha;
+  }
+  const packedPath = join(gitDir, 'packed-refs');
+  if (!existsSync(packedPath)) return null;
+  for (const line of readFileSync(packedPath, 'utf8').split('\n')) {
+    if (!line || line.startsWith('#') || line.startsWith('^')) continue;
+    const [sha, name] = line.trim().split(' ');
+    if (name === ref && /^[0-9a-f]{40}$/.test(sha)) return sha;
+  }
+  return null;
+}
+
+export function readWorktreeHeadSha(repoPath) {
+  if (!repoPath) return null;
+  try {
+    const gitPath = join(repoPath, '.git');
+    if (!existsSync(gitPath)) return null;
+    let gitDir = gitPath;
+    try {
+      const raw = readFileSync(gitPath, 'utf8');
+      if (raw.startsWith('gitdir:')) gitDir = resolve(repoPath, raw.slice('gitdir:'.length).trim());
+    } catch {
+      gitDir = gitPath;
+    }
+    const head = readFileSync(join(gitDir, 'HEAD'), 'utf8').trim();
+    if (!head.startsWith('ref:')) return /^[0-9a-f]{40}$/.test(head) ? head : null;
+    const ref = head.slice(5).trim();
+    const direct = readLooseOrPackedRef(gitDir, ref);
+    if (direct) return direct;
+    const commonFile = join(gitDir, 'commondir');
+    if (!existsSync(commonFile)) return null;
+    const common = resolve(gitDir, readFileSync(commonFile, 'utf8').trim());
+    return readLooseOrPackedRef(common, ref);
+  } catch {
+    return null;
+  }
+}
+
+export function inspectWaikeOpsFallback(repoRoot) {
+  const root = repoRoot ? firstWaikeOpsRootWithDigitalRc(WAIKE_OPS_FALLBACK_CANDIDATES(repoRoot)) : null;
+  const head = root ? readWorktreeHeadSha(root) : null;
+  return {
+    root,
+    head,
+    pin: WAIKE_OPS_FALLBACK_PIN_SHA,
+    matches: Boolean(root && head === WAIKE_OPS_FALLBACK_PIN_SHA),
+  };
+}
+
 export function resolveWaikeOpsFallbackRoot(repoRoot) {
   if (!repoRoot) return null;
-  return firstWaikeOpsRootWithDigitalRc(WAIKE_OPS_FALLBACK_CANDIDATES(repoRoot));
+  const inspected = inspectWaikeOpsFallback(repoRoot);
+  return inspected.matches ? inspected.root : null;
 }
 
 /** Default host pointer: canonical waike-research-ops main tree (not the isolate worktree). */
@@ -227,15 +302,16 @@ export function resolveWaikeOpsRoot(repoRoot, override) {
   return resolveWaikeOpsFallbackRoot(repoRoot);
 }
 
-/** Per-course curriculum root: main tree when the course dir exists, else approved isolate fallback. */
+/** Per-course curriculum root: main tree when the course dir exists, else the five pinned isolate ids. */
 export function resolveWaikeOpsRootForCourse(repoRoot, courseId, override) {
   if (override) return resolve(override);
   if (process.env.MLV_WAIKE_OPS_ROOT) return resolve(process.env.MLV_WAIKE_OPS_ROOT);
   const main = resolveWaikeOpsCanonicalMainRoot(repoRoot);
   if (main && waikeCourseDirectoryPresent(main, courseId)) return main;
+  if (!WAIKE_FALLBACK_ONLY_CATALOG_IDS.includes(courseId)) return main || null;
   const fallback = resolveWaikeOpsFallbackRoot(repoRoot);
   if (fallback && waikeCourseDirectoryPresent(fallback, courseId)) return fallback;
-  return main || fallback || null;
+  return main || null;
 }
 
 export function loadPathwayCrosswalk(repoRoot) {
@@ -403,8 +479,11 @@ export class LocalMlvLearningHost {
     this.waikeOpsRootOverride = options.waikeOpsRoot ? resolve(options.waikeOpsRoot) : null;
     this.waikeOpsRoot = resolveWaikeOpsRoot(this.repoRoot, this.waikeOpsRootOverride);
     this.localSecret = options.localSecret || process.env.MLV_LOCAL_LEARNING_SECRET || 'local-dev-only';
+    this.identityMode = options.identityMode || process.env.MLV_LEARNING_IDENTITY_MODE || LOCAL_MLV_LEARNING_IDENTITY_MODE;
+    this.productionSessionTtlMs = options.productionSessionTtlMs ?? (8 * 60 * 60 * 1000);
     this.crosswalk = options.crosswalk || loadPathwayCrosswalk(this.repoRoot);
     this.authorizedAssessmentCorrectors = resolveAuthorizedAssessmentCorrectors(options);
+    this.accounts = options.accountStore || new FileAccountStore(this.store.storeDir);
     this.tokens = new Map();
   }
 
@@ -462,29 +541,27 @@ export class LocalMlvLearningHost {
     );
   }
 
-  issueToken(learnerId) {
+  issueToken(session) {
     const token = randomBytes(24).toString('hex');
-    this.tokens.set(token, learnerId);
+    this.tokens.set(token, session);
     return token;
   }
 
-  learnerForToken(token) {
+  sessionForToken(token) {
     if (!token) return null;
-    return this.tokens.get(token) || null;
+    const session = this.tokens.get(token);
+    if (!session || typeof session === 'string') return null;
+    return session;
   }
 
-  restoreTokenFromStore(learnerId, tokenHash) {
-    for (const [token, id] of this.tokens.entries()) {
-      if (id === learnerId && hashToken(token) === tokenHash) return token;
+  dropSessionsForLearner(learnerId) {
+    for (const [token, session] of this.tokens.entries()) {
+      const id = typeof session === 'string' ? session : session?.learnerId;
+      if (id === learnerId) this.tokens.delete(token);
     }
-    return null;
   }
 
-  signIn({ learnerId, localSecret, campusSlug = 'gary', now = new Date().toISOString() }) {
-    if (!learnerId) return boundary({ ok: false, reason: 'learner_required' });
-    if (localSecret !== this.localSecret) {
-      return boundary({ ok: false, reason: 'invalid_local_secret' });
-    }
+  loadOrCreateLearnerRecord(learnerId, campusSlug, now) {
     let record = this.store.read(learnerId);
     if (!record) {
       const created = createIntegratedVisitorShell({ ownerId: learnerId, campusSlug, now });
@@ -503,37 +580,290 @@ export class LocalMlvLearningHost {
         token_hash: null,
         updated_at: now,
       };
-    } else if (record.schema !== LOCAL_MLV_LEARNING_STORE_SCHEMA) {
+      return { ok: true, record, created: true };
+    }
+    if (record.schema !== LOCAL_MLV_LEARNING_STORE_SCHEMA) {
       return boundary({ ok: false, reason: 'store_schema_mismatch' });
     }
-    const token = this.issueToken(learnerId);
+    return { ok: true, record, created: false };
+  }
+
+  finishSignIn(record, session, now) {
+    this.dropSessionsForLearner(record.learner_id);
+    const token = this.issueToken(session);
     record.token_hash = hashToken(token);
     record.updated_at = now;
     this.store.write(record);
     return boundary({
       ok: true,
       reason: null,
-      learner_id: learnerId,
+      learner_id: record.learner_id,
+      account_id: session.accountId,
+      role: session.role,
       token,
-      realm: record.shell?.active_realms?.[learnerId] || 'home',
-      place: record.shell?.home?.places?.[learnerId] || HOME_THRESHOLD,
+      identity_mode: session.identityMode,
+      production_ownership: session.productionOwnership === true,
+      ownership_proof: session.productionOwnership ? 'server_account_session' : 'local_dev_secret_not_production',
+      enrolled_catalog_track_id: session.enrolledCatalogTrackId,
+      realm: record.shell?.active_realms?.[record.learner_id] || 'home',
+      place: record.shell?.home?.places?.[record.learner_id] || HOME_THRESHOLD,
       waike_ops_root: record.waike_ops_root,
       waike_source_tip: WAIKE_SOURCE_TIP,
       consumer_summary_endpoint: null,
+      assertion_blocker: session.productionOwnership ? null : MLV_ACCOUNT_ASSERTION_BLOCKER,
     });
   }
 
+  provisionServerAccount({
+    role,
+    enrolledCatalogTrackId = null,
+    authorizedLearnerIds = [],
+    campusSlug = 'gary',
+    learnerId,
+    instructorId,
+    now = new Date().toISOString(),
+  } = {}) {
+    if (learnerId || instructorId) {
+      return boundary({
+        ok: false,
+        reason: 'typed_learner_id_not_ownership_proof',
+        production_ownership: false,
+        assertion_blocker: MLV_ACCOUNT_ASSERTION_BLOCKER,
+      });
+    }
+    if (role !== 'learner' && role !== 'instructor') {
+      return boundary({ ok: false, reason: 'account_role_required' });
+    }
+    if (role === 'learner' && !enrolledCatalogTrackId) {
+      return boundary({ ok: false, reason: 'server_enrollment_required' });
+    }
+    const roster = Array.isArray(authorizedLearnerIds) ? authorizedLearnerIds : [];
+    if (role === 'instructor' && roster.some((id) => !SERVER_LEARNER_ID_RE.test(id))) {
+      return boundary({ ok: false, reason: 'roster_requires_server_learner_id' });
+    }
+    const { accountId, accountSecret } = newAccountCredentials();
+    const boundLearnerId = serverLearnerIdForAccount(accountId);
+    const account = {
+      schema: LOCAL_MLV_ACCOUNT_SCHEMA,
+      account_id: accountId,
+      secret_hash: hashAccountSecret(accountSecret),
+      role,
+      learner_id: boundLearnerId,
+      campus_slug: campusSlug,
+      enrolled_catalog_track_id: role === 'learner' ? enrolledCatalogTrackId : (enrolledCatalogTrackId || null),
+      authorized_learner_ids: role === 'instructor' ? [...roster] : [],
+      revoked_at: null,
+      created_at: now,
+      updated_at: now,
+    };
+    this.accounts.write(account);
+    return boundary({
+      ok: true,
+      reason: null,
+      account_id: accountId,
+      account_secret: accountSecret,
+      learner_id: boundLearnerId,
+      role,
+      enrolled_catalog_track_id: account.enrolled_catalog_track_id,
+      authorized_learner_ids: account.authorized_learner_ids,
+      production_ownership: false,
+      ownership_proof: 'server_account_record_secret_returned_once',
+    });
+  }
+
+  signIn(input = {}) {
+    if (input.accountId || input.accountSecret) return this.signInServerAccount(input);
+    return this.signInDevelopmentLearner(input);
+  }
+
+  signInDevelopmentLearner({ learnerId, localSecret, campusSlug = 'gary', now = new Date().toISOString() }) {
+    if (this.identityMode === LOCAL_MLV_SERVER_ACCOUNT_IDENTITY_MODE) {
+      const prefix = typeof learnerId === 'string' && learnerId.startsWith('local-dev-');
+      return boundary({
+        ok: false,
+        reason: prefix ? 'development_fallback_not_ownership_proof' : 'typed_learner_id_not_ownership_proof',
+        production_ownership: false,
+        identity_mode: this.identityMode,
+        assertion_blocker: MLV_ACCOUNT_ASSERTION_BLOCKER,
+      });
+    }
+    if (!learnerId) return boundary({ ok: false, reason: 'learner_required', production_ownership: false });
+    if (localSecret !== this.localSecret) {
+      return boundary({ ok: false, reason: 'invalid_local_secret', production_ownership: false });
+    }
+    const loaded = this.loadOrCreateLearnerRecord(learnerId, campusSlug, now);
+    if (!loaded.ok) return loaded;
+    const session = {
+      schema: LOCAL_MLV_ACCOUNT_SESSION_SCHEMA,
+      accountId: null,
+      learnerId,
+      role: 'development',
+      productionOwnership: false,
+      identityMode: LOCAL_MLV_LEARNING_IDENTITY_MODE,
+      authorizedLearnerIds: [],
+      enrolledCatalogTrackId: null,
+      expiresAt: null,
+    };
+    return this.finishSignIn(loaded.record, session, now);
+  }
+
+  signInServerAccount({
+    accountId,
+    accountSecret,
+    learnerId,
+    instructorId,
+    campusSlug = 'gary',
+    now = new Date().toISOString(),
+    sessionTtlMs,
+  }) {
+    const account = accountId ? this.accounts.read(accountId) : null;
+    if (!account || account.schema !== LOCAL_MLV_ACCOUNT_SCHEMA) {
+      return boundary({ ok: false, reason: 'invalid_account', production_ownership: false });
+    }
+    if (!accountSecret || hashAccountSecret(accountSecret) !== account.secret_hash) {
+      return boundary({ ok: false, reason: 'invalid_account_secret', production_ownership: false });
+    }
+    if (account.revoked_at) {
+      return boundary({ ok: false, reason: 'session_revoked', production_ownership: false });
+    }
+    if ((learnerId && learnerId !== account.learner_id) || (instructorId && instructorId !== account.learner_id)) {
+      return boundary({
+        ok: false,
+        reason: instructorId && instructorId !== account.learner_id ? 'forged_instructor_id' : 'forged_learner_id',
+        production_ownership: false,
+      });
+    }
+    if (typeof learnerId === 'string' && learnerId.startsWith('local-dev-')) {
+      return boundary({ ok: false, reason: 'development_fallback_not_ownership_proof', production_ownership: false });
+    }
+    const loaded = this.loadOrCreateLearnerRecord(account.learner_id, campusSlug || account.campus_slug || 'gary', now);
+    if (!loaded.ok) return loaded;
+    const ttl = Number.isFinite(sessionTtlMs) ? sessionTtlMs : this.productionSessionTtlMs;
+    const session = {
+      schema: LOCAL_MLV_ACCOUNT_SESSION_SCHEMA,
+      accountId: account.account_id,
+      learnerId: account.learner_id,
+      role: account.role,
+      productionOwnership: true,
+      identityMode: LOCAL_MLV_SERVER_ACCOUNT_IDENTITY_MODE,
+      authorizedLearnerIds: [...(account.authorized_learner_ids || [])],
+      enrolledCatalogTrackId: account.enrolled_catalog_track_id || null,
+      expiresAt: new Date(Date.now() + ttl).toISOString(),
+    };
+    const signed = this.finishSignIn(loaded.record, session, now);
+    return {
+      ...signed,
+      assertion_blocker: MLV_ACCOUNT_ASSERTION_BLOCKER,
+    };
+  }
+
   requireLearner(token) {
-    const learnerId = this.learnerForToken(token);
-    if (!learnerId) return boundary({ ok: false, reason: 'auth_required' });
+    const session = this.sessionForToken(token);
+    if (!session) return boundary({ ok: false, reason: 'auth_required', production_ownership: false });
+    if (session.expiresAt && Date.parse(session.expiresAt) <= Date.now()) {
+      this.tokens.delete(token);
+      return boundary({ ok: false, reason: 'session_expired', production_ownership: false });
+    }
+    if (session.accountId) {
+      const account = this.accounts.read(session.accountId);
+      if (!account || account.revoked_at) {
+        this.tokens.delete(token);
+        return boundary({ ok: false, reason: 'session_revoked', production_ownership: false });
+      }
+      session.role = account.role;
+      session.authorizedLearnerIds = [...(account.authorized_learner_ids || [])];
+      session.enrolledCatalogTrackId = account.enrolled_catalog_track_id || null;
+      session.learnerId = account.learner_id;
+    }
+    const learnerId = session.learnerId;
     const record = this.store.read(learnerId);
     if (!record || record.schema !== LOCAL_MLV_LEARNING_STORE_SCHEMA) {
-      return boundary({ ok: false, reason: 'session_not_found' });
+      return boundary({ ok: false, reason: 'session_not_found', production_ownership: false });
     }
     if (record.token_hash && hashToken(token) !== record.token_hash) {
-      return boundary({ ok: false, reason: 'auth_required' });
+      return boundary({ ok: false, reason: 'auth_required', production_ownership: false });
     }
-    return { ok: true, learnerId, record };
+    return {
+      ok: true,
+      learnerId,
+      record,
+      session,
+    };
+  }
+
+  denyForgedClaims(token, claims) {
+    const auth = this.requireLearner(token);
+    if (!auth.ok) return auth;
+    const reason = forgedActorReason(auth.learnerId, claims);
+    if (!reason) return null;
+    return boundary({
+      ok: false,
+      reason,
+      production_ownership: Boolean(auth.session?.productionOwnership),
+    });
+  }
+
+  beginActor(token, claims) {
+    const auth = this.requireLearner(token);
+    if (!auth.ok) return auth;
+    const reason = forgedActorReason(auth.learnerId, claims);
+    if (reason) {
+      return boundary({
+        ok: false,
+        reason,
+        production_ownership: Boolean(auth.session?.productionOwnership),
+      });
+    }
+    return auth;
+  }
+
+  productionInstructorGate(auth, targetLearnerId) {
+    if (!auth.session?.productionOwnership) return null;
+    if (auth.session.role !== 'instructor') {
+      return boundary({ ok: false, reason: 'instructor_role_required', production_ownership: true });
+    }
+    const allowed = auth.session.authorizedLearnerIds || [];
+    if (!targetLearnerId || !allowed.includes(targetLearnerId)) {
+      return boundary({ ok: false, reason: 'instructor_roster_denied', production_ownership: true });
+    }
+    return null;
+  }
+
+  signOut(token, { now = new Date().toISOString() } = {}) {
+    const session = this.sessionForToken(token);
+    if (!session) {
+      return boundary({ ok: true, reason: 'already_signed_out', signed_out: true, production_ownership: false });
+    }
+    this.tokens.delete(token);
+    const record = this.store.read(session.learnerId);
+    if (record && record.token_hash === hashToken(token)) {
+      record.token_hash = null;
+      record.updated_at = now;
+      this.store.write(record);
+    }
+    return boundary({ ok: true, reason: null, signed_out: true, learner_id: session.learnerId, production_ownership: false });
+  }
+
+  expireSession(token) {
+    const session = this.sessionForToken(token);
+    if (!session) return boundary({ ok: false, reason: 'auth_required' });
+    session.expiresAt = '1970-01-01T00:00:00.000Z';
+    return boundary({ ok: true, reason: null, expired: true });
+  }
+
+  revokeAccount(accountId, { now = new Date().toISOString() } = {}) {
+    const account = this.accounts.read(accountId);
+    if (!account) return boundary({ ok: false, reason: 'invalid_account' });
+    account.revoked_at = now;
+    account.updated_at = now;
+    this.accounts.write(account);
+    const record = this.store.read(account.learner_id);
+    if (record) {
+      record.token_hash = null;
+      record.updated_at = now;
+      this.store.write(record);
+    }
+    return boundary({ ok: true, reason: null, revoked: true, account_id: accountId, learner_id: account.learner_id });
   }
 
   persist(record, now = new Date().toISOString()) {
@@ -564,8 +894,24 @@ export class LocalMlvLearningHost {
   }
 
   startLearnerTrack(token, { catalogTrackId = LOCAL_MLV_TRACK_GRADEBOOK_CATALOG_TRACK_ID, now = new Date().toISOString() }) {
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
+    if (auth.session?.productionOwnership) {
+      const serverTrack = auth.session.enrolledCatalogTrackId;
+      if (!serverTrack) {
+        return boundary({ ok: false, reason: 'pathway_not_enrolled', production_ownership: true });
+      }
+      if (catalogTrackId && catalogTrackId !== serverTrack) {
+        return boundary({
+          ok: false,
+          reason: 'pathway_switch_denied',
+          catalog_track_id: serverTrack,
+          requested_catalog_track_id: catalogTrackId,
+          production_ownership: true,
+        });
+      }
+      catalogTrackId = serverTrack;
+    }
     const enrolledTrackId = auth.record.track_enrollment?.catalog_track_id ?? null;
     if (enrolledTrackId && enrolledTrackId !== catalogTrackId) {
       return boundary({
@@ -645,7 +991,7 @@ export class LocalMlvLearningHost {
   }
 
   startAssignment(token, { assignmentId, now = new Date().toISOString() }) {
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     const learnerSession = auth.record.shell?.campus?.learner_session;
     if (!learnerSession || !['started', 'saved', 'resumed'].includes(learnerSession.phase)) {
@@ -719,7 +1065,7 @@ export class LocalMlvLearningHost {
   }
 
   saveAssignmentDraft(token, { assignmentId, draft, now = new Date().toISOString() }) {
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     const learnerSession = auth.record.shell?.campus?.learner_session;
     if (!learnerSession) return boundary({ ok: false, reason: 'learner_session_not_open' });
@@ -772,7 +1118,7 @@ export class LocalMlvLearningHost {
   }
 
   readTrackEnrollment(token, { requesterId }) {
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     if (requesterId && requesterId !== auth.record.learner_id) {
       return boundary({ ok: false, reason: 'owner_required', learner_id: auth.record.learner_id });
@@ -788,7 +1134,7 @@ export class LocalMlvLearningHost {
   }
 
   listTrackCatalog(token) {
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     const enrollment = auth.record.track_enrollment;
     const learnerSession = auth.record.shell?.campus?.learner_session;
@@ -821,7 +1167,7 @@ export class LocalMlvLearningHost {
   }
 
   readLessonBody(token, { lessonId }) {
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     const enrollment = auth.record.track_enrollment;
     const learnerSession = auth.record.shell?.campus?.learner_session;
@@ -859,7 +1205,7 @@ export class LocalMlvLearningHost {
   }
 
   readAssignmentBody(token, { assignmentId }) {
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     const enrollment = auth.record.track_enrollment;
     const learnerSession = auth.record.shell?.campus?.learner_session;
@@ -897,7 +1243,7 @@ export class LocalMlvLearningHost {
   }
 
   submitAssignment(token, { assignmentId, draft, now = new Date().toISOString() }) {
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     const learnerSession = auth.record.shell?.campus?.learner_session;
     if (!learnerSession) return boundary({ ok: false, reason: 'learner_session_not_open' });
@@ -973,12 +1319,14 @@ export class LocalMlvLearningHost {
     feedback,
     now = new Date().toISOString(),
   }) {
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     const instructorId = auth.record.learner_id;
     if (!targetLearnerId || instructorId === targetLearnerId) {
       return boundary({ ok: false, reason: 'instructor_actor_required' });
     }
+    const feedbackGate = this.productionInstructorGate(auth, targetLearnerId);
+    if (feedbackGate) return feedbackGate;
     if (typeof feedback !== 'string' || feedback.length === 0) {
       return boundary({ ok: false, reason: 'feedback_required' });
     }
@@ -1032,12 +1380,14 @@ export class LocalMlvLearningHost {
       submission_revision_id: submissionRevisionId,
       now = new Date().toISOString(),
     } = input;
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     const instructorId = auth.record.learner_id;
     if (!targetLearnerId || instructorId === targetLearnerId) {
       return boundary({ ok: false, reason: 'instructor_actor_required' });
     }
+    const assessmentGate = this.productionInstructorGate(auth, targetLearnerId);
+    if (assessmentGate) return assessmentGate;
     if (typeof score !== 'number' || !Number.isFinite(score)) {
       return boundary({ ok: false, reason: 'score_required' });
     }
@@ -1124,7 +1474,7 @@ export class LocalMlvLearningHost {
     note,
     now = new Date().toISOString(),
   }) {
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     const instructorId = auth.record.learner_id;
     if (!targetLearnerId || instructorId === targetLearnerId) {
@@ -1137,6 +1487,8 @@ export class LocalMlvLearningHost {
         full_18_accepted: false,
       });
     }
+    const returnGate = this.productionInstructorGate(auth, targetLearnerId);
+    if (returnGate) return returnGate;
     if (typeof note !== 'string' || note.length === 0) {
       return boundary({
         ok: false,
@@ -1246,7 +1598,7 @@ export class LocalMlvLearningHost {
   }
 
   readAssignmentProgress(token, { assignmentId, requesterId }) {
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     if (requesterId && requesterId !== auth.record.learner_id) {
       return boundary({ ok: false, reason: 'owner_required', learner_id: auth.record.learner_id });
@@ -1268,7 +1620,7 @@ export class LocalMlvLearningHost {
   }
 
   readLearnerAssignmentReview(token, { assignmentId, requesterId }) {
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     if (requesterId && requesterId !== auth.record.learner_id) {
       return boundary({ ok: false, reason: 'owner_required', learner_id: auth.record.learner_id });
@@ -1314,12 +1666,14 @@ export class LocalMlvLearningHost {
   }
 
   readInstructorAssessmentView(token, { targetLearnerId, assignmentId }) {
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     const actorId = auth.record.learner_id;
     if (!targetLearnerId || actorId === targetLearnerId) {
       return boundary({ ok: false, reason: 'instructor_actor_required' });
     }
+    const reviewGate = this.productionInstructorGate(auth, targetLearnerId);
+    if (reviewGate) return reviewGate;
     const targetRecord = this.store.read(targetLearnerId);
     if (!targetRecord || targetRecord.schema !== LOCAL_MLV_LEARNING_STORE_SCHEMA) {
       return boundary({ ok: false, reason: 'target_learner_not_found' });
@@ -1349,12 +1703,14 @@ export class LocalMlvLearningHost {
   }
 
   readInstructorAssessmentCorrectionAudit(token, { targetLearnerId, assignmentId }) {
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     const actorId = auth.record.learner_id;
     if (!targetLearnerId || actorId === targetLearnerId) {
       return boundary({ ok: false, reason: 'instructor_actor_required' });
     }
+    const reviewGate = this.productionInstructorGate(auth, targetLearnerId);
+    if (reviewGate) return reviewGate;
     const targetRecord = this.store.read(targetLearnerId);
     if (!targetRecord || targetRecord.schema !== LOCAL_MLV_LEARNING_STORE_SCHEMA) {
       return boundary({ ok: false, reason: 'target_learner_not_found' });
@@ -1429,12 +1785,14 @@ export class LocalMlvLearningHost {
       previousScore,
       previousNote,
     } = input;
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     const actorId = auth.record.learner_id;
     if (!targetLearnerId || actorId === targetLearnerId) {
       return boundary({ ok: false, reason: 'instructor_actor_required' });
     }
+    const correctGate = this.productionInstructorGate(auth, targetLearnerId);
+    if (correctGate) return correctGate;
     if (typeof score !== 'number' || !Number.isFinite(score)) {
       return boundary({ ok: false, reason: 'score_required' });
     }
@@ -1524,7 +1882,7 @@ export class LocalMlvLearningHost {
   }
 
   readGradebookRow(token, { assignmentId, requesterId }) {
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     if (requesterId && requesterId !== auth.record.learner_id) {
       return boundary({ ok: false, reason: 'owner_required', learner_id: auth.record.learner_id });
@@ -1555,7 +1913,7 @@ export class LocalMlvLearningHost {
   }
 
   readTrackGradebook(token, { requesterId, targetLearnerId }) {
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     const actorId = auth.record.learner_id;
     if (requesterId && requesterId !== actorId) {
@@ -1570,7 +1928,10 @@ export class LocalMlvLearningHost {
       if (!targetRecord || targetRecord.schema !== LOCAL_MLV_LEARNING_STORE_SCHEMA) {
         return boundary({ ok: false, reason: 'target_learner_not_found' });
       }
-      if (!this.instructorMayViewLearnerTrackGradebook(actorId, targetRecord)) {
+      if (auth.session?.productionOwnership) {
+        const rosterGate = this.productionInstructorGate(auth, resolvedTargetId);
+        if (rosterGate) return rosterGate;
+      } else if (!this.instructorMayViewLearnerTrackGradebook(actorId, targetRecord)) {
         return boundary({ ok: false, reason: 'instructor_assessment_view_denied' });
       }
     }
@@ -1619,7 +1980,7 @@ export class LocalMlvLearningHost {
   }
 
   reloadAfterRestart(token, { now = new Date().toISOString() }) {
-    const auth = this.requireLearner(token);
+    const auth = this.beginActor(token, arguments[1]);
     if (!auth.ok) return auth;
     const serialized = auth.record.shell?.campus?.learner_session_serialized;
     if (serialized) {
@@ -1664,7 +2025,9 @@ export function localLearningHealth(host) {
     crosswalk_tip: crosswalkTip ?? null,
     waike_ops_configured: Boolean(waikeOpsRoot),
     consumer_summary_endpoint: WAIKE_CONSUMER_SUMMARY_ENDPOINT,
-    identity_mode: LOCAL_MLV_LEARNING_IDENTITY_MODE,
+    identity_mode: host.identityMode || LOCAL_MLV_LEARNING_IDENTITY_MODE,
+    production_assertion_blocker: MLV_ACCOUNT_ASSERTION_BLOCKER,
+    fallback_pin_sha: WAIKE_OPS_FALLBACK_PIN_SHA,
     wired_campus_track_ids: [...LOCAL_MLV_CAMPUS_WIRED_TRACK_IDS],
     catalog_loader_track_ids: catalogLoaderTrackIdsFromCrosswalk(host.crosswalk),
     live_endpoint_called: false,

@@ -20,13 +20,30 @@ export class LocalMlvLearningClient {
     }
   }
 
-  async signIn({ learnerId, localSecret, campusSlug, now }) {
+  async signIn({
+    learnerId,
+    instructorId,
+    localSecret,
+    accountId,
+    accountSecret,
+    campusSlug,
+    now,
+    sessionTtlMs,
+  }) {
     return this.post('/api/v1/mlv/local-learning/sign-in', {
       learnerId,
+      instructorId,
       localSecret,
+      accountId,
+      accountSecret,
       campusSlug,
       now,
+      sessionTtlMs,
     });
+  }
+
+  async signOut(token) {
+    return this.post('/api/v1/mlv/local-learning/sign-out', {}, token);
   }
 
   async walkMyWaike(token, { now }) {

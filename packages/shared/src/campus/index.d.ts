@@ -404,6 +404,10 @@ export function resolveWaikeOpsRoot(repoRoot: string, override?: string): string
 export function resolveWaikeOpsCanonicalMainRoot(repoRoot: string): string | null;
 export function resolveWaikeOpsFallbackRoot(repoRoot: string): string | null;
 export function resolveWaikeOpsRootForCourse(repoRoot: string, courseId: string, override?: string): string | null;
+export function readWorktreeHeadSha(repoPath: string | null): string | null;
+export function inspectWaikeOpsFallback(repoRoot: string): { root: string | null; head: string | null; pin: string; matches: boolean };
+export const WAIKE_OPS_FALLBACK_PIN_SHA: string;
+export const WAIKE_FALLBACK_ONLY_CATALOG_IDS: readonly string[];
 export function waikeCourseDirectoryPresent(waikeOpsRoot: string | null, courseId: string): boolean;
 export function loadPathwayCrosswalk(repoRoot: string): Record<string, unknown>;
 export function listWaikeAssignments(waikeOpsRoot: string | null, digitalRcCourseId: string): Record<string, unknown>;
@@ -415,7 +419,11 @@ export class FileLearningSessionStore {
 }
 export class LocalMlvLearningHost {
   constructor(options?: Record<string, unknown>);
-  signIn(input: { learnerId?: string; localSecret?: string; campusSlug?: string; now?: string }): Record<string, unknown>;
+  signIn(input: { learnerId?: string; instructorId?: string; localSecret?: string; accountId?: string; accountSecret?: string; campusSlug?: string; now?: string; sessionTtlMs?: number }): Record<string, unknown>;
+  provisionServerAccount(input?: Record<string, unknown>): Record<string, unknown>;
+  signOut(token: string | null, input?: { now?: string }): Record<string, unknown>;
+  expireSession(token: string): Record<string, unknown>;
+  revokeAccount(accountId: string, input?: { now?: string }): Record<string, unknown>;
   requireLearner(token: string | null): Record<string, unknown>;
   walkOwnerToMyWaike(record: Record<string, unknown>, input?: { now?: string }): Record<string, unknown>;
   startLearnerTrack(token: string, input: { catalogTrackId?: string; now?: string }): Record<string, unknown>;
@@ -444,7 +452,8 @@ export const DEFAULT_LOCAL_MLV_LEARNING_BASE: string;
 export class LocalMlvLearningClient {
   constructor(baseUrl?: string);
   health(): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
-  signIn(input: { learnerId?: string; localSecret?: string; campusSlug?: string; now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  signIn(input: { learnerId?: string; instructorId?: string; localSecret?: string; accountId?: string; accountSecret?: string; campusSlug?: string; now?: string; sessionTtlMs?: number }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  signOut(token: string): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   walkMyWaike(token: string, input: { now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   startTrack(token: string, input?: { catalogTrackId?: string; now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   catalog(token: string): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;

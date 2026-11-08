@@ -64,17 +64,36 @@ export function createLocalMlvLearningHttpServer(host) {
         return;
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/sign-in') {
-        const body = await readJson(req);
+        const signInBody = await readJson(req);
         const result = host.signIn({
-          learnerId: body.learnerId,
-          localSecret: body.localSecret,
-          campusSlug: body.campusSlug,
-          now: body.now,
+          learnerId: signInBody.learnerId,
+          instructorId: signInBody.instructorId,
+          localSecret: signInBody.localSecret,
+          accountId: signInBody.accountId,
+          accountSecret: signInBody.accountSecret,
+          campusSlug: signInBody.campusSlug,
+          now: signInBody.now,
+          sessionTtlMs: signInBody.sessionTtlMs,
         });
         sendJson(res, result.ok ? 200 : 401, result);
         return;
       }
       const token = bearerToken(req);
+      if (token && (url.searchParams.get('learnerId') || url.searchParams.get('instructorId'))) {
+        const forged = host.denyForgedClaims(token, {
+          learnerId: url.searchParams.get('learnerId') || undefined,
+          instructorId: url.searchParams.get('instructorId') || undefined,
+        });
+        if (forged) {
+          sendJson(res, 403, forged);
+          return;
+        }
+      }
+      if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/sign-out') {
+        const result = host.signOut(token);
+        sendJson(res, result.ok ? 200 : 403, result);
+        return;
+      }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/my-waike/walk') {
         const auth = host.requireLearner(token);
         if (!auth.ok) {
@@ -82,12 +101,22 @@ export function createLocalMlvLearningHttpServer(host) {
           return;
         }
         const body = await readJson(req);
+        const forgedBody = host.denyForgedClaims(token, body);
+        if (forgedBody) {
+          sendJson(res, 403, forgedBody);
+          return;
+        }
         const result = host.walkOwnerToMyWaike(auth.record, { now: body.now });
         sendJson(res, result.ok ? 200 : 403, result);
         return;
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/waike/start-track') {
         const body = await readJson(req);
+        const forgedBody = host.denyForgedClaims(token, body);
+        if (forgedBody) {
+          sendJson(res, 403, forgedBody);
+          return;
+        }
         const result = host.startLearnerTrack(token, {
           catalogTrackId: body.catalogTrackId,
           now: body.now,
@@ -97,6 +126,11 @@ export function createLocalMlvLearningHttpServer(host) {
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/assignments/start') {
         const body = await readJson(req);
+        const forgedBody = host.denyForgedClaims(token, body);
+        if (forgedBody) {
+          sendJson(res, 403, forgedBody);
+          return;
+        }
         const result = host.startAssignment(token, {
           assignmentId: body.assignmentId,
           now: body.now,
@@ -106,6 +140,11 @@ export function createLocalMlvLearningHttpServer(host) {
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/assignments/save') {
         const body = await readJson(req);
+        const forgedBody = host.denyForgedClaims(token, body);
+        if (forgedBody) {
+          sendJson(res, 403, forgedBody);
+          return;
+        }
         const result = host.saveAssignmentDraft(token, {
           assignmentId: body.assignmentId,
           draft: body.draft,
@@ -168,6 +207,11 @@ export function createLocalMlvLearningHttpServer(host) {
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/assignments/submit') {
         const body = await readJson(req);
+        const forgedBody = host.denyForgedClaims(token, body);
+        if (forgedBody) {
+          sendJson(res, 403, forgedBody);
+          return;
+        }
         const result = host.submitAssignment(token, {
           assignmentId: body.assignmentId,
           draft: body.draft,
@@ -178,6 +222,11 @@ export function createLocalMlvLearningHttpServer(host) {
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/assignments/return') {
         const body = await readJson(req);
+        const forgedBody = host.denyForgedClaims(token, body);
+        if (forgedBody) {
+          sendJson(res, 403, forgedBody);
+          return;
+        }
         const result = host.returnAssignmentForRevision(token, {
           targetLearnerId: body.targetLearnerId,
           assignmentId: body.assignmentId,
@@ -189,6 +238,11 @@ export function createLocalMlvLearningHttpServer(host) {
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/assignments/instructor-feedback') {
         const body = await readJson(req);
+        const forgedBody = host.denyForgedClaims(token, body);
+        if (forgedBody) {
+          sendJson(res, 403, forgedBody);
+          return;
+        }
         const result = host.writeInstructorFeedback(token, {
           targetLearnerId: body.targetLearnerId,
           assignmentId: body.assignmentId,
@@ -200,6 +254,11 @@ export function createLocalMlvLearningHttpServer(host) {
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/assignments/instructor-assessment') {
         const body = await readJson(req);
+        const forgedBody = host.denyForgedClaims(token, body);
+        if (forgedBody) {
+          sendJson(res, 403, forgedBody);
+          return;
+        }
         const result = host.writeInstructorAssessment(token, body);
         sendJson(res, result.ok ? 200 : 403, result);
         return;
@@ -253,6 +312,11 @@ export function createLocalMlvLearningHttpServer(host) {
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/assignments/instructor-assessment/correct') {
         const body = await readJson(req);
+        const forgedBody = host.denyForgedClaims(token, body);
+        if (forgedBody) {
+          sendJson(res, 403, forgedBody);
+          return;
+        }
         const result = host.correctInstructorAssessment(token, {
           ...body,
           previousScore: body.previous_score,
@@ -294,6 +358,11 @@ export function createLocalMlvLearningHttpServer(host) {
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/reload') {
         const body = await readJson(req);
+        const forgedBody = host.denyForgedClaims(token, body);
+        if (forgedBody) {
+          sendJson(res, 403, forgedBody);
+          return;
+        }
         const result = host.reloadAfterRestart(token, { now: body.now });
         sendJson(res, result.ok ? 200 : 403, result);
         return;

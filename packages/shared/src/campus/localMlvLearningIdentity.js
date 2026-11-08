@@ -14,6 +14,6 @@ export function suggestLocalLearningLearnerId(campusActorId) {
 export function localMlvLearningIdentityBoundary() {
   return {
     mode: LOCAL_MLV_LEARNING_IDENTITY_MODE,
-    note: 'Campus workspace actor ids are not local-learning host accounts. Use the derived local-dev id or another explicit learner id plus the dev secret.',
+    note: 'suggestLocalLearningLearnerId is a development hint only. It is not production ownership. Server account sessions bind the WAIKE learner.',
   };
 }

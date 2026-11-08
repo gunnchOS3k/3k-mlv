@@ -55,7 +55,12 @@ export default function WaikeLearningPanel({
 
   const [hostState, setHostState] = useState<'checking' | 'up' | 'down'>('checking');
   const [hostDetail, setHostDetail] = useState('');
+  const [hostIdentityMode, setHostIdentityMode] = useState(LOCAL_MLV_LEARNING_IDENTITY_MODE);
   const [localSecret, setLocalSecret] = useState('');
+  const [learnerAccountId, setLearnerAccountId] = useState('');
+  const [learnerAccountSecret, setLearnerAccountSecret] = useState('');
+  const [instructorAccountId, setInstructorAccountId] = useState('');
+  const [instructorAccountSecret, setInstructorAccountSecret] = useState('');
   const [learnerSession, setLearnerSession] = useState<SessionRole>({ learnerId: suggestedLearnerId, token: null });
   const [instructorSession, setInstructorSession] = useState<SessionRole>({ learnerId: '', token: null });
   const [targetLearnerId, setTargetLearnerId] = useState(suggestedLearnerId);
@@ -172,6 +177,9 @@ export default function WaikeLearningPanel({
         if (Array.isArray(loaderIds)) {
           setCatalogLoaderTrackIds(loaderIds.filter((id): id is string => typeof id === 'string'));
         }
+        if (typeof health.body?.identity_mode === 'string') {
+          setHostIdentityMode(health.body.identity_mode);
+        }
       } else {
         setHostState('down');
         setHostDetail('Local learning host is unavailable. Start `pnpm learning:local` and sign in again. Grades are not cached offline.');
@@ -181,16 +189,33 @@ export default function WaikeLearningPanel({
   }, [client]);
 
   const signOutLearner = useCallback(() => {
+    const token = learnerSession.token;
     setLearnerSession((prev) => ({ ...prev, token: null }));
     clearProtectedLearnerUi();
+    if (token) void client.signOut(token);
     setStatus('Learner signed out. Protected records cleared from this panel.');
-  }, [clearProtectedLearnerUi]);
+  }, [clearProtectedLearnerUi, client, learnerSession.token]);
 
   const signOutInstructor = useCallback(() => {
+    const token = instructorSession.token;
     setInstructorSession((prev) => ({ ...prev, token: null }));
     clearProtectedInstructorUi();
+    if (token) void client.signOut(token);
     setStatus('Instructor signed out. Instructor desk data cleared from this panel.');
-  }, [clearProtectedInstructorUi]);
+  }, [clearProtectedInstructorUi, client, instructorSession.token]);
+
+  const boundLearnerAccountRef = useRef(learnerAccountId);
+  useEffect(() => {
+    if (hostIdentityMode !== 'server-account') return;
+    if (learnerSession.token && boundLearnerAccountRef.current !== learnerAccountId) {
+      const token = learnerSession.token;
+      setLearnerSession((prev) => ({ ...prev, token: null }));
+      clearProtectedLearnerUi();
+      void client.signOut(token);
+      setError('Account changed while a session was active. Sign in again; prior protected records were cleared.');
+    }
+    boundLearnerAccountRef.current = learnerAccountId;
+  }, [clearProtectedLearnerUi, client, hostIdentityMode, learnerAccountId, learnerSession.token]);
 
   const signInRole = useCallback(async (role: 'learner' | 'instructor') => {
     setError('');
@@ -203,17 +228,32 @@ export default function WaikeLearningPanel({
       setInstructorSession((prev) => ({ ...prev, token: null }));
     }
     const learnerId = role === 'learner' ? learnerSession.learnerId : instructorSession.learnerId;
-    if (!learnerId?.trim()) {
+    const serverAccount = hostIdentityMode === 'server-account';
+    const accountId = (role === 'learner' ? learnerAccountId : instructorAccountId).trim();
+    const accountSecret = (role === 'learner' ? learnerAccountSecret : instructorAccountSecret).trim();
+    if (serverAccount) {
+      if (!accountId || !accountSecret) {
+        setError('Server account id and account secret are required. A typed learner id is not ownership.');
+        setBusy(false);
+        return;
+      }
+    } else if (!learnerId?.trim()) {
       setError('Learner id is required.');
       setBusy(false);
       return;
-    }
-    if (!localSecret.trim()) {
+    } else if (!localSecret.trim()) {
       setError('Local dev secret is required once per browser session (not stored on disk).');
       setBusy(false);
       return;
     }
-    const signed = await client.signIn({
+    const previousToken = role === 'learner' ? learnerSession.token : instructorSession.token;
+    if (previousToken) void client.signOut(previousToken);
+    const signed = await client.signIn(serverAccount ? {
+      accountId,
+      accountSecret,
+      campusSlug: role === 'learner' ? resolvedCampus : undefined,
+      now: isoNow(),
+    } : {
       learnerId: learnerId.trim(),
       localSecret: localSecret.trim(),
       campusSlug: role === 'learner' ? resolvedCampus : undefined,
@@ -261,7 +301,10 @@ export default function WaikeLearningPanel({
         setSelectedLessonId((prev) => (prev && lessonIds.includes(prev) ? prev : (lessonIds[0] || '')));
         setSelectedAssignmentId((prev) => (prev && assignmentIds.includes(prev) ? prev : (assignmentIds[0] || '')));
       }
-      setStatus('Learner signed in. Session token is in memory only; restart the host and sign in again.');
+      const boundLearner = typeof signed.body.learner_id === 'string' ? signed.body.learner_id : '';
+      setStatus(serverAccount
+        ? `Learner signed in. Server learner ${boundLearner}. Typed learner ids are not ownership.`
+        : 'Learner signed in. Session token is in memory only; restart the host and sign in again.');
     } else {
       setInstructorSession((prev) => ({ ...prev, token }));
       setStatus('Instructor signed in (in-memory token).');
@@ -271,8 +314,15 @@ export default function WaikeLearningPanel({
     clearProtectedInstructorUi,
     clearProtectedLearnerUi,
     client,
+    hostIdentityMode,
+    instructorAccountId,
+    instructorAccountSecret,
     instructorSession.learnerId,
+    instructorSession.token,
+    learnerAccountId,
+    learnerAccountSecret,
     learnerSession.learnerId,
+    learnerSession.token,
     localSecret,
     resolvedCampus,
     showError,
@@ -566,8 +616,10 @@ export default function WaikeLearningPanel({
       <header className="mlv-waike-panel__header">
         <h3>My WAIKE learning console</h3>
         <p className="mlv-kicker">
-          Track {activeCatalogTrackId} on campus {resolvedCampus}. Identity mode {LOCAL_MLV_LEARNING_IDENTITY_MODE}:
-          the learner id below is for the local host only, not your MLV workspace account.
+          Track {activeCatalogTrackId} on campus {resolvedCampus}. Identity mode {hostIdentityMode}:
+          {hostIdentityMode === 'server-account'
+            ? ' Sign in with the server account secret. A typed learner id, URL parameter, or local-dev hint is not ownership.'
+            : ' the learner id below is for the local host only, not your MLV workspace account.'}
           Server restart clears in-memory tokens — sign in again. No grades are cached when the host is down.
         </p>
         {hostState === 'down' && (
@@ -598,6 +650,25 @@ export default function WaikeLearningPanel({
               aria-label="Learner id for local host"
             />
           </label>
+          <label>
+            Server account id
+            <input
+              value={learnerAccountId}
+              onChange={(e) => setLearnerAccountId(e.target.value)}
+              aria-label="Learner server account id"
+              autoComplete="off"
+            />
+          </label>
+          <label>
+            Server account secret
+            <input
+              type="password"
+              value={learnerAccountSecret}
+              onChange={(e) => setLearnerAccountSecret(e.target.value)}
+              aria-label="Learner server account secret"
+              autoComplete="off"
+            />
+          </label>
           <button type="button" disabled={busy || hostState !== 'up'} onClick={() => { void signInRole('learner'); }}>
             Sign in learner
           </button>
@@ -613,6 +684,25 @@ export default function WaikeLearningPanel({
               value={instructorSession.learnerId}
               onChange={(e) => setInstructorSession((prev) => ({ ...prev, learnerId: e.target.value }))}
               aria-label="Instructor id for local host"
+            />
+          </label>
+          <label>
+            Server account id
+            <input
+              value={instructorAccountId}
+              onChange={(e) => setInstructorAccountId(e.target.value)}
+              aria-label="Instructor server account id"
+              autoComplete="off"
+            />
+          </label>
+          <label>
+            Server account secret
+            <input
+              type="password"
+              value={instructorAccountSecret}
+              onChange={(e) => setInstructorAccountSecret(e.target.value)}
+              aria-label="Instructor server account secret"
+              autoComplete="off"
             />
           </label>
           <label>

@@ -9,10 +9,14 @@ import {
   assertCrosswalkMatchesDisk,
   buildCanonicalPathwayMap,
   formatCanonicalPathwayReport,
+  inspectWaikeOpsFallback,
   loadCrosswalkFromRepo,
   resolveWaikeOpsCanonicalMainRoot,
   resolveWaikeOpsFallbackRoot,
   resolveWaikeOpsRoot,
+  readWorktreeHeadSha,
+  resolveWaikeOpsRootForCourse,
+  WAIKE_OPS_FALLBACK_PIN_SHA,
 } from '../../packages/shared/src/campus/index.js';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -36,6 +40,12 @@ describe('canonical WAIKE pathway crosswalk inventory', () => {
   it('maps 18 catalog IDs with honest main-tree vs isolate fallback split', () => {
     assert.ok(WAIKE_MAIN_ROOT, 'waike-research-ops main root must resolve');
     assert.ok(WAIKE_FALLBACK_ROOT, 'waike-ops-isolate fallback must resolve');
+    const fallbackPin = inspectWaikeOpsFallback(REPO_ROOT);
+    assert.equal(fallbackPin.matches, true);
+    assert.equal(fallbackPin.head, WAIKE_OPS_FALLBACK_PIN_SHA);
+    assert.equal(fallbackPin.head, '0c348cfba22ff7624ae8a6e474321c2ecf9475bd');
+    assert.equal(resolveWaikeOpsRootForCourse(REPO_ROOT, 'HARDWARE_ENGINEERING'), WAIKE_MAIN_ROOT);
+    assert.equal(resolveWaikeOpsRootForCourse(REPO_ROOT, 'CYBER_SOC'), WAIKE_FALLBACK_ROOT);
     assert.notEqual(resolveWaikeOpsRoot(REPO_ROOT), WAIKE_FALLBACK_ROOT, 'default host pointer must be canonical main');
 
     const crosswalk = loadCrosswalkFromRepo(REPO_ROOT);
@@ -73,6 +83,11 @@ describe('canonical WAIKE pathway crosswalk inventory', () => {
     const cyber = map.find((row) => row.catalog_track_id === 'CYBER_SOC');
     assert.equal(cyber.digital_rc_course_id, 'CYBER_SOC');
     assert.equal(cyber.content_source_tree, 'waike-ops-isolate-20261101');
+    assert.equal(cyber.content_source_sha, WAIKE_OPS_FALLBACK_PIN_SHA);
+    assert.equal(
+      readWorktreeHeadSha(WAIKE_MAIN_ROOT),
+      'dd1c5ae0a917ce3fc45e7def2439cc6981bf0ab7',
+    );
     assert.equal(
       map.some((row) => row.catalog_track_id === 'CYBERSECURITY'),
       false,
