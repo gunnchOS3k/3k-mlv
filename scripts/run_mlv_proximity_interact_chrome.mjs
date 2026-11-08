@@ -344,7 +344,14 @@ try {
   await page.locator('[data-scene-id="gary-learning"]').waitFor({ timeout: 10000 });
   log('interact_fired method=touch control=INTERACT to=gary-learning');
   await blur();
-  const touchWaikeNear = await walkTo('gary-learning', (item) => item.capability === 'WAIKE_LEARNER' || item.id === 'gary-waike', 'touch-waike-console');
+  const waikeGoal = (item) => item.capability === 'WAIKE_LEARNER' || item.id === 'gary-waike';
+  const arrivedLearning = await readPose();
+  const touchWaikeNear = arrivedLearning.scene === 'gary-learning' && waikeGoal({ id: arrivedLearning.near, capability: arrivedLearning.capability, targetScene: arrivedLearning.near })
+    ? arrivedLearning
+    : await walkTo('gary-learning', waikeGoal, 'touch-waike-console');
+  if (touchWaikeNear === arrivedLearning) {
+    log(`touch_waike_already_in_range near=${arrivedLearning.near} x=${arrivedLearning.x} z=${arrivedLearning.z} saved_learner_pose=true`);
+  }
   const touchWaikePose = await settle();
   await touchInteract('waike-console');
   await page.getByRole('region', { name: 'WAIKE Academic Center' }).waitFor({ timeout: 30000 });
