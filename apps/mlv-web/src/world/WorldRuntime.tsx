@@ -290,8 +290,11 @@ export default function WorldRuntime({
       const step = nextGamepadFrame(previousPad.current, readGamepad());
       previousPad.current = step.nextPrevious;
       setGamepadConnected((connected) => (connected === step.connected ? connected : step.connected));
-      const overlayOpen = document.querySelector('.mlv-waike-panel, [role="dialog"]');
-      if (step.edges.interactPressed && nearRef.current && !overlayOpen) activateRef.current(nearRef.current);
+      const academicOpen = window.location.hash.includes('/mlv/academic/');
+      const dialogOpen = document.querySelector('[role="dialog"]');
+      if (step.edges.interactPressed && nearRef.current && !academicOpen && !dialogOpen) {
+        activateRef.current(nearRef.current);
+      }
       if (step.edges.backPressed) {
         setSeated(false);
         setMove({ x: 0, y: 0 });

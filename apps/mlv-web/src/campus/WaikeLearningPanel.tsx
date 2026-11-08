@@ -96,7 +96,7 @@ export default function WaikeLearningPanel({
   const [enrolledCatalogTrackId, setEnrolledCatalogTrackId] = useState<string | null>(null);
 
   const surfaceRef = useRef<HTMLElement>(null);
-  useSurfaceFocus(true, surfaceRef);
+  useSurfaceFocus(Boolean(surfaceId), surfaceRef);
   const catalogPathwayRows = useMemo(
     () => catalogLoaderTrackIds.map((catalogTrackId) => ({
       catalogTrackId,

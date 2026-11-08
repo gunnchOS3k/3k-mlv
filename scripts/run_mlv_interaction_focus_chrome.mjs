@@ -18,6 +18,11 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = resolve(repoRoot, '../../../v1-completion-coordination-20261103/inbox');
 const sha = (process.env.MLV_COMMIT_SHA || execSync('git rev-parse HEAD', { cwd: repoRoot, encoding: 'utf8' })).trim();
 const chromeChannel = process.env.MLV_CHROME_CHANNEL || 'chrome';
+const dirty = execSync('git status --porcelain -- apps/mlv-web/src scripts/run_mlv_interaction_focus_chrome.mjs tests/world/interaction_focus_gamepad.test.mjs', {
+  cwd: repoRoot,
+  encoding: 'utf8',
+}).trim();
+const commitBound = dirty.length === 0;
 const lines = [];
 const log = (line) => {
   lines.push(String(line));
@@ -327,29 +332,51 @@ try {
   if (during.scene !== 'gary-learning') throw new Error(`console replaced the learning scene with ${during.scene}`);
   log(`waike_scene_during_console=${during.scene} near=${waikeNear.near}`);
 
+  const returnInfo = await page.evaluate(() => {
+    const link = [...document.querySelectorAll('a')].find((anchor) => anchor.textContent?.includes('Return to the saved world location'));
+    let zone = 'missing';
+    let world = 'missing';
+    try {
+      const raw = sessionStorage.getItem('mlv.v4_2.return_context') || localStorage.getItem('mlv.v4_2.return_context');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        zone = String(parsed.zone || 'blank');
+        world = String(parsed.world || 'blank');
+      }
+    } catch {
+      zone = 'unreadable';
+    }
+    return { href: link?.getAttribute('href') || '', zone, world };
+  });
+  log(`waike_return_href ${returnInfo.href} world=${returnInfo.world} zone=${returnInfo.zone}`);
   await page.getByRole('link', { name: 'Return to the saved world location' }).click();
-  await page.waitForFunction(() => !document.querySelector('.mlv-waike-panel'), { timeout: 10000 });
-  await page.waitForTimeout(200);
+  await page.waitForFunction(() => !window.location.hash.includes('/mlv/academic/'), { timeout: 10000 });
+  await page.waitForTimeout(250);
   const focusBack = await page.evaluate(() => {
     const active = document.activeElement;
     const prompt = document.querySelector('[data-interact-prompt] button');
     const heading = document.querySelector('.mlv-world-heading');
+    const academic = window.location.hash.includes('/mlv/academic/');
     return {
       onPrompt: active === prompt,
       onHeading: active === heading,
       promptPresent: Boolean(prompt),
-      panel: Boolean(document.querySelector('.mlv-waike-panel')),
+      academic,
+      insidePanel: Boolean(active?.closest?.('.mlv-waike-panel')),
       tag: active?.tagName || '',
     };
   });
-  log(`waike_focus_return onPrompt=${focusBack.onPrompt} onHeading=${focusBack.onHeading} promptPresent=${focusBack.promptPresent} panel=${focusBack.panel} tag=${focusBack.tag}`);
-  if (focusBack.panel) throw new Error('WAIKE console stayed open after return');
-  if (focusBack.promptPresent && !focusBack.onPrompt) throw new Error('focus did not return to the prompt still in range');
-  if (!focusBack.promptPresent && !focusBack.onHeading) throw new Error('focus did not return to the world heading');
+  const afterWaike = await readPose();
+  log(`waike_focus_return onPrompt=${focusBack.onPrompt} onHeading=${focusBack.onHeading} promptPresent=${focusBack.promptPresent} academic=${focusBack.academic} insidePanel=${focusBack.insidePanel} tag=${focusBack.tag} scene=${afterWaike.scene} x=${afterWaike.x} z=${afterWaike.z} near=${afterWaike.near || 'none'}`);
+  if (focusBack.academic) throw new Error('WAIKE academic console stayed open after return');
+  if (focusBack.insidePanel) throw new Error('focus stayed inside the learning console after return');
+  if (afterWaike.scene !== 'gary-learning') throw new Error(`WAIKE return left ${afterWaike.scene}`);
+  if (afterWaike.near && !focusBack.onPrompt) throw new Error('prompt stayed in range but did not receive focus');
+  if (!afterWaike.near && !focusBack.onHeading && !focusBack.onPrompt) throw new Error('focus did not return to the world heading');
   await page.waitForTimeout(400);
-  const loop = await page.locator('.mlv-waike-panel').count();
-  log(`waike_focus_loop panel_count=${loop}`);
-  if (loop !== 0) throw new Error('closing the console focused something that reopened it');
+  const academicAgain = await page.evaluate(() => window.location.hash.includes('/mlv/academic/'));
+  log(`waike_focus_loop academic=${academicAgain}`);
+  if (academicAgain) throw new Error('closing the console focused something that reopened it');
 
   await page.goto(`${webBase}/#/mlv/scene/gallery-lobby`, { waitUntil: 'domcontentloaded' });
   await page.locator('[data-scene-id="gallery-lobby"]').waitFor({ timeout: 30000 });
@@ -374,7 +401,6 @@ try {
     });
     window.__mlvSceneObserver.observe(el, { attributes: true, attributeFilter: ['data-scene-id'] });
   });
-  const historyBefore = await historyScenes();
   await page.evaluate(() => window.__mlvSimulatedGamepad.holdInteract());
   await page.locator('[data-scene-id="gallery-local"]').waitFor({ timeout: 10000 });
   await page.waitForTimeout(800);
@@ -387,6 +413,7 @@ try {
   if (padSteps.join('>') !== 'gallery-lobby>gallery-local') {
     throw new Error(`held simulated button changed scenes more than once: ${padScenes.join('>')}`);
   }
+  const historyBefore = await historyScenes();
   await page.evaluate(() => window.__mlvSimulatedGamepad.disconnect());
   await page.locator('[data-gamepad-connected="false"]').waitFor({ timeout: 3000 });
   const disconnectedScene = await readPose();
@@ -426,10 +453,13 @@ try {
   await new Promise((resolvePromise) => started.server.close(resolvePromise));
 }
 
+const evidenceTag = commitBound ? sha : `${sha}-precommit`;
 const body = [
-  'MLV interaction focus and simulated gamepad Chrome check (commit-bound)',
+  commitBound
+    ? 'MLV interaction focus and simulated gamepad Chrome check (commit-bound)'
+    : 'MLV interaction focus and simulated gamepad Chrome check (pre-commit, not commit-bound)',
   `running_sha ${sha}`,
-  `commit_binding: ${sha}`,
+  commitBound ? `commit_binding: ${sha}` : 'commit_binding: pre-commit',
   pass ? 'result: pass' : 'result: fail',
   `channel: ${chromeChannel}`,
   `ports: learning host ${hostPort}, mlv-web ${webPort}`,
@@ -442,7 +472,7 @@ const body = [
   ...lines,
   '',
 ].join('\n');
-const logPath = join(outDir, `MLV-FOCUS-CHROME-${sha}.txt`);
+const logPath = join(outDir, `MLV-FOCUS-CHROME-${evidenceTag}.txt`);
 writeFileSync(logPath, body);
 const digest = createHash('sha256').update(body).digest('hex');
 process.stdout.write(`log_path: ${logPath}\n`);
