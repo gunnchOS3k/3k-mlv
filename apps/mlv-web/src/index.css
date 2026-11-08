@@ -271,6 +271,23 @@ body {
 
 .mlv-warning { max-width: 36rem; }
 
+.mlv-interact-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+[data-interact-prompt] button:focus-visible {
+  outline: 3px solid #f4f1ea;
+  outline-offset: 2px;
+}
+
 @media (max-width: 800px) {
   .mlv-stage { grid-template-columns: 1fr; }
   .mlv-list { max-height: 40vh; padding-top: 1rem; }

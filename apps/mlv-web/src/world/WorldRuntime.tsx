@@ -3,9 +3,10 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import type { ReactNode } from 'react';
 import AccessibilityDirectNav from './AccessibilityDirectNav';
 import AvatarController from './AvatarController';
-import { gamepadButtonEdges, readGamepad } from './GamepadControls';
+import { nextGamepadFrame, readGamepad } from './GamepadControls';
 import type { PadAxes } from './GamepadControls';
 import InteractionPrompt from './InteractionPrompt';
+import { shouldAcceptActivation } from './interactionFocus.mjs';
 import MobileControls from './MobileControls';
 import SceneMinimap from './SceneMinimap';
 import ThirdPersonCamera from './ThirdPersonCamera';
@@ -87,12 +88,14 @@ export default function WorldRuntime({
   const [transition, setTransition] = useState(false);
   const [transitionLabel, setTransitionLabel] = useState('Entering…');
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [gamepadConnected, setGamepadConnected] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const sceneRef = useRef(sceneId);
   const posRef = useRef(pos);
   const facingRef = useRef(facing);
   const hydratedRef = useRef(false);
   const transitionTimer = useRef(0);
+  const activationStamp = useRef<{ id: string; at: number } | null>(null);
   posRef.current = pos;
   facingRef.current = facing;
 
@@ -202,6 +205,11 @@ export default function WorldRuntime({
   }, [onSceneChange, onStatus, reducedMotion]);
 
   const activate = useCallback((item: WorldInteractable) => {
+    if (item.targetScene) {
+      const decision = shouldAcceptActivation(activationStamp.current, item.id, Date.now());
+      activationStamp.current = decision.stamp;
+      if (!decision.accept) return;
+    }
     const returnContext = {
       world: worldDef.id,
       zone: worldDef.sceneId,
@@ -241,15 +249,18 @@ export default function WorldRuntime({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const interactiveElement = event.target instanceof HTMLElement
-        && ['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName);
+      if (event.repeat) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      const interactiveElement = Boolean(target && ['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+      const typing = Boolean(target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable));
+      const inOverlay = Boolean(target?.closest('.mlv-waike-panel, [role="dialog"]'));
       const destination = destinationForShortcut(event.key);
       if (destination && !event.metaKey && !event.ctrlKey && !event.altKey && !interactiveElement) {
         event.preventDefault();
         navigateToScene(destination.entryScene);
         return;
       }
-      if ((event.key === 'e' || event.key === 'E' || event.key === 'Enter') && !(interactiveElement && event.key === 'Enter')) {
+      if ((event.key === 'e' || event.key === 'E' || event.key === 'Enter') && !typing && !inOverlay && !(interactiveElement && event.key === 'Enter')) {
         if (near) {
           event.preventDefault();
           activate(near);
@@ -265,24 +276,37 @@ export default function WorldRuntime({
     return () => window.removeEventListener('keydown', onKey);
   }, [near, activate, navigateToScene]);
 
+  const nearRef = useRef(near);
+  const activateRef = useRef(activate);
+  const previousPad = useRef<PadAxes | null>(null);
+  nearRef.current = near;
+  activateRef.current = activate;
+
   useEffect(() => {
     let frame = 0;
-    let previous: PadAxes | null = null;
+    let alive = true;
     const poll = () => {
-      const current = readGamepad();
-      const edges = gamepadButtonEdges(previous, current);
-      if (edges.interactPressed && near) activate(near);
-      if (edges.backPressed) {
+      if (!alive) return;
+      const step = nextGamepadFrame(previousPad.current, readGamepad());
+      previousPad.current = step.nextPrevious;
+      setGamepadConnected((connected) => (connected === step.connected ? connected : step.connected));
+      const overlayOpen = document.querySelector('.mlv-waike-panel, [role="dialog"]');
+      if (step.edges.interactPressed && nearRef.current && !overlayOpen) activateRef.current(nearRef.current);
+      if (step.edges.backPressed) {
         setSeated(false);
         setMove({ x: 0, y: 0 });
         setLook({ x: 0, y: 0 });
+        setMode((value) => (value === 'LIST' ? 'WORLD' : value));
       }
-      previous = current;
+      if (step.edges.menuPressed) setMode((value) => (value === 'LIST' ? 'WORLD' : 'LIST'));
       frame = window.requestAnimationFrame(poll);
     };
     frame = window.requestAnimationFrame(poll);
-    return () => window.cancelAnimationFrame(frame);
-  }, [near, activate]);
+    return () => {
+      alive = false;
+      window.cancelAnimationFrame(frame);
+    };
+  }, []);
 
   return (
     <section
@@ -295,6 +319,7 @@ export default function WorldRuntime({
       data-avatar-facing={facing.toFixed(3)}
       data-proximity={near?.id || ''}
       data-proximity-capability={near?.capability || ''}
+      data-gamepad-connected={gamepadConnected ? 'true' : 'false'}
       style={{ position: 'relative' }}
     >
       <h2 ref={headingRef} tabIndex={-1} className="mlv-world-heading">{worldDef.title}</h2>
@@ -374,6 +399,7 @@ export default function WorldRuntime({
             verb={near?.verb || ''}
             label={near?.label || ''}
             targetId={near?.id}
+            gamepadConnected={gamepadConnected}
             onActivate={near ? () => activate(near) : undefined}
           />
           <TransitionManager active={transition} label={transitionLabel} />
@@ -386,7 +412,7 @@ export default function WorldRuntime({
       <details>
         <summary>Scene provenance and controls</summary>
         <p>{worldDef.provenance.join(' · ')}</p>
-        <p>Move: W/A/S/D, arrows, left stick, or touch. Look: right stick or touch. Interact: E, Enter, pointer, A/cross, or INTERACT. Back: Escape, B/circle, or BACK.</p>
+        <p>Move: W/A/S/D, arrows, left stick, or touch. Look: right stick or touch. Interact: E, Enter, pointer, A/cross, or INTERACT. The destination prompt stays in reach and does not take focus on approach. Menu: Start opens or closes the direct list. Back: Escape, B/circle, or BACK.</p>
       </details>
     </section>
   );

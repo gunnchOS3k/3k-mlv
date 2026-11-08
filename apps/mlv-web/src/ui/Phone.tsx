@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSurfaceFocus } from './focusSurface';
 // import type { Project } from '@3k-mlv/shared';
 
 interface Project {
@@ -19,6 +20,8 @@ interface PhoneProps {
 }
 
 export default function Phone({ isOpen, onClose, projects, currentProject }: PhoneProps) {
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  useSurfaceFocus(isOpen, surfaceRef);
   const [activeTab, setActiveTab] = useState<'projects' | 'social' | 'links'>('projects');
   const [selectedProject, setSelectedProject] = useState<Project | null>(currentProject || null);
   const [iframeError, setIframeError] = useState(false);
@@ -61,7 +64,14 @@ export default function Phone({ isOpen, onClose, projects, currentProject }: Pho
       alignItems: 'center',
       zIndex: 1000
     }}>
-      <div style={{
+      <div
+        ref={surfaceRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Phone"
+        tabIndex={-1}
+        data-surface-heading
+        style={{
         width: '90%',
         maxWidth: '800px',
         height: '80%',

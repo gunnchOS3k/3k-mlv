@@ -111,8 +111,8 @@ test('WAIKE and research plans preserve the exact scene return contract', () => 
 test('gamepad actions are edge-triggered and analog deadzones remain usable', () => {
   const neutral = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, interact: false, back: false };
   const pressed = { ...neutral, interact: true };
-  assert.deepEqual(gamepadButtonEdges(neutral, pressed), { interactPressed: true, backPressed: false });
-  assert.deepEqual(gamepadButtonEdges(pressed, pressed), { interactPressed: false, backPressed: false });
+  assert.deepEqual(gamepadButtonEdges(neutral, pressed), { interactPressed: true, backPressed: false, menuPressed: false });
+  assert.deepEqual(gamepadButtonEdges(pressed, pressed), { interactPressed: false, backPressed: false, menuPressed: false });
   assert.equal(applyDeadzone(0.05), 0);
   assert.ok(applyDeadzone(0.8) > 0.7);
 });

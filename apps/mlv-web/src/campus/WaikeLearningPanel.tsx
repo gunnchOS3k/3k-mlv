@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSurfaceFocus } from '../ui/focusSurface';
 import {
   DEFAULT_LOCAL_MLV_LEARNING_BASE,
   LocalMlvLearningClient,
@@ -94,6 +95,8 @@ export default function WaikeLearningPanel({
   const [catalogLoaderTrackIds, setCatalogLoaderTrackIds] = useState<string[]>([]);
   const [enrolledCatalogTrackId, setEnrolledCatalogTrackId] = useState<string | null>(null);
 
+  const surfaceRef = useRef<HTMLElement>(null);
+  useSurfaceFocus(true, surfaceRef);
   const catalogPathwayRows = useMemo(
     () => catalogLoaderTrackIds.map((catalogTrackId) => ({
       catalogTrackId,
@@ -624,9 +627,9 @@ export default function WaikeLearningPanel({
   }, [learnerSession.token, openAssignment, openLesson, surfaceId]);
 
   return (
-    <section className="mlv-waike-panel" aria-label="WAIKE learning console">
+    <section ref={surfaceRef} className="mlv-waike-panel" aria-label="WAIKE learning console">
       <header className="mlv-waike-panel__header">
-        <h3>My WAIKE learning console</h3>
+        <h3 tabIndex={-1} data-surface-heading>My WAIKE learning console</h3>
         <p className="mlv-kicker">
           Track {activeCatalogTrackId} on campus {resolvedCampus}. Identity mode {hostIdentityMode}:
           {hostIdentityMode === 'server-account'

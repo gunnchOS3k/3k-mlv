@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSurfaceFocus } from './focusSurface';
 import type { MlvNode } from '@3k-mlv/shared';
 import PrivacyBadge from './PrivacyBadge';
 
@@ -16,6 +17,8 @@ export default function FileViewer({
   onClose: () => void;
 }) {
   const mime = (node.mime_type || '').toLowerCase();
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  useSurfaceFocus(true, surfaceRef);
   const [text, setText] = useState<string>('');
   const objectUrl = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob]);
 
@@ -35,10 +38,10 @@ export default function FileViewer({
   const executable = looksLikeHtml(node.name, mime);
 
   return (
-    <div className="mlv-viewer" role="dialog" aria-modal="true" aria-labelledby="mlv-viewer-title">
+    <div ref={surfaceRef} className="mlv-viewer" role="dialog" aria-modal="true" aria-labelledby="mlv-viewer-title">
       <header className="mlv-viewer__header">
         <div>
-          <h2 id="mlv-viewer-title">{node.name}</h2>
+          <h2 id="mlv-viewer-title" tabIndex={-1} data-surface-heading>{node.name}</h2>
           <PrivacyBadge visibility={node.visibility} />
         </div>
         <button type="button" onClick={onClose}>Close</button>
