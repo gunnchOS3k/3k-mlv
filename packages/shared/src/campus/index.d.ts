@@ -401,6 +401,10 @@ export function deriveGradebookRow(input: {
 }): Record<string, unknown> | null;
 export function resolveRepoRoot(input?: { repoRoot?: string }): string;
 export function resolveWaikeOpsRoot(repoRoot: string, override?: string): string | null;
+export function resolveWaikeOpsCanonicalMainRoot(repoRoot: string): string | null;
+export function resolveWaikeOpsFallbackRoot(repoRoot: string): string | null;
+export function resolveWaikeOpsRootForCourse(repoRoot: string, courseId: string, override?: string): string | null;
+export function waikeCourseDirectoryPresent(waikeOpsRoot: string | null, courseId: string): boolean;
 export function loadPathwayCrosswalk(repoRoot: string): Record<string, unknown>;
 export function listWaikeAssignments(waikeOpsRoot: string | null, digitalRcCourseId: string): Record<string, unknown>;
 export function listWaikeLessons(waikeOpsRoot: string | null, digitalRcCourseId: string): Record<string, unknown>;

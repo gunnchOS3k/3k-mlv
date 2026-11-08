@@ -12,6 +12,8 @@ import {
   LocalMlvLearningClient,
   catalogLoaderTrackIdsFromCrosswalk,
   loadCrosswalkFromRepo,
+  resolveWaikeOpsCanonicalMainRoot,
+  resolveWaikeOpsFallbackRoot,
   resolveWaikeOpsRoot,
 } from '../../packages/shared/src/campus/index.js';
 import { createLocalMlvLearningHost } from '../../packages/shared/src/campus/localMlvLearningHost.js';
@@ -19,6 +21,8 @@ import { startLocalMlvLearningServer } from '../../packages/shared/src/campus/lo
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const WAIKE_OPS_ROOT = resolveWaikeOpsRoot(REPO_ROOT);
+const WAIKE_MAIN_ROOT = resolveWaikeOpsCanonicalMainRoot(REPO_ROOT);
+const WAIKE_FALLBACK_ROOT = resolveWaikeOpsFallbackRoot(REPO_ROOT);
 const LOCAL_SECRET = 'local-dev-only';
 const NOW = '2026-11-07T06:00:00.000Z';
 
@@ -46,11 +50,11 @@ describe('local learning host catalog loader tracks', () => {
   });
 
   it('(CYBER_SOC) enrolls via crosswalk and serves on-disk lesson catalog when package resolves', async () => {
-    assert.ok(WAIKE_OPS_ROOT);
+    assert.equal(WAIKE_OPS_ROOT, WAIKE_MAIN_ROOT);
+    assert.ok(WAIKE_FALLBACK_ROOT);
     const host = createLocalMlvLearningHost({
       repoRoot: REPO_ROOT,
       storeDir,
-      waikeOpsRoot: WAIKE_OPS_ROOT,
       localSecret: LOCAL_SECRET,
     });
     let server;
@@ -72,6 +76,14 @@ describe('local learning host catalog loader tracks', () => {
         assert.equal(listed.body.empty_lesson_catalog, false);
         const lesson = await client.lessonBody(token, listed.body.lesson_ids[0]);
         assert.equal(lesson.ok, true);
+        const { readFileSync } = await import('node:fs');
+        const lessonPath = join(
+          WAIKE_FALLBACK_ROOT,
+          'curriculum/digital_rc/CYBER_SOC/weeks',
+          listed.body.lesson_ids[0],
+          'lesson.md',
+        );
+        assert.equal(lesson.body.lesson_body, readFileSync(lessonPath, 'utf8'));
       } else {
         assert.equal(listed.body.empty_lesson_catalog, true);
       }
@@ -129,7 +141,7 @@ describe('local learning host catalog loader tracks', () => {
       assert.ok(listed.body.lesson_ids.includes('w02'));
       const w02 = await client.lessonBody(token, 'w02');
       assert.equal(w02.ok, true);
-      const lessonPath = join(WAIKE_OPS_ROOT, 'curriculum/digital_rc/CLOUD_DEVOPS/weeks/w02/lesson.md');
+      const lessonPath = join(WAIKE_MAIN_ROOT, 'curriculum/digital_rc/CLOUD_DEVOPS/weeks/w02/lesson.md');
       const { readFileSync } = await import('node:fs');
       assert.equal(w02.body.lesson_body, readFileSync(lessonPath, 'utf8'));
     } finally {

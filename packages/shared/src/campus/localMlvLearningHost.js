@@ -184,61 +184,58 @@ export function resolveRepoRoot(input) {
   return DEFAULT_REPO_ROOT;
 }
 
-function scoreWaikeOpsRootForCrosswalk(candidate, crosswalk) {
-  const base = join(candidate, 'curriculum/digital_rc');
-  if (!existsSync(base)) return -1;
-  const rows = crosswalk?.rows || [];
-  let score = 0;
-  for (const row of rows) {
-    const courseId = row.digital_rc_course_id || row.catalog_track_id;
-    if (!courseId) continue;
-    const courseDir = join(base, courseId);
-    if (!existsSync(courseDir)) continue;
-    score += 1;
-    const weeksDir = join(courseDir, 'weeks');
-    if (existsSync(weeksDir) && readdirSync(weeksDir).some((name) => existsSync(join(weeksDir, name, 'lesson.md')))) {
-      score += 1;
-    }
-    const assignmentsDir = join(courseDir, 'assignments');
-    if (existsSync(assignmentsDir) && readdirSync(assignmentsDir).some((name) => name.endsWith('.md'))) {
-      score += 1;
-    }
+const WAIKE_OPS_MAIN_CANDIDATES = (repoRoot) => [
+  join(repoRoot, '../../waike-research-ops'),
+  join(repoRoot, '../../../repos/waike-research-ops'),
+  join(repoRoot, '../../../waike-research-ops'),
+];
+
+const WAIKE_OPS_FALLBACK_CANDIDATES = (repoRoot) => [
+  join(repoRoot, '../../_open_lab_worktrees/waike-ops-isolate-20261101'),
+  join(repoRoot, '../waike-ops-isolate-20261101'),
+];
+
+function firstWaikeOpsRootWithDigitalRc(candidates) {
+  for (const candidate of candidates) {
+    const base = join(candidate, 'curriculum/digital_rc');
+    if (existsSync(base)) return resolve(candidate);
   }
-  return score;
+  return null;
 }
 
+export function waikeCourseDirectoryPresent(waikeOpsRoot, courseId) {
+  if (!waikeOpsRoot || !courseId) return false;
+  return existsSync(join(waikeOpsRoot, 'curriculum/digital_rc', courseId));
+}
+
+export function resolveWaikeOpsCanonicalMainRoot(repoRoot) {
+  if (!repoRoot) return null;
+  return firstWaikeOpsRootWithDigitalRc(WAIKE_OPS_MAIN_CANDIDATES(repoRoot));
+}
+
+export function resolveWaikeOpsFallbackRoot(repoRoot) {
+  if (!repoRoot) return null;
+  return firstWaikeOpsRootWithDigitalRc(WAIKE_OPS_FALLBACK_CANDIDATES(repoRoot));
+}
+
+/** Default host pointer: canonical waike-research-ops main tree (not the isolate worktree). */
 export function resolveWaikeOpsRoot(repoRoot, override) {
   if (override) return resolve(override);
   if (process.env.MLV_WAIKE_OPS_ROOT) return resolve(process.env.MLV_WAIKE_OPS_ROOT);
-  let crosswalk = null;
-  const crosswalkPath = join(repoRoot, 'data/fidelity/WAIKE_PATHWAY_CROSSWALK.json');
-  if (existsSync(crosswalkPath)) {
-    try {
-      crosswalk = JSON.parse(readFileSync(crosswalkPath, 'utf8'));
-    } catch {
-      crosswalk = null;
-    }
-  }
-  const candidates = [
-    join(repoRoot, '../../_open_lab_worktrees/waike-ops-isolate-20261101'),
-    join(repoRoot, '../../waike-research-ops'),
-    join(repoRoot, '../../../repos/waike-research-ops'),
-    join(repoRoot, '../../../waike-research-ops'),
-    join(repoRoot, '../waike-ops-isolate-20261101'),
-  ];
-  let best = null;
-  let bestScore = -1;
-  for (const candidate of candidates) {
-    const score = crosswalk
-      ? scoreWaikeOpsRootForCrosswalk(candidate, crosswalk)
-      : (existsSync(join(candidate, 'curriculum/digital_rc')) ? 1 : -1);
-    if (score > bestScore) {
-      bestScore = score;
-      best = candidate;
-    }
-  }
-  if (best && bestScore >= 0) return resolve(best);
-  return null;
+  const main = resolveWaikeOpsCanonicalMainRoot(repoRoot);
+  if (main) return main;
+  return resolveWaikeOpsFallbackRoot(repoRoot);
+}
+
+/** Per-course curriculum root: main tree when the course dir exists, else approved isolate fallback. */
+export function resolveWaikeOpsRootForCourse(repoRoot, courseId, override) {
+  if (override) return resolve(override);
+  if (process.env.MLV_WAIKE_OPS_ROOT) return resolve(process.env.MLV_WAIKE_OPS_ROOT);
+  const main = resolveWaikeOpsCanonicalMainRoot(repoRoot);
+  if (main && waikeCourseDirectoryPresent(main, courseId)) return main;
+  const fallback = resolveWaikeOpsFallbackRoot(repoRoot);
+  if (fallback && waikeCourseDirectoryPresent(fallback, courseId)) return fallback;
+  return main || fallback || null;
 }
 
 export function loadPathwayCrosswalk(repoRoot) {
@@ -403,7 +400,8 @@ export class LocalMlvLearningHost {
     this.store = options.store || new FileLearningSessionStore(
       options.storeDir || join(this.repoRoot, '.local/mlv-learning-sessions'),
     );
-    this.waikeOpsRoot = resolveWaikeOpsRoot(this.repoRoot, options.waikeOpsRoot);
+    this.waikeOpsRootOverride = options.waikeOpsRoot ? resolve(options.waikeOpsRoot) : null;
+    this.waikeOpsRoot = resolveWaikeOpsRoot(this.repoRoot, this.waikeOpsRootOverride);
     this.localSecret = options.localSecret || process.env.MLV_LOCAL_LEARNING_SECRET || 'local-dev-only';
     this.crosswalk = options.crosswalk || loadPathwayCrosswalk(this.repoRoot);
     this.authorizedAssessmentCorrectors = resolveAuthorizedAssessmentCorrectors(options);
@@ -454,6 +452,14 @@ export class LocalMlvLearningHost {
     return record.track_enrollment?.catalog_track_id
       || record.shell?.campus?.learner_session?.catalog_track_id
       || null;
+  }
+
+  waikeRootForCourse(digitalRcCourseId) {
+    return resolveWaikeOpsRootForCourse(
+      this.repoRoot,
+      digitalRcCourseId,
+      this.waikeOpsRootOverride,
+    );
   }
 
   issueToken(learnerId) {
@@ -623,6 +629,7 @@ export class LocalMlvLearningHost {
       progress_pct: null,
     };
     auth.record.track_enrollment = enrollment;
+    auth.record.waike_ops_root = this.waikeRootForCourse(started.learner_session.digital_rc_course_id);
     this.persist(auth.record, now);
     return boundary({
       ok: true,
@@ -646,7 +653,8 @@ export class LocalMlvLearningHost {
     }
     const catalogTrackId = learnerSession.catalog_track_id;
     const digitalRcCourseId = learnerSession.digital_rc_course_id;
-    const catalog = listWaikeAssignments(auth.record.waike_ops_root || this.waikeOpsRoot, digitalRcCourseId);
+    const courseRoot = this.waikeRootForCourse(digitalRcCourseId);
+    const catalog = listWaikeAssignments(courseRoot, digitalRcCourseId);
     if (!catalog.ok) return catalog;
     if (catalog.empty_assignment_catalog) {
       return boundary({
@@ -664,7 +672,7 @@ export class LocalMlvLearningHost {
       return boundary({ ok: false, reason: 'unknown_assignment', assignment_id: assignmentId });
     }
     const prompt = readAssignmentMarkdown(
-      auth.record.waike_ops_root || this.waikeOpsRoot,
+      courseRoot,
       digitalRcCourseId,
       assignmentId,
     );
@@ -789,7 +797,7 @@ export class LocalMlvLearningHost {
     if (!digitalRcCourseId) {
       return boundary({ ok: false, reason: 'track_not_enrolled' });
     }
-    const waikeOpsRoot = auth.record.waike_ops_root || this.waikeOpsRoot;
+    const waikeOpsRoot = this.waikeRootForCourse(digitalRcCourseId);
     const lessons = listWaikeLessons(waikeOpsRoot, digitalRcCourseId);
     if (!lessons.ok) return lessons;
     const assignments = listWaikeAssignments(waikeOpsRoot, digitalRcCourseId);
@@ -825,7 +833,7 @@ export class LocalMlvLearningHost {
     if (!lessonId) {
       return boundary({ ok: false, reason: 'lesson_required' });
     }
-    const waikeOpsRoot = auth.record.waike_ops_root || this.waikeOpsRoot;
+    const waikeOpsRoot = this.waikeRootForCourse(digitalRcCourseId);
     const catalog = listWaikeLessons(waikeOpsRoot, digitalRcCourseId);
     if (!catalog.ok) return catalog;
     if (!catalog.lesson_ids.includes(lessonId)) {
@@ -863,7 +871,7 @@ export class LocalMlvLearningHost {
     if (!assignmentId) {
       return boundary({ ok: false, reason: 'assignment_required' });
     }
-    const waikeOpsRoot = auth.record.waike_ops_root || this.waikeOpsRoot;
+    const waikeOpsRoot = this.waikeRootForCourse(digitalRcCourseId);
     const catalog = listWaikeAssignments(waikeOpsRoot, digitalRcCourseId);
     if (!catalog.ok) return catalog;
     if (!catalog.assignment_ids.includes(assignmentId)) {
