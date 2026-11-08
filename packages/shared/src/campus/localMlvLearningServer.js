@@ -65,7 +65,7 @@ export function createLocalMlvLearningHttpServer(host) {
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/sign-in') {
         const signInBody = await readJson(req);
-        const result = host.signIn({
+        const signInInput = {
           learnerId: signInBody.learnerId,
           instructorId: signInBody.instructorId,
           localSecret: signInBody.localSecret,
@@ -74,7 +74,11 @@ export function createLocalMlvLearningHttpServer(host) {
           campusSlug: signInBody.campusSlug,
           now: signInBody.now,
           sessionTtlMs: signInBody.sessionTtlMs,
-        });
+        };
+        if (Object.prototype.hasOwnProperty.call(signInBody, 'accessToken')) {
+          signInInput.accessToken = signInBody.accessToken;
+        }
+        const result = host.signIn(signInInput);
         sendJson(res, result.ok ? 200 : 401, result);
         return;
       }

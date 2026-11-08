@@ -24,6 +24,10 @@ import {
   newAccountCredentials,
   serverLearnerIdForAccount,
 } from './localMlvAccountBinding.js';
+import {
+  IDENTITY_VERIFICATION_UNAVAILABLE,
+  resolveConfiguredAccessTokenVerifier,
+} from './mlvProviderAccessToken.js';
 import { fileURLToPath } from 'node:url';
 import { CAMPUS_MY_WAIKE } from './campusVisitorJourney.js';
 import { HOME_THRESHOLD } from './homeVisitorJourney.js';
@@ -485,6 +489,11 @@ export class LocalMlvLearningHost {
     this.authorizedAssessmentCorrectors = resolveAuthorizedAssessmentCorrectors(options);
     this.accounts = options.accountStore || new FileAccountStore(this.store.storeDir);
     this.tokens = new Map();
+    this.accessTokenVerifier = options.accessTokenVerifier === undefined
+      ? resolveConfiguredAccessTokenVerifier()
+      : (options.accessTokenVerifier || resolveConfiguredAccessTokenVerifier({}));
+    this.providerIndexPath = join(this.store.storeDir, 'provider-subjects.json');
+    this.providerDenylistPath = join(this.store.storeDir, 'provider-token-denylist.json');
   }
 
   digitalRcCourseIdForRecord(record) {
@@ -672,8 +681,224 @@ export class LocalMlvLearningHost {
   }
 
   signIn(input = {}) {
+    if (Object.prototype.hasOwnProperty.call(input, 'accessToken')) {
+      return this.signInVerifiedProvider(input);
+    }
     if (input.accountId || input.accountSecret) return this.signInServerAccount(input);
     return this.signInDevelopmentLearner(input);
+  }
+
+  readJsonStore(path, schema) {
+    if (!existsSync(path)) return { schema, empty: true };
+    let parsed;
+    try {
+      parsed = JSON.parse(readFileSync(path, 'utf8'));
+    } catch {
+      return { schema, corrupt: true };
+    }
+    if (!parsed || parsed.schema !== schema) return { schema, corrupt: true };
+    return parsed;
+  }
+
+  providerSubjectIndex() {
+    const schema = 'mlv.server.provider_subject_index/v1';
+    const parsed = this.readJsonStore(this.providerIndexPath, schema);
+    if (parsed.corrupt) return { ok: false, reason: 'store_schema_mismatch' };
+    const subjects = parsed.empty ? {} : parsed.subjects;
+    if (!subjects || typeof subjects !== 'object' || Array.isArray(subjects)) {
+      return { ok: false, reason: 'store_schema_mismatch' };
+    }
+    return { ok: true, schema, subjects };
+  }
+
+  writeProviderSubjectIndex(subjects) {
+    writeFileSync(this.providerIndexPath, `${JSON.stringify({
+      schema: 'mlv.server.provider_subject_index/v1',
+      subjects,
+    }, null, 2)}\n`, 'utf8');
+  }
+
+  providerDenylist() {
+    const schema = 'mlv.server.provider_token_denylist/v1';
+    const parsed = this.readJsonStore(this.providerDenylistPath, schema);
+    if (parsed.corrupt) return { ok: false, reason: 'store_schema_mismatch' };
+    const tokenHashes = parsed.empty ? [] : parsed.token_hashes;
+    if (!Array.isArray(tokenHashes) || tokenHashes.some((item) => typeof item !== 'string')) {
+      return { ok: false, reason: 'store_schema_mismatch' };
+    }
+    return { ok: true, tokenHashes };
+  }
+
+  rememberRevokedProviderToken(tokenHash) {
+    const denylist = this.providerDenylist();
+    if (!denylist.ok) return denylist;
+    if (!denylist.tokenHashes.includes(tokenHash)) {
+      denylist.tokenHashes.push(tokenHash);
+      writeFileSync(this.providerDenylistPath, `${JSON.stringify({
+        schema: 'mlv.server.provider_token_denylist/v1',
+        token_hashes: denylist.tokenHashes,
+      }, null, 2)}\n`, 'utf8');
+    }
+    return { ok: true };
+  }
+
+  accountForProviderSubject(subject) {
+    const index = this.providerSubjectIndex();
+    if (!index.ok) return index;
+    const accountId = index.subjects[subject];
+    if (!accountId) return { ok: true, account: null, index };
+    const account = this.accounts.read(accountId);
+    if (!account || account.schema !== LOCAL_MLV_ACCOUNT_SCHEMA || account.provider_subject !== subject) {
+      return { ok: false, reason: 'store_schema_mismatch' };
+    }
+    return { ok: true, account, index };
+  }
+
+  createProviderLearnerBinding(subject, campusSlug, now, index) {
+    const { accountId } = newAccountCredentials();
+    const account = {
+      schema: LOCAL_MLV_ACCOUNT_SCHEMA,
+      account_id: accountId,
+      secret_hash: null,
+      role: 'learner',
+      learner_id: serverLearnerIdForAccount(accountId),
+      campus_slug: campusSlug,
+      enrolled_catalog_track_id: null,
+      authorized_learner_ids: [],
+      provider_subject: subject,
+      provider_tokens_revoked_before: null,
+      revoked_at: null,
+      created_at: now,
+      updated_at: now,
+    };
+    this.accounts.write(account);
+    const subjects = { ...index.subjects, [subject]: accountId };
+    this.writeProviderSubjectIndex(subjects);
+    return account;
+  }
+
+  signInVerifiedProvider({
+    accessToken,
+    learnerId,
+    instructorId,
+    campusSlug = 'gary',
+    now = new Date().toISOString(),
+  }) {
+    if (this.identityMode !== LOCAL_MLV_SERVER_ACCOUNT_IDENTITY_MODE) {
+      return boundary({
+        ok: false,
+        reason: 'development_fallback_not_ownership_proof',
+        production_ownership: false,
+        identity_mode: this.identityMode,
+        assertion_blocker: MLV_ACCOUNT_ASSERTION_BLOCKER,
+      });
+    }
+    const verifier = this.accessTokenVerifier;
+    if (!verifier || verifier.available !== true || typeof verifier.verify !== 'function') {
+      return boundary({
+        ok: false,
+        reason: IDENTITY_VERIFICATION_UNAVAILABLE,
+        production_ownership: false,
+        identity_mode: this.identityMode,
+        assertion_blocker: MLV_ACCOUNT_ASSERTION_BLOCKER,
+        missing_verifier: Array.isArray(verifier?.missing) ? verifier.missing : [
+          'VITE_SUPABASE_URL or SUPABASE_URL',
+          'SUPABASE_JWT_SECRET or SUPABASE_JWT_PUBLIC_KEY',
+        ],
+      });
+    }
+    const nowMs = Date.parse(now);
+    let verified;
+    try {
+      verified = verifier.verify(accessToken, Number.isFinite(nowMs) ? nowMs : Date.now());
+    } catch {
+      verified = { ok: false, reason: 'bad_signature' };
+    }
+    if (!verified?.ok) {
+      return boundary({
+        ok: false,
+        reason: verified?.reason || 'bad_signature',
+        production_ownership: false,
+        identity_assertion: 'rejected',
+      });
+    }
+    if (
+      (typeof learnerId === 'string' && learnerId.startsWith('local-dev-'))
+      || (typeof instructorId === 'string' && instructorId.startsWith('local-dev-'))
+    ) {
+      return boundary({
+        ok: false,
+        reason: 'development_fallback_not_ownership_proof',
+        production_ownership: false,
+      });
+    }
+    const tokenHash = hashToken(accessToken);
+    const denylist = this.providerDenylist();
+    if (!denylist.ok) return boundary({ ok: false, reason: denylist.reason, production_ownership: false });
+    if (denylist.tokenHashes.includes(tokenHash)) {
+      return boundary({ ok: false, reason: 'session_revoked', production_ownership: false });
+    }
+    const found = this.accountForProviderSubject(verified.subject);
+    if (!found.ok) return boundary({ ok: false, reason: found.reason, production_ownership: false });
+    let account = found.account;
+    let bindingCreated = false;
+    if (!account) {
+      if (learnerId || instructorId) {
+        return boundary({
+          ok: false,
+          reason: instructorId ? 'forged_instructor_id' : 'forged_learner_id',
+          production_ownership: false,
+        });
+      }
+      account = this.createProviderLearnerBinding(verified.subject, campusSlug, now, found.index);
+      bindingCreated = true;
+    }
+    if (account.revoked_at) {
+      return boundary({ ok: false, reason: 'session_revoked', production_ownership: false });
+    }
+    if (account.provider_tokens_revoked_before) {
+      const cutoff = Date.parse(account.provider_tokens_revoked_before);
+      if (Number.isFinite(cutoff) && verified.issuedAtMs <= cutoff) {
+        return boundary({ ok: false, reason: 'session_revoked', production_ownership: false });
+      }
+    }
+    if ((learnerId && learnerId !== account.learner_id) || (instructorId && instructorId !== account.learner_id)) {
+      return boundary({
+        ok: false,
+        reason: instructorId && instructorId !== account.learner_id ? 'forged_instructor_id' : 'forged_learner_id',
+        production_ownership: false,
+      });
+    }
+    const loaded = this.loadOrCreateLearnerRecord(account.learner_id, campusSlug || account.campus_slug || 'gary', now);
+    if (!loaded.ok) return loaded;
+    const ttlEnd = Date.parse(now);
+    const hostExpiry = (Number.isFinite(ttlEnd) ? ttlEnd : Date.now()) + this.productionSessionTtlMs;
+    const session = {
+      schema: LOCAL_MLV_ACCOUNT_SESSION_SCHEMA,
+      accountId: account.account_id,
+      learnerId: account.learner_id,
+      role: account.role === 'instructor' ? 'instructor' : 'learner',
+      productionOwnership: true,
+      identityMode: LOCAL_MLV_SERVER_ACCOUNT_IDENTITY_MODE,
+      identityAssertion: 'verified_provider_subject',
+      providerSubject: verified.subject,
+      providerTokenHash: tokenHash,
+      providerIssuedAt: verified.issuedAt,
+      authorizedLearnerIds: account.role === 'instructor' ? [...(account.authorized_learner_ids || [])] : [],
+      enrolledCatalogTrackId: account.enrolled_catalog_track_id || null,
+      expiresAt: new Date(Math.min(hostExpiry, verified.expiresAtMs)).toISOString(),
+    };
+    const signed = this.finishSignIn(loaded.record, session, now);
+    return {
+      ...signed,
+      account_id: account.account_id,
+      provider_subject: verified.subject,
+      binding_created: bindingCreated,
+      role: session.role,
+      assertion_blocker: null,
+      ownership_proof: 'verified_provider_subject',
+      production_ownership: true,
+    };
   }
 
   signInDevelopmentLearner({ learnerId, localSecret, campusSlug = 'gary', now = new Date().toISOString() }) {
@@ -770,7 +995,26 @@ export class LocalMlvLearningHost {
         this.tokens.delete(token);
         return boundary({ ok: false, reason: 'session_revoked', production_ownership: false });
       }
-      session.role = account.role;
+      if (session.providerIssuedAt && account.provider_tokens_revoked_before) {
+        const issued = Date.parse(session.providerIssuedAt);
+        const cutoff = Date.parse(account.provider_tokens_revoked_before);
+        if (Number.isFinite(issued) && Number.isFinite(cutoff) && issued <= cutoff) {
+          this.tokens.delete(token);
+          return boundary({ ok: false, reason: 'session_revoked', production_ownership: false });
+        }
+      }
+      if (session.providerTokenHash) {
+        const denylist = this.providerDenylist();
+        if (!denylist.ok || denylist.tokenHashes.includes(session.providerTokenHash)) {
+          this.tokens.delete(token);
+          return boundary({
+            ok: false,
+            reason: denylist.ok ? 'session_revoked' : denylist.reason,
+            production_ownership: false,
+          });
+        }
+      }
+      session.role = account.role === 'instructor' ? 'instructor' : account.role;
       session.authorizedLearnerIds = [...(account.authorized_learner_ids || [])];
       session.enrolledCatalogTrackId = account.enrolled_catalog_track_id || null;
       session.learnerId = account.learner_id;
@@ -833,6 +1077,28 @@ export class LocalMlvLearningHost {
     const session = this.sessionForToken(token);
     if (!session) {
       return boundary({ ok: true, reason: 'already_signed_out', signed_out: true, production_ownership: false });
+    }
+    if (session.providerTokenHash || session.providerIssuedAt) {
+      const remembered = session.providerTokenHash
+        ? this.rememberRevokedProviderToken(session.providerTokenHash)
+        : { ok: true };
+      if (!remembered.ok) {
+        return boundary({ ok: false, reason: remembered.reason, production_ownership: false });
+      }
+      if (session.accountId) {
+        const account = this.accounts.read(session.accountId);
+        if (account && account.schema === LOCAL_MLV_ACCOUNT_SCHEMA) {
+          const issued = session.providerIssuedAt ? Date.parse(session.providerIssuedAt) : NaN;
+          const requested = Date.parse(now);
+          const cutoffMs = Math.max(
+            Number.isFinite(requested) ? requested : Date.now(),
+            Number.isFinite(issued) ? issued : 0,
+          );
+          account.provider_tokens_revoked_before = new Date(cutoffMs).toISOString();
+          account.updated_at = now;
+          this.accounts.write(account);
+        }
+      }
     }
     this.tokens.delete(token);
     const record = this.store.read(session.learnerId);
@@ -2026,7 +2292,10 @@ export function localLearningHealth(host) {
     waike_ops_configured: Boolean(waikeOpsRoot),
     consumer_summary_endpoint: WAIKE_CONSUMER_SUMMARY_ENDPOINT,
     identity_mode: host.identityMode || LOCAL_MLV_LEARNING_IDENTITY_MODE,
-    production_assertion_blocker: MLV_ACCOUNT_ASSERTION_BLOCKER,
+    identity_verifier_available: host.accessTokenVerifier?.available === true,
+    identity_verification_reason: host.accessTokenVerifier?.available === true ? null : IDENTITY_VERIFICATION_UNAVAILABLE,
+    provider_revocation: 'presented_access_token_hash_and_account_issued_at_cutoff',
+    production_assertion_blocker: host.accessTokenVerifier?.available === true ? null : MLV_ACCOUNT_ASSERTION_BLOCKER,
     fallback_pin_sha: WAIKE_OPS_FALLBACK_PIN_SHA,
     wired_campus_track_ids: [...LOCAL_MLV_CAMPUS_WIRED_TRACK_IDS],
     catalog_loader_track_ids: catalogLoaderTrackIdsFromCrosswalk(host.crosswalk),

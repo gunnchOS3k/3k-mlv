@@ -1,7 +1,8 @@
 /**
  * Server-side MLV account → WAIKE learner binding.
  * A typed learner id, URL parameter, or local-dev hint is not ownership.
- * Supabase/GitHub sessions are not verified here; see MLV_ACCOUNT_ASSERTION_BLOCKER.
+ * Provider access tokens are checked in mlvProviderAccessToken.js.
+ * This store does not verify them, and a local account secret is not that check.
  */
 
 import { createHash, randomBytes } from 'node:crypto';

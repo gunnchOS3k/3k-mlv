@@ -419,7 +419,7 @@ export class FileLearningSessionStore {
 }
 export class LocalMlvLearningHost {
   constructor(options?: Record<string, unknown>);
-  signIn(input: { learnerId?: string; instructorId?: string; localSecret?: string; accountId?: string; accountSecret?: string; campusSlug?: string; now?: string; sessionTtlMs?: number }): Record<string, unknown>;
+  signIn(input: { learnerId?: string; instructorId?: string; localSecret?: string; accountId?: string; accountSecret?: string; accessToken?: string; campusSlug?: string; now?: string; sessionTtlMs?: number }): Record<string, unknown>;
   provisionServerAccount(input?: Record<string, unknown>): Record<string, unknown>;
   signOut(token: string | null, input?: { now?: string }): Record<string, unknown>;
   expireSession(token: string): Record<string, unknown>;
@@ -452,7 +452,7 @@ export const DEFAULT_LOCAL_MLV_LEARNING_BASE: string;
 export class LocalMlvLearningClient {
   constructor(baseUrl?: string);
   health(): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
-  signIn(input: { learnerId?: string; instructorId?: string; localSecret?: string; accountId?: string; accountSecret?: string; campusSlug?: string; now?: string; sessionTtlMs?: number }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  signIn(input: { learnerId?: string; instructorId?: string; localSecret?: string; accountId?: string; accountSecret?: string; accessToken?: string; campusSlug?: string; now?: string; sessionTtlMs?: number }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   signOut(token: string): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   walkMyWaike(token: string, input: { now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   startTrack(token: string, input?: { catalogTrackId?: string; now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;

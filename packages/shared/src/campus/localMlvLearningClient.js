@@ -26,11 +26,12 @@ export class LocalMlvLearningClient {
     localSecret,
     accountId,
     accountSecret,
+    accessToken,
     campusSlug,
     now,
     sessionTtlMs,
   }) {
-    return this.post('/api/v1/mlv/local-learning/sign-in', {
+    const body = {
       learnerId,
       instructorId,
       localSecret,
@@ -39,7 +40,11 @@ export class LocalMlvLearningClient {
       campusSlug,
       now,
       sessionTtlMs,
-    });
+    };
+    if (arguments[0] && Object.prototype.hasOwnProperty.call(arguments[0], 'accessToken')) {
+      body.accessToken = accessToken;
+    }
+    return this.post('/api/v1/mlv/local-learning/sign-in', body);
   }
 
   async signOut(token) {
