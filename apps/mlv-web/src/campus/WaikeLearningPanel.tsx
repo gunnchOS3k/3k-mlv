@@ -27,6 +27,8 @@ type Props = {
   returnHref: string;
   /** courses | assignments | study — opens the matching tab when possible */
   surfaceId?: string | null;
+  /** Mirrors a server score into the signed-in home only. Cleared with protected learner state. */
+  onProtectedScore?: (score: string | null) => void;
 };
 
 function campusFromHash(): string | null {
@@ -48,6 +50,7 @@ export default function WaikeLearningPanel({
   suggestedLearnerId,
   returnHref,
   surfaceId,
+  onProtectedScore,
 }: Props) {
   const baseUrl = import.meta.env.VITE_LOCAL_MLV_LEARNING_URL || DEFAULT_LOCAL_MLV_LEARNING_BASE;
   const client = useMemo(() => new LocalMlvLearningClient(baseUrl), [baseUrl]);
@@ -132,6 +135,15 @@ export default function WaikeLearningPanel({
 
   const learnerProtected = shouldRenderLearnerProtectedSurfaces(learnerSession);
   const instructorProtected = shouldRenderInstructorProtectedSurfaces(instructorSession);
+
+  useEffect(() => {
+    if (!onProtectedScore) return;
+    if (!learnerProtected || !review || review.assessment_score == null || review.assessment_score === '') {
+      onProtectedScore(null);
+      return;
+    }
+    onProtectedScore(String(review.assessment_score));
+  }, [learnerProtected, onProtectedScore, review]);
 
   useEffect(() => {
     setActiveCatalogTrackId(catalogTrackId);

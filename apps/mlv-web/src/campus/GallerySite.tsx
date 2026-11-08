@@ -136,9 +136,13 @@ export default function GallerySite({
               {currentRotation.creator} · {currentRotation.date} · rights={currentRotation.rights_status} · thumbnail={currentRotation.thumbnail_status}
             </p>
             <p>
-              <a href={currentRotation.source_url} target="_blank" rel="noreferrer noopener">
-                Open verified external source
-              </a>
+              {currentRotation.source_url ? (
+                <a href={currentRotation.source_url} target="_blank" rel="noreferrer noopener">
+                  Open verified external source
+                </a>
+              ) : (
+                'not sourced'
+              )}
             </p>
           </article>
         ) : <p>No rotation sources are available.</p>}
@@ -237,7 +241,11 @@ function InstitutionCard({ source }: { source: InstitutionSource }) {
       <p className="mlv-kicker">{source.digital_treatment}</p>
       <p className="mlv-kicker">affiliation_claim={String(source.affiliation_claim)}</p>
       <p className="mlv-kicker">{source.safety_notes}</p>
-      <p><a href={source.source_url}>{source.source_url}</a></p>
+      {source.source_url ? (
+        <p><a href={source.source_url}>{source.source_url}</a></p>
+      ) : (
+        <p>not sourced</p>
+      )}
     </article>
   );
 }

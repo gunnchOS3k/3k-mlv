@@ -49,6 +49,8 @@ export function parseMlvDeepLink(uri) {
     rest = path.slice(4);
   }
 
+  const queryAt = rest.indexOf('?');
+  if (queryAt !== -1) rest = rest.slice(0, queryAt);
   const parts = rest.split('/').filter(Boolean);
   const kind = (parts[0] || '').toLowerCase();
   if (![...SITE_KINDS, ...NODE_KINDS, 'share', 'scene', 'research'].includes(kind)) {

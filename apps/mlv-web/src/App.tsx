@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   isSupabaseConfigured,
   parseMlvDeepLink,
@@ -19,6 +19,12 @@ import './campus/campus.css';
 import { portalReturnHref } from './portalReturn.mjs';
 import { sceneById } from './world/worldDefs';
 import type { WorldEntry, WorldSceneId } from './world/types';
+import {
+  clearProtectedHomeOnIdentityChange,
+  homePrivacyView,
+  ownWardrobeDisclosure,
+  readHomeOwnerId,
+} from './world/vicinityDestinations.mjs';
 
 const CampusLanding = lazy(() => import('./campus/CampusLanding'));
 const Atlas = lazy(() => import('./campus/Atlas'));
@@ -96,6 +102,8 @@ export default function App() {
   const [viewer, setViewer] = useState<{ node: MlvNode; blob: Blob | null } | null>(null);
   const [status, setStatus] = useState('');
   const [route, setRoute] = useState(() => parseMlvDeepLink(window.location.hash || window.location.href));
+  const [privateWaikeScore, setPrivateWaikeScore] = useState<string | null>(null);
+  const viewerRef = useRef<string | null>(null);
   const portalHref = portalReturnHref(import.meta.env.VITE_GUNNCHOS_PORTAL_URL);
 
   const { signInWithGitHub, signOut } = useAuth();
@@ -174,7 +182,25 @@ export default function App() {
     setPlacements(local.listPlacements(sessionUser, sessionUser.id));
   };
 
+  useEffect(() => {
+    const next = user?.id || null;
+    setPrivateWaikeScore((current) => clearProtectedHomeOnIdentityChange(viewerRef.current, next, current));
+    viewerRef.current = next;
+  }, [user?.id]);
+
+  const rememberPrivateScore = useCallback((score: string | null) => {
+    setPrivateWaikeScore(score);
+  }, []);
+
   const actor = user ? { id: user.id } : null;
+  const homeOwnerQuery = readHomeOwnerId(route.uri || '');
+  const visitingOtherHome = Boolean(actor && homeOwnerQuery && homeOwnerQuery !== actor.id);
+  const homePrivacy = actor ? homePrivacyView({
+    viewerId: actor.id,
+    homeOwnerId: homeOwnerQuery,
+    privateScore: privateWaikeScore,
+    wardrobe: ownWardrobeDisclosure(),
+  }) : null;
   const activeScene = route.scene_id ? sceneById(route.scene_id) : undefined;
   const site = siteFromRoute(route.kind, route.scene_id);
   const campusSlug = activeScene?.campusSlug || (
@@ -432,12 +458,16 @@ export default function App() {
             onNetworkTwin={(destination) => {
               if (destination.startsWith('#')) window.location.hash = destination;
             }}
+            homePrivacy={homePrivacy}
             massing={(activeScene?.sceneKind === 'campus-arrival' || (route.kind === 'campus' && !networkTwinOpen)) && campusSlug ? (
               <CampusWorld slug={campusSlug} phaseId={CAMPUS_ENTRY_PHASE[campusSlug] || 'PILOT'} />
             ) : undefined}
           />
         </Suspense>
-        {site === 'HOME' && listOpen && (
+        {site === 'HOME' && visitingOtherHome && (
+          <p data-home-files="hidden">Private files from your account are not shown in this home.</p>
+        )}
+        {site === 'HOME' && listOpen && !visitingOtherHome && (
           <ListWorkspace
             nodes={nodes.filter((n) => !n.deleted_at)}
             onOpen={handleOpen}
@@ -492,6 +522,7 @@ export default function App() {
                 <WaikeCenter
                   suggestedLearnerId={suggestLocalLearningLearnerId(actor.id)}
                   campusSlug={campusSlug}
+                  onProtectedScore={rememberPrivateScore}
                 />
               </section>
             )}

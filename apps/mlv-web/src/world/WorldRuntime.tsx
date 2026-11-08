@@ -16,7 +16,16 @@ import { nearestInteractable } from './ProximitySystem';
 import { loadWorldState, saveWorldState } from './WorldState';
 import { readReturnContext } from './ReturnContext';
 import { entrySceneForWorld, sceneById } from './worldDefs';
+import VicinityRoute from './VicinityRoute';
+import { destinationForShortcut } from './vicinityDestinations.mjs';
 import type { WorldDefinition, WorldEntry, WorldInteractable, WorldMode, WorldSceneId } from './types';
+
+type HomePrivacy = {
+  ok?: boolean;
+  visiting_other_home?: boolean;
+  private_score?: string | null;
+  wardrobe?: { item_id?: string | null; label?: string } | null;
+};
 
 type Props = {
   initialWorld?: WorldEntry;
@@ -29,6 +38,7 @@ type Props = {
   onPublicFile?: (destination: string) => void;
   onGallery?: (destination: string) => void;
   onNetworkTwin?: (destination: string) => void;
+  homePrivacy?: HomePrivacy | null;
   planningSlot?: ReactNode;
   /** Optional accepted-main exterior massing for an arrival scene. */
   massing?: ReactNode;
@@ -50,6 +60,7 @@ export default function WorldRuntime({
   onPublicFile,
   onGallery,
   onNetworkTwin,
+  homePrivacy,
   planningSlot,
   massing,
 }: Props) {
@@ -183,6 +194,12 @@ export default function WorldRuntime({
     const onKey = (event: KeyboardEvent) => {
       const interactiveElement = event.target instanceof HTMLElement
         && ['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName);
+      const destination = destinationForShortcut(event.key);
+      if (destination && !event.metaKey && !event.ctrlKey && !event.altKey && !interactiveElement) {
+        event.preventDefault();
+        navigateToScene(destination.entryScene);
+        return;
+      }
       if ((event.key === 'e' || event.key === 'E' || event.key === 'Enter') && !(interactiveElement && event.key === 'Enter')) {
         if (near) {
           event.preventDefault();
@@ -197,7 +214,7 @@ export default function WorldRuntime({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [near, activate]);
+  }, [near, activate, navigateToScene]);
 
   useEffect(() => {
     let frame = 0;
@@ -227,6 +244,12 @@ export default function WorldRuntime({
     >
       <h2 ref={headingRef} tabIndex={-1} className="mlv-world-heading">{worldDef.title}</h2>
       <p className="mlv-kicker">{worldDef.identity}</p>
+      <VicinityRoute
+        sceneId={worldDef.sceneId}
+        campusSlug={worldDef.campusSlug}
+        homePrivacy={homePrivacy}
+        onNavigate={navigateToScene}
+      />
       <div className="mlv-toolbar" role="toolbar" aria-label="World mode and motion settings">
         <button type="button" className="mlv-chip" aria-pressed={mode === 'WORLD'} onClick={() => setMode('WORLD')}>WORLD</button>
         <button type="button" className="mlv-chip" aria-pressed={mode === 'MAP'} onClick={() => setMode('MAP')}>MAP</button>

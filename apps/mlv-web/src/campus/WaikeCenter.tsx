@@ -63,9 +63,10 @@ function catalogTrackFromNavigation(): string {
 type Props = {
   suggestedLearnerId?: string;
   campusSlug?: string | null;
+  onProtectedScore?: (score: string | null) => void;
 };
 
-export default function WaikeCenter({ suggestedLearnerId = '', campusSlug }: Props) {
+export default function WaikeCenter({ suggestedLearnerId = '', campusSlug, onProtectedScore }: Props) {
   const contract = consumeWaikeContract(null);
   const returnHref = returnSceneHash(readReturnContext());
   const [surfaceId, setSurfaceId] = useState(() => academicSurfaceFromHash());
@@ -109,6 +110,7 @@ export default function WaikeCenter({ suggestedLearnerId = '', campusSlug }: Pro
         suggestedLearnerId={suggestedLearnerId}
         returnHref={returnHref}
         surfaceId={surfaceId}
+        onProtectedScore={onProtectedScore}
       />
       <p><a href={returnHref}>Return to the saved world location</a></p>
     </section>
