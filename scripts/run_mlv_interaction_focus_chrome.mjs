@@ -266,6 +266,8 @@ try {
     await walkTo('home-yard', livingGoal, 'home-living-door-again');
     await releaseKeys();
   }
+  await page.waitForTimeout(200);
+  const leftYard = await readPose();
   await page.evaluate(() => {
     const el = document.querySelector('[data-world-runtime="authoritative"]');
     window.__mlvSceneObserver?.disconnect();
@@ -290,8 +292,8 @@ try {
   await page.locator('[data-scene-id="home-yard"]').waitFor({ timeout: 10000 });
   await page.waitForTimeout(250);
   const returned = await readPose();
-  const dx = Math.abs(returned.x - departed.x);
-  const dz = Math.abs(returned.z - departed.z);
+  const dx = Math.abs(returned.x - leftYard.x);
+  const dz = Math.abs(returned.z - leftYard.z);
   log(`home_return dx=${dx.toFixed(2)} dz=${dz.toFixed(2)} scene=${returned.scene}`);
   if (returned.scene !== 'home-yard' || dx > 0.25 || dz > 0.25) throw new Error('home return did not restore the doorway');
 
