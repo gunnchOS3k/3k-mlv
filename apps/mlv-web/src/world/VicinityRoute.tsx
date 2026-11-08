@@ -55,7 +55,6 @@ export default function VicinityRoute({ sceneId, campusSlug, homePrivacy, onNavi
           <button
             key={destination.id}
             type="button"
-            role="listitem"
             aria-label={`Go to ${destination.label}`}
             aria-current={destinationId === destination.id ? 'page' : undefined}
             aria-keyshortcuts={destination.shortcut.toUpperCase()}
@@ -76,7 +75,6 @@ export default function VicinityRoute({ sceneId, campusSlug, homePrivacy, onNavi
           <button
             key={item.id}
             type="button"
-            role="listitem"
             aria-label={`Enter ${item.label}`}
             aria-current={item.sceneId === sceneId ? 'true' : undefined}
             onClick={() => onNavigate(item.sceneId)}
