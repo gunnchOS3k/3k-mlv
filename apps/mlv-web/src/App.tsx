@@ -19,11 +19,15 @@ import './campus/campus.css';
 import { portalReturnHref } from './portalReturn.mjs';
 import { sceneById } from './world/worldDefs';
 import type { WorldEntry, WorldSceneId } from './world/types';
+import { readReturnContext } from './world/ReturnContext';
 import {
+  campusSlugFromHash,
   clearProtectedHomeOnIdentityChange,
   homePrivacyView,
   ownWardrobeDisclosure,
   readHomeOwnerId,
+  sceneHash,
+  sceneIdForAcademicHash,
 } from './world/vicinityDestinations.mjs';
 
 const CampusLanding = lazy(() => import('./campus/CampusLanding'));
@@ -201,11 +205,16 @@ export default function App() {
     privateScore: privateWaikeScore,
     wardrobe: ownWardrobeDisclosure(),
   }) : null;
-  const activeScene = route.scene_id ? sceneById(route.scene_id) : undefined;
-  const site = siteFromRoute(route.kind, route.scene_id);
+  const academicSceneId = route.kind === 'academic'
+    ? sceneIdForAcademicHash(route.uri || '', readReturnContext()?.zone || null)
+    : null;
+  const activeScene = route.scene_id
+    ? sceneById(route.scene_id)
+    : (academicSceneId ? sceneById(academicSceneId) : undefined);
+  const site = siteFromRoute(route.kind, route.scene_id || academicSceneId);
   const campusSlug = activeScene?.campusSlug || (
     route.kind === 'campus' && route.campus_slug !== 'network-twin' ? route.campus_slug : null
-  );
+  ) || (route.kind === 'academic' ? campusSlugFromHash(route.uri || '') : null);
   const worldEntry: WorldEntry = site === 'CAMPUS' ? 'CAMPUS' : site;
   const initialScene = activeScene?.sceneId || null;
   const networkTwinOpen = route.kind === 'campus'
@@ -309,7 +318,7 @@ export default function App() {
   };
 
   const navigateToScene = useCallback((sceneId: WorldSceneId) => {
-    window.location.hash = `#/mlv/scene/${encodeURIComponent(sceneId)}`;
+    window.location.hash = sceneHash(sceneId, window.location.hash);
   }, []);
 
   const handleSignOut = async () => {

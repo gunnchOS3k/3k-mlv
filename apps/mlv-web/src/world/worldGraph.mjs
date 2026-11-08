@@ -176,14 +176,24 @@ function safeId(value) {
   return value.replace(/[^a-z0-9-]/gi, '-').toLowerCase();
 }
 
-function portalPosition(index, count) {
-  const columns = [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2];
-  if (count <= columns.length) return [columns[index + Math.floor((columns.length - count) / 2)], 0, -3.7];
+function portalPosition(index, count, outdoor) {
+  // Outdoor landmarks occupy the far side of the approach. Doors sit on the
+  // walkable near side, clear of the canopy, so proximity can reach them.
+  const columns = outdoor
+    ? [-2.4, -1.2, 0, 1.2, 2.4, 3.6, 4.8]
+    : [-4.2, -2.8, -1.4, 0, 1.4, 2.8, 4.2];
+  const baseZ = outdoor ? 0.35 : -3.7;
+  const rowStep = outdoor ? 1.15 : 1.3;
+  if (count <= columns.length) {
+    return [columns[index + Math.floor((columns.length - count) / 2)], 0, baseZ];
+  }
   const row = Math.floor(index / columns.length);
-  return [columns[index % columns.length], 0, -3.7 + row * 1.3];
+  return [columns[index % columns.length], 0, baseZ + row * rowStep];
 }
 
 function portalsFor(sceneId) {
+  const spec = SCENE_SPECS.find((scene) => scene.id === sceneId);
+  const outdoor = ['commons', 'transit', 'home-yard', 'campus-arrival'].includes(spec?.kind);
   const related = EDGES.filter(([from, to]) => from === sceneId || to === sceneId);
   return related.map(([from, to, forward, reverse], index) => {
     const outbound = from === sceneId;
@@ -194,7 +204,7 @@ function portalsFor(sceneId) {
       to: target,
       reciprocalId: `portal-${safeId(target)}-to-${safeId(sceneId)}`,
       label: outbound ? forward : reverse,
-      position: portalPosition(index, related.length),
+      position: portalPosition(index, related.length, outdoor),
       accessPolicy: sceneId.startsWith('home-') ? 'PRIVATE' : 'PUBLIC',
       worldReturnAnchor: `${sceneId}:${target}`,
     };

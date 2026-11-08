@@ -14,8 +14,8 @@ import {
   verifySignedAccessToken,
 } from '../../packages/shared/src/campus/mlvProviderAccessToken.js';
 
-const NOW = '2026-11-08T02:10:00.000Z';
-const NOW_MS = Date.parse(NOW);
+const NOW_MS = Date.now();
+const NOW = new Date(NOW_MS).toISOString();
 const ISSUER = 'https://synthetic.invalid/auth/v1';
 const AUDIENCE = 'authenticated';
 const SECRET = randomBytes(32);

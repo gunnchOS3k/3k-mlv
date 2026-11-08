@@ -167,6 +167,32 @@ export function visitHomeHash(homeOwnerId) {
   return `#/mlv/scene/home-yard?homeOwner=${encodeURIComponent(homeOwnerId)}`;
 }
 
+export function sceneHash(sceneId, currentHash = '') {
+  const id = String(sceneId || '');
+  const base = `#/mlv/scene/${encodeURIComponent(id)}`;
+  const owner = readHomeOwnerId(currentHash);
+  if (owner && id.startsWith('home-')) return `${base}?homeOwner=${encodeURIComponent(owner)}`;
+  return base;
+}
+
+export function campusSlugFromHash(hash) {
+  const raw = String(hash || '');
+  const queryAt = raw.indexOf('?');
+  if (queryAt < 0) return null;
+  const campus = new URLSearchParams(raw.slice(queryAt + 1)).get('campus');
+  return CAMPUS_SLUGS.includes(campus) ? campus : null;
+}
+
+/**
+ * Academic hashes open the same campus world as the in-world WAIKE console.
+ * A saved return zone for that campus wins; otherwise the learning studio.
+ */
+export function sceneIdForAcademicHash(hash, returnZone = null) {
+  const campus = campusSlugFromHash(hash) || 'gary';
+  if (typeof returnZone === 'string' && returnZone.startsWith(`${campus}-`)) return returnZone;
+  return `${campus}-learning`;
+}
+
 export function readHomeOwnerId(hash) {
   const raw = String(hash || '');
   const queryAt = raw.indexOf('?');
@@ -266,4 +292,125 @@ export function returnToPreviousDestination(stack) {
   }
   const next = history.slice(0, -1);
   return { ok: true, place: next[next.length - 1], stack: next };
+}
+
+const HISTORY_COORDINATE_LIMIT = 1_000_000;
+
+function finitePosition(value) {
+  return Array.isArray(value)
+    && value.length === 3
+    && value.every((coordinate) => (
+      typeof coordinate === 'number'
+      && Number.isFinite(coordinate)
+      && Math.abs(coordinate) <= HISTORY_COORDINATE_LIMIT
+    ));
+}
+
+/** Scene, hash, and pose only. Private scores, files, and wardrobe stay out. */
+export function publicHistoryEntry(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const sceneId = String(entry.sceneId || '');
+  if (!sceneId) return null;
+  const next = {
+    sceneId,
+    hash: typeof entry.hash === 'string' ? entry.hash : sceneHash(sceneId),
+  };
+  if (finitePosition(entry.avatarPosition)) next.avatarPosition = entry.avatarPosition.slice();
+  if (typeof entry.avatarFacing === 'number' && Number.isFinite(entry.avatarFacing)) {
+    next.avatarFacing = entry.avatarFacing;
+  }
+  return next;
+}
+
+export const DESTINATION_HISTORY_KEY = 'mlv.v4_2.destination_history';
+
+function historyStorage(storage) {
+  if (storage) return storage;
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function readDestinationHistory(storage) {
+  const target = historyStorage(storage);
+  if (!target) return [];
+  try {
+    const raw = target.getItem(DESTINATION_HISTORY_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map(publicHistoryEntry).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+export function writeDestinationHistory(stack, storage) {
+  const target = historyStorage(storage);
+  const clean = (Array.isArray(stack) ? stack : []).map(publicHistoryEntry).filter(Boolean);
+  if (!target) return clean;
+  try {
+    target.setItem(DESTINATION_HISTORY_KEY, JSON.stringify(clean));
+  } catch {
+    // Session storage can be denied. The in-memory stack still drives this transition.
+  }
+  return clean;
+}
+
+/**
+ * One destination stack. Leaving stamps the pose; stepping back restores it.
+ * A new destination is pushed. This is not a second navigation graph.
+ */
+export function transitionDestination(stack, {
+  fromSceneId,
+  toSceneId,
+  fromPosition = null,
+  fromFacing = null,
+  toHash = null,
+  fromHash = null,
+} = {}) {
+  let next = (Array.isArray(stack) ? stack : []).map(publicHistoryEntry).filter(Boolean);
+  if (!fromSceneId || !toSceneId) {
+    return {
+      ok: false,
+      reason: 'scene_required',
+      returning: false,
+      stack: next,
+      arrivalPosition: null,
+      arrivalFacing: null,
+    };
+  }
+  if (!next.length || next[next.length - 1].sceneId !== fromSceneId) {
+    next = pushDestinationHistory(next, {
+      sceneId: fromSceneId,
+      hash: fromHash || sceneHash(fromSceneId),
+    }).map(publicHistoryEntry);
+  }
+  const stamped = { ...next[next.length - 1] };
+  if (finitePosition(fromPosition)) stamped.avatarPosition = fromPosition.slice();
+  if (typeof fromFacing === 'number' && Number.isFinite(fromFacing)) stamped.avatarFacing = fromFacing;
+  next[next.length - 1] = publicHistoryEntry(stamped);
+  const beneath = next.length >= 2 ? next[next.length - 2] : null;
+  if (beneath && beneath.sceneId === toSceneId) {
+    const returned = returnToPreviousDestination(next);
+    return {
+      ok: true,
+      returning: true,
+      stack: returned.stack.map(publicHistoryEntry),
+      arrivalPosition: finitePosition(beneath.avatarPosition) ? beneath.avatarPosition.slice() : null,
+      arrivalFacing: typeof beneath.avatarFacing === 'number' ? beneath.avatarFacing : null,
+    };
+  }
+  return {
+    ok: true,
+    returning: false,
+    stack: pushDestinationHistory(next, {
+      sceneId: toSceneId,
+      hash: toHash || sceneHash(toSceneId),
+    }).map(publicHistoryEntry),
+    arrivalPosition: null,
+    arrivalFacing: null,
+  };
 }

@@ -35,7 +35,10 @@ test('world shell uses the configured portal href and keeps hash routes', () => 
   assert.doesNotMatch(app, /iframe/i);
   assert.doesNotMatch(app, /history\.(pushState|replaceState)/);
   assert.doesNotMatch(app, /location\.replace/);
-  assert.match(app, /window\.location\.hash = `#\/mlv\/scene\/\$\{encodeURIComponent\(sceneId\)\}`/);
+  assert.match(app, /window\.location\.hash = sceneHash\(sceneId, window\.location\.hash\)/);
+  const routes = fs.readFileSync(path.join(root, 'apps/mlv-web/src/world/vicinityDestinations.mjs'), 'utf8');
+  assert.match(routes, /#\/mlv\/scene\/\$\{encodeURIComponent\(id\)\}/);
+  assert.match(routes, /homeOwner/);
   assert.match(app, /navigateToScene\('commons'\)/);
   assert.match(app, /navigateToScene\('home-yard'\)/);
   assert.match(app, /navigateToScene\('gallery-lobby'\)/);

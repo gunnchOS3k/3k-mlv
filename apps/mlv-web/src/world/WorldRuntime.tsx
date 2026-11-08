@@ -17,7 +17,14 @@ import { loadWorldState, saveWorldState } from './WorldState';
 import { readReturnContext } from './ReturnContext';
 import { entrySceneForWorld, sceneById } from './worldDefs';
 import VicinityRoute from './VicinityRoute';
-import { destinationForShortcut } from './vicinityDestinations.mjs';
+import {
+  destinationForShortcut,
+  pushDestinationHistory,
+  readDestinationHistory,
+  sceneHash,
+  transitionDestination,
+  writeDestinationHistory,
+} from './vicinityDestinations.mjs';
 import type { WorldDefinition, WorldEntry, WorldInteractable, WorldMode, WorldSceneId } from './types';
 
 type HomePrivacy = {
@@ -81,14 +88,53 @@ export default function WorldRuntime({
   const [transitionLabel, setTransitionLabel] = useState('Entering…');
   const [reducedMotion, setReducedMotion] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const sceneRef = useRef(sceneId);
+  const posRef = useRef(pos);
+  const facingRef = useRef(facing);
+  const hydratedRef = useRef(false);
+  const transitionTimer = useRef(0);
+  posRef.current = pos;
+  facingRef.current = facing;
 
   useEffect(() => {
     const target = requestedDefinition;
-    setSceneId(target.sceneId);
+    const fromScene = sceneRef.current;
     const saved = loadWorldState(target.id);
+    const returnContext = readReturnContext();
+    if (fromScene !== target.sceneId) {
+      const decision = transitionDestination(readDestinationHistory(), {
+        fromSceneId: fromScene,
+        toSceneId: target.sceneId,
+        fromPosition: posRef.current,
+        fromFacing: facingRef.current,
+        fromHash: window.location.hash,
+        toHash: sceneHash(target.sceneId, window.location.hash),
+      });
+      writeDestinationHistory(decision.stack);
+      sceneRef.current = target.sceneId;
+      setSceneId(target.sceneId);
+      setSeated(false);
+      setMove({ x: 0, y: 0 });
+      setLook({ x: 0, y: 0 });
+      if (returnContext && returnContext.world === target.id && returnContext.zone === target.sceneId) {
+        setPos(returnContext.avatarPosition);
+        setFacing(returnContext.avatarFacing);
+        onStatus?.(`Restored ${target.title} at ${returnContext.anchor}.`);
+      } else if (decision.returning && decision.arrivalPosition) {
+        setPos(decision.arrivalPosition);
+        setFacing(decision.arrivalFacing ?? Math.PI);
+        onStatus?.(`Returned to ${target.title}.`);
+      } else {
+        setPos(target.spawn);
+        setFacing(Math.PI);
+        onStatus?.(`Entered ${target.title}.`);
+      }
+      return;
+    }
+    if (hydratedRef.current) return;
+    hydratedRef.current = true;
     const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
     setReducedMotion(saved.reducedMotion || prefersReducedMotion);
-    const returnContext = readReturnContext();
     if (returnContext && returnContext.world === target.id && returnContext.zone === target.sceneId) {
       setMode(saved.mode);
       setPos(returnContext.avatarPosition);
@@ -106,7 +152,16 @@ export default function WorldRuntime({
       setFacing(Math.PI);
       setSeated(false);
     }
+    const history = readDestinationHistory();
+    if (!history.length || history[history.length - 1].sceneId !== target.sceneId) {
+      writeDestinationHistory(pushDestinationHistory(history, {
+        sceneId: target.sceneId,
+        hash: sceneHash(target.sceneId, window.location.hash),
+      }));
+    }
   }, [requestedDefinition, onStatus]);
+
+  useEffect(() => () => window.clearTimeout(transitionTimer.current), []);
 
   useEffect(() => {
     saveWorldState({
@@ -134,22 +189,16 @@ export default function WorldRuntime({
       onStatus?.(`Navigation blocked: unknown scene ${targetSceneId}.`);
       return;
     }
+    if (target.sceneId === sceneRef.current) return;
+    window.clearTimeout(transitionTimer.current);
     setTransitionLabel(`Entering ${target.title}`);
     setTransition(true);
     const complete = () => {
-      setSceneId(target.sceneId);
-      setPos(target.spawn);
-      setFacing(Math.PI);
-      setPitch(0.35);
-      setSeated(false);
-      setMove({ x: 0, y: 0 });
-      setLook({ x: 0, y: 0 });
-      setTransition(false);
       onSceneChange?.(target.sceneId);
-      onStatus?.(`Entered ${target.title}.`);
+      setTransition(false);
     };
     if (reducedMotion) complete();
-    else window.setTimeout(complete, 280);
+    else transitionTimer.current = window.setTimeout(complete, 280);
   }, [onSceneChange, onStatus, reducedMotion]);
 
   const activate = useCallback((item: WorldInteractable) => {
@@ -240,6 +289,12 @@ export default function WorldRuntime({
       aria-label={`${worldDef.title} world runtime`}
       data-world-runtime="authoritative"
       data-scene-id={worldDef.sceneId}
+      data-avatar-x={pos[0].toFixed(2)}
+      data-avatar-y={pos[1].toFixed(2)}
+      data-avatar-z={pos[2].toFixed(2)}
+      data-avatar-facing={facing.toFixed(3)}
+      data-proximity={near?.id || ''}
+      data-proximity-capability={near?.capability || ''}
       style={{ position: 'relative' }}
     >
       <h2 ref={headingRef} tabIndex={-1} className="mlv-world-heading">{worldDef.title}</h2>
@@ -318,6 +373,7 @@ export default function WorldRuntime({
             visible={Boolean(near)}
             verb={near?.verb || ''}
             label={near?.label || ''}
+            targetId={near?.id}
             onActivate={near ? () => activate(near) : undefined}
           />
           <TransitionManager active={transition} label={transitionLabel} />
