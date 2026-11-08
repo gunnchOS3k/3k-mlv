@@ -18,6 +18,7 @@ import { describeOffline } from './workspace/offline';
 import './campus/campus.css';
 import { portalReturnHref } from './portalReturn.mjs';
 import { sceneById } from './world/worldDefs';
+import OfficeWorkbench from './world/OfficeWorkbench';
 import type { WorldEntry, WorldSceneId } from './world/types';
 import { readReturnContext } from './world/ReturnContext';
 import {
@@ -456,7 +457,14 @@ export default function App() {
             onStatus={setStatus}
             onSceneChange={navigateToScene}
             onSignOut={handleSignOut}
-            onPrivateFile={() => setListOpen(true)}
+            onPrivateFile={(destination) => {
+              if (destination === 'home-private-workspace') {
+                document.getElementById('home-office-workbench')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                setStatus('Opened the office workbench. New projects stay private on this account.');
+                return;
+              }
+              setListOpen(true);
+            }}
             onPublicFile={() => {
               document.getElementById('wing-public')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }}
@@ -475,6 +483,9 @@ export default function App() {
         </Suspense>
         {site === 'HOME' && visitingOtherHome && (
           <p data-home-files="hidden">Private files from your account are not shown in this home.</p>
+        )}
+        {site === 'HOME' && !visitingOtherHome && homePrivacy?.private_creations_visible && (
+          <OfficeWorkbench open={route.scene_id === 'home-office'} />
         )}
         {site === 'HOME' && listOpen && !visitingOtherHome && (
           <ListWorkspace

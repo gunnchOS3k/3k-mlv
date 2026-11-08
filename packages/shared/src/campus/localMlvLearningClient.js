@@ -124,6 +124,29 @@ export class LocalMlvLearningClient {
     return this.post('/api/v1/mlv/local-learning/assignments/instructor-assessment', body, token);
   }
 
+  async createPrivateProject(token, { title, body, now }) {
+    return this.post('/api/v1/mlv/local-learning/home/office/projects', { title, body, now }, token);
+  }
+
+  async listPrivateProjects(token) {
+    return this.get('/api/v1/mlv/local-learning/home/office/projects', token);
+  }
+
+  async readPrivateProject(token, projectId) {
+    return this.get(
+      `/api/v1/mlv/local-learning/home/office/projects?projectId=${encodeURIComponent(projectId)}`,
+      token,
+    );
+  }
+
+  async sharePrivateProject(token, { projectId, recipientLearnerId, now }) {
+    return this.post('/api/v1/mlv/local-learning/home/office/projects/share', {
+      projectId,
+      recipientLearnerId,
+      now,
+    }, token);
+  }
+
   async instructorAudit(token, { targetLearnerId, assignmentId }) {
     return this.get(
       `/api/v1/mlv/local-learning/assignments/instructor-assessment/audit?targetLearnerId=${encodeURIComponent(targetLearnerId)}&assignmentId=${encodeURIComponent(assignmentId)}`,

@@ -40,6 +40,18 @@ function applyLocalDevCors(req, res) {
   }
 }
 
+function officeStatus(result) {
+  if (result.ok) return 200;
+  if (['auth_required', 'session_expired', 'session_not_found', 'session_revoked'].includes(result.reason)) return 401;
+  if ([
+    'forged_learner_id',
+    'forged_instructor_id',
+    'private_project_denied',
+    'recipient_not_authorized',
+  ].includes(result.reason)) return 403;
+  return 400;
+}
+
 function sendJson(res, status, body) {
   const payload = JSON.stringify(body);
   res.writeHead(status, {
@@ -358,6 +370,31 @@ export function createLocalMlvLearningHttpServer(host) {
           ? 403
           : 403;
         sendJson(res, status, result);
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/home/office/projects') {
+        const body = await readJson(req);
+        const result = host.createPrivateProject(token, body);
+        sendJson(res, officeStatus(result), result);
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/v1/mlv/local-learning/home/office/projects') {
+        const claims = {
+          learnerId: url.searchParams.get('learnerId') || undefined,
+          instructorId: url.searchParams.get('instructorId') || undefined,
+          homeOwnerId: url.searchParams.get('homeOwner') || url.searchParams.get('homeOwnerId') || undefined,
+          projectId: url.searchParams.get('projectId') || undefined,
+        };
+        const result = claims.projectId
+          ? host.readPrivateProject(token, claims)
+          : host.listPrivateProjects(token, claims);
+        sendJson(res, officeStatus(result), result);
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/home/office/projects/share') {
+        const body = await readJson(req);
+        const result = host.sharePrivateProject(token, body);
+        sendJson(res, officeStatus(result), result);
         return;
       }
       if (req.method === 'POST' && url.pathname === '/api/v1/mlv/local-learning/reload') {

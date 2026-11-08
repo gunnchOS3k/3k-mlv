@@ -442,6 +442,10 @@ export class LocalMlvLearningHost {
   correctInstructorAssessment(token: string, input: { targetLearnerId?: string; assignmentId?: string; score?: number; note?: string; previousScore?: number; previousNote?: string; now?: string }): Record<string, unknown>;
   readGradebookRow(token: string, input: { assignmentId?: string; requesterId?: string }): Record<string, unknown>;
   readTrackGradebook(token: string, input?: { requesterId?: string; targetLearnerId?: string }): Record<string, unknown>;
+  createPrivateProject(token: string, input?: { title?: string; body?: string; now?: string; learnerId?: string; homeOwnerId?: string }): Record<string, unknown>;
+  listPrivateProjects(token: string, input?: { learnerId?: string; homeOwnerId?: string }): Record<string, unknown>;
+  readPrivateProject(token: string, input?: { projectId?: string; learnerId?: string; homeOwnerId?: string }): Record<string, unknown>;
+  sharePrivateProject(token: string, input?: { projectId?: string; recipientLearnerId?: string; learnerId?: string; now?: string }): Record<string, unknown>;
   reloadAfterRestart(token: string, input?: { now?: string }): Record<string, unknown>;
 }
 export function createLocalMlvLearningHost(options?: Record<string, unknown>): LocalMlvLearningHost;
@@ -470,6 +474,10 @@ export class LocalMlvLearningClient {
   instructorReturn(token: string, body: Record<string, unknown>): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   instructorAssessment(token: string, body: Record<string, unknown>): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   instructorAudit(token: string, input: { targetLearnerId: string; assignmentId: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  createPrivateProject(token: string, input: { title?: string; body?: string; now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  listPrivateProjects(token: string): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  readPrivateProject(token: string, projectId: string): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  sharePrivateProject(token: string, input: { projectId?: string; recipientLearnerId?: string; now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   get(path: string, token?: string | null): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   post(path: string, payload?: Record<string, unknown>, token?: string | null): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
 }

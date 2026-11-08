@@ -60,6 +60,7 @@ export const LOCAL_MLV_CAMPUS_WIRED_TRACK_IDS = Object.freeze([
 export const LOCAL_MLV_LEARNING_IDENTITY_MODE = 'development-only';
 export const LOCAL_MLV_SERVER_ACCOUNT_IDENTITY_MODE = 'server-account';
 export const LOCAL_MLV_LEARNING_DEFAULT_PORT = 3929;
+const OFFICE_PROJECT_ID_RE = /^prj_[a-f0-9]{24}$/;
 export const WAIKE_OPS_FALLBACK_PIN_SHA = '0c348cfba22ff7624ae8a6e474321c2ecf9475bd';
 export const WAIKE_FALLBACK_ONLY_CATALOG_IDS = Object.freeze([
   'CYBER_SOC',
@@ -2242,6 +2243,253 @@ export class LocalMlvLearningHost {
       progress_pct: null,
       lesson_completed: null,
       gradebook_written: false,
+    });
+  }
+
+  privateProjectsOf(record) {
+    if (!record || !Array.isArray(record.private_projects)) return [];
+    return record.private_projects.filter((project) => (
+      project
+      && typeof project.id === 'string'
+      && typeof project.owner_learner_id === 'string'
+      && project.owner_learner_id === record.learner_id
+    ));
+  }
+
+  officeProjectSummary(project) {
+    const sharedWith = Array.isArray(project.shared_with)
+      ? project.shared_with.filter((id) => typeof id === 'string')
+      : [];
+    const visibility = project.visibility === 'shared' ? 'shared' : 'private';
+    return {
+      id: project.id,
+      owner_learner_id: project.owner_learner_id,
+      title: project.title,
+      visibility,
+      shared_with: sharedWith,
+      created_at: project.created_at,
+      updated_at: project.updated_at,
+      default_private: visibility === 'private' && sharedWith.length === 0,
+    };
+  }
+
+  learnerRecords() {
+    const records = [];
+    for (const name of readdirSync(this.store.storeDir)) {
+      if (!name.endsWith('.json')) continue;
+      if (name === 'provider-subjects.json' || name === 'provider-token-denylist.json') continue;
+      const record = this.store.read(name.slice(0, -'.json'.length));
+      if (record?.schema === LOCAL_MLV_LEARNING_STORE_SCHEMA && typeof record.learner_id === 'string') {
+        records.push(record);
+      }
+    }
+    return records;
+  }
+
+  knownOfficeRecipient(learnerId) {
+    if (typeof learnerId !== 'string' || learnerId.length === 0 || learnerId.length > 80) return false;
+    const record = this.store.read(learnerId);
+    if (record?.schema === LOCAL_MLV_LEARNING_STORE_SCHEMA && record.learner_id === learnerId) return true;
+    const dir = this.accounts?.dir;
+    if (!dir || !existsSync(dir)) return false;
+    for (const name of readdirSync(dir)) {
+      if (!name.endsWith('.json')) continue;
+      let account;
+      try {
+        account = JSON.parse(readFileSync(join(dir, name), 'utf8'));
+      } catch {
+        continue;
+      }
+      if (
+        account?.schema === LOCAL_MLV_ACCOUNT_SCHEMA
+        && account.learner_id === learnerId
+        && !account.revoked_at
+      ) return true;
+    }
+    return false;
+  }
+
+  locateOfficeProject(actorId, projectId) {
+    const own = this.store.read(actorId);
+    const owned = this.privateProjectsOf(own).find((project) => project.id === projectId);
+    if (owned) return { project: owned, record: own, access: 'owner' };
+    for (const record of this.learnerRecords()) {
+      if (record.learner_id === actorId) continue;
+      const shared = this.privateProjectsOf(record).find((project) => (
+        project.id === projectId
+        && project.visibility === 'shared'
+        && Array.isArray(project.shared_with)
+        && project.shared_with.includes(actorId)
+      ));
+      if (shared) return { project: shared, record, access: 'shared' };
+    }
+    return null;
+  }
+
+  officeHomeDenied(auth, claims) {
+    const homeOwnerId = typeof claims?.homeOwnerId === 'string' ? claims.homeOwnerId : '';
+    if (!homeOwnerId || homeOwnerId === auth.learnerId) return null;
+    return boundary({
+      ok: false,
+      reason: 'private_project_denied',
+      production_ownership: Boolean(auth.session?.productionOwnership),
+      learner_id: auth.learnerId,
+      project: null,
+      projects: [],
+    });
+  }
+
+  createPrivateProject(token, input = {}) {
+    const auth = this.beginActor(token, input);
+    if (!auth.ok) return auth;
+    const denied = this.officeHomeDenied(auth, input);
+    if (denied) return denied;
+    const ownership = Boolean(auth.session?.productionOwnership);
+    const title = typeof input.title === 'string' ? input.title.trim() : '';
+    const note = typeof input.body === 'string' ? input.body.trim() : '';
+    if (!title || title.length > 120) {
+      return boundary({
+        ok: false,
+        reason: title ? 'project_title_too_long' : 'project_title_required',
+        production_ownership: ownership,
+      });
+    }
+    if (!note || note.length > 4000) {
+      return boundary({
+        ok: false,
+        reason: note ? 'project_body_too_long' : 'project_body_required',
+        production_ownership: ownership,
+      });
+    }
+    if (!Array.isArray(auth.record.private_projects)) auth.record.private_projects = [];
+    let projectId = '';
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const candidate = `prj_${randomBytes(12).toString('hex')}`;
+      if (!auth.record.private_projects.some((project) => project.id === candidate)) {
+        projectId = candidate;
+        break;
+      }
+    }
+    if (!projectId) {
+      return boundary({ ok: false, reason: 'project_id_unavailable', production_ownership: ownership });
+    }
+    const now = input.now || new Date().toISOString();
+    const project = {
+      id: projectId,
+      owner_learner_id: auth.learnerId,
+      title,
+      body: note,
+      visibility: 'private',
+      shared_with: [],
+      created_at: now,
+      updated_at: now,
+    };
+    auth.record.private_projects.push(project);
+    this.persist(auth.record, now);
+    return boundary({
+      ok: true,
+      reason: null,
+      learner_id: auth.learnerId,
+      production_ownership: ownership,
+      project: { ...this.officeProjectSummary(project), body: project.body },
+    });
+  }
+
+  listPrivateProjects(token, claims = {}) {
+    const auth = this.beginActor(token, claims);
+    if (!auth.ok) return auth;
+    const denied = this.officeHomeDenied(auth, claims);
+    if (denied) return denied;
+    const own = this.privateProjectsOf(auth.record).map((project) => this.officeProjectSummary(project));
+    const shared = [];
+    for (const record of this.learnerRecords()) {
+      if (record.learner_id === auth.learnerId) continue;
+      for (const project of this.privateProjectsOf(record)) {
+        if (
+          project.visibility === 'shared'
+          && Array.isArray(project.shared_with)
+          && project.shared_with.includes(auth.learnerId)
+        ) {
+          shared.push(this.officeProjectSummary(project));
+        }
+      }
+    }
+    return boundary({
+      ok: true,
+      reason: null,
+      learner_id: auth.learnerId,
+      production_ownership: Boolean(auth.session?.productionOwnership),
+      projects: [...own, ...shared],
+    });
+  }
+
+  readPrivateProject(token, input = {}) {
+    const auth = this.beginActor(token, input);
+    if (!auth.ok) return auth;
+    const denied = this.officeHomeDenied(auth, input);
+    if (denied) return denied;
+    const ownership = Boolean(auth.session?.productionOwnership);
+    const projectId = input.projectId;
+    if (typeof projectId !== 'string' || !OFFICE_PROJECT_ID_RE.test(projectId)) {
+      return boundary({
+        ok: false,
+        reason: 'project_id_required',
+        production_ownership: ownership,
+        project: null,
+      });
+    }
+    const found = this.locateOfficeProject(auth.learnerId, projectId);
+    if (!found) {
+      return boundary({
+        ok: false,
+        reason: 'private_project_denied',
+        production_ownership: ownership,
+        project: null,
+      });
+    }
+    return boundary({
+      ok: true,
+      reason: null,
+      learner_id: auth.learnerId,
+      production_ownership: ownership,
+      access: found.access,
+      project: { ...this.officeProjectSummary(found.project), body: found.project.body },
+    });
+  }
+
+  sharePrivateProject(token, input = {}) {
+    const auth = this.beginActor(token, input);
+    if (!auth.ok) return auth;
+    const denied = this.officeHomeDenied(auth, input);
+    if (denied) return denied;
+    const ownership = Boolean(auth.session?.productionOwnership);
+    const projectId = input.projectId;
+    const recipient = typeof input.recipientLearnerId === 'string' ? input.recipientLearnerId.trim() : '';
+    if (typeof projectId !== 'string' || !OFFICE_PROJECT_ID_RE.test(projectId)) {
+      return boundary({ ok: false, reason: 'project_id_required', production_ownership: ownership, project: null });
+    }
+    if (!recipient || recipient === auth.learnerId) {
+      return boundary({ ok: false, reason: 'recipient_required', production_ownership: ownership, project: null });
+    }
+    if (!this.knownOfficeRecipient(recipient)) {
+      return boundary({ ok: false, reason: 'recipient_not_authorized', production_ownership: ownership, project: null });
+    }
+    const project = this.privateProjectsOf(auth.record).find((item) => item.id === projectId);
+    if (!project || project.owner_learner_id !== auth.learnerId) {
+      return boundary({ ok: false, reason: 'private_project_denied', production_ownership: ownership, project: null });
+    }
+    if (!project.shared_with.includes(recipient)) project.shared_with.push(recipient);
+    project.visibility = 'shared';
+    const now = input.now || new Date().toISOString();
+    project.updated_at = now;
+    this.persist(auth.record, now);
+    return boundary({
+      ok: true,
+      reason: null,
+      learner_id: auth.learnerId,
+      production_ownership: ownership,
+      shared_with: project.shared_with.slice(),
+      project: { ...this.officeProjectSummary(project), body: project.body },
     });
   }
 
