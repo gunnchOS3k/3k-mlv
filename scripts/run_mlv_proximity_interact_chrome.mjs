@@ -491,7 +491,13 @@ try {
   else log('touch_movement verified_on_move_stick');
 
   await blur();
-  await walkTo('gallery-lobby', (item) => item.targetScene === 'gallery-local' || item.id === 'portal-gallery-lobby-to-gallery-local', 'gallery-keyboard-door');
+  const galleryDoor = (item) => item.targetScene === 'gallery-local' || item.id === 'portal-gallery-lobby-to-gallery-local';
+  const atGalleryDoor = await readPose();
+  if (!(atGalleryDoor.scene === 'gallery-lobby' && galleryDoor({ id: atGalleryDoor.near, capability: atGalleryDoor.capability, targetScene: atGalleryDoor.near }))) {
+    await walkTo('gallery-lobby', galleryDoor, 'gallery-keyboard-door');
+  } else {
+    log(`gallery_keyboard_already_at_touch_return near=${atGalleryDoor.near} x=${atGalleryDoor.x} z=${atGalleryDoor.z}`);
+  }
   const keyboardGalleryDeparted = await settle();
   await page.keyboard.press('e');
   await page.locator('[data-scene-id="gallery-local"]').waitFor({ timeout: 10000 });
