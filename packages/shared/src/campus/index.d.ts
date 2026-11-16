@@ -452,6 +452,35 @@ export function createLocalMlvLearningHost(options?: Record<string, unknown>): L
 export function localLearningHealth(host: LocalMlvLearningHost): Record<string, unknown>;
 export function createLocalMlvLearningHttpServer(host: LocalMlvLearningHost): import('node:http').Server;
 export function startLocalMlvLearningServer(host: LocalMlvLearningHost, input?: { port?: number; hostName?: string }): Promise<{ server: import('node:http').Server; port: number; baseUrl: string }>;
+/** Development-only navigation hint; never production account ownership. */
+export function suggestLocalLearningLearnerId(campusActorId: unknown): string;
+export function localMlvLearningIdentityBoundary(): { mode: 'development-only'; note: string };
+export const DEFAULT_INSTRUCTOR_ASSESS_NOTE: string;
+export const DEFAULT_RETURN_NOTE: string;
+export const DEFAULT_FEEDBACK_NOTE: string;
+export interface ClearedProtectedLearnerUiState {
+  catalog: null;
+  selectedLessonId: string;
+  selectedAssignmentId: string;
+  lessonHtml: string;
+  assignmentHtml: string;
+  draft: string;
+  progress: null;
+  review: null;
+  gradebookRow: null;
+  instructorGradebook: null;
+  audit: null;
+  assessScore: string;
+  assessNote: string;
+  returnNote: string;
+  feedbackNote: string;
+}
+export interface ProtectedUiSession { token?: string | null }
+export function createClearedProtectedLearnerUiState(): ClearedProtectedLearnerUiState;
+export function learnerHasProtectedSession(session: ProtectedUiSession | null | undefined): boolean;
+export function instructorHasProtectedSession(session: ProtectedUiSession | null | undefined): boolean;
+export function shouldRenderLearnerProtectedSurfaces(session: ProtectedUiSession | null | undefined): boolean;
+export function shouldRenderInstructorProtectedSurfaces(session: ProtectedUiSession | null | undefined): boolean;
 export const DEFAULT_LOCAL_MLV_LEARNING_BASE: string;
 export class LocalMlvLearningClient {
   constructor(baseUrl?: string);
@@ -466,7 +495,7 @@ export class LocalMlvLearningClient {
   assignmentBody(token: string, assignmentId: string): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   startAssignment(token: string, input: { assignmentId?: string; now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   saveDraft(token: string, input: { assignmentId?: string; draft?: string; now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
-  submit(token: string, input: { assignmentId?: string; now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
+  submit(token: string, input: { assignmentId?: string; draft?: string; now?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   progress(token: string, assignmentId: string): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   learnerReview(token: string, assignmentId: string): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;
   trackGradebook(token: string, input?: { targetLearnerId?: string }): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }>;

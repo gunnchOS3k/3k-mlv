@@ -5,6 +5,7 @@ import { InstructorQueue } from '@waike/instructor';
 import { renderSanitizedMarkdown } from '@3k-mlv/campus';
 import { createWaikeHubProgress, safeWorkspaceBase } from '../../../../packages/shared/src/campus/waikeHubProgress.js';
 import './waikeConnectedWorkspace.css';
+import { useSurfaceFocus } from '../ui/focusSurface';
 
 type Item = { id: string; title?: string; source_path?: string; assignment_id?: string; no_ai_required?: boolean };
 type Catalog = { lessons: Item[]; labs: Item[]; assignments: Item[]; package_id: string; source_commit: string };
@@ -17,6 +18,8 @@ export default function WaikeConnectedWorkspace({ returnHref }: { returnHref: st
   const generation = useRef(0);
   const reader = useRef<HTMLDivElement>(null);
   const assessmentHost = useRef<HTMLDivElement>(null);
+  const surface = useRef<HTMLElement>(null);
+  useSurfaceFocus(true, surface);
   const pending = useRef<any>(null);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
@@ -151,7 +154,9 @@ export default function WaikeConnectedWorkspace({ returnHref }: { returnHref: st
         if (response.status === 401) clearSession();
         if (response.status === 403) clearCourse();
       }
-      throw new Error(result.reason || 'Course content is temporarily unavailable. Your saved work remains on the school Hub.');
+      throw new Error(response.status === 401 ? 'Sign in to WAIKE again.' : response.status === 403
+        ? 'This account no longer has access to the selected course.'
+        : 'Course content is temporarily unavailable. Your saved work remains on the school Hub. Retry or ask your instructor.');
     }
     return result;
   }
@@ -206,7 +211,7 @@ export default function WaikeConnectedWorkspace({ returnHref }: { returnHref: st
     };
   }, [hub, catalog, section]);
 
-  return <section className="mlv-waike-panel mlv-waike-connected" aria-label="Connected My WAIKE">
+  return <section ref={surface} className="mlv-waike-panel mlv-waike-connected" aria-label="Connected My WAIKE">
     <h3>My WAIKE learning workspace</h3>
     <p>Sign in with your school WAIKE account. Your courses, assignment receipts and instructor feedback stay in WAIKE.</p>
     <p role="status" aria-live="polite">{checking ? 'Checking school WAIKE…' : message || (available ? 'School WAIKE is reachable.' : 'School WAIKE is unavailable. Saved work has not been changed.')}</p>

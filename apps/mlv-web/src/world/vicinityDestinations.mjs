@@ -98,6 +98,12 @@ export const UNAVAILABLE_PLACES = Object.freeze([
   },
 ]);
 
+/**
+ * @param {string} sceneId
+ * @param {string} label
+ * @param {{ source_label?: string | null }} [extra]
+ * @returns {{ id: string, label: string, sceneId: string, available: boolean, hash: string, source_label?: string | null }}
+ */
 function place(sceneId, label, extra = {}) {
   return {
     id: sceneId,
@@ -187,6 +193,7 @@ export function campusSlugFromHash(hash) {
  * Academic hashes open the same campus world as the in-world WAIKE console.
  * A saved return zone for that campus wins; otherwise the learning studio.
  */
+/** @param {string} hash @param {string | null} [returnZone] */
 export function sceneIdForAcademicHash(hash, returnZone = null) {
   const campus = campusSlugFromHash(hash) || 'gary';
   if (typeof returnZone === 'string' && returnZone.startsWith(`${campus}-`)) return returnZone;
@@ -215,6 +222,7 @@ export function labelGalleryStop(stop) {
   };
 }
 
+/** @returns {{ item_id: string | null, model: null, equipped: false, finished_wardrobe: false, capsule_avatar_replaced: false, label: string }} */
 export function ownWardrobeDisclosure() {
   const decision = evaluateSharedItemEquip({
     item: PRIVATE_HOME_WARDROBE_ITEM,
@@ -231,6 +239,11 @@ export function ownWardrobeDisclosure() {
   };
 }
 
+/**
+ * The caller-owned wardrobe record is returned only for the viewer's own home.
+ * @template Wardrobe
+ * @param {{ viewerId?: string | null, homeOwnerId?: string | null, privateScore?: string | null, wardrobe?: Wardrobe | null }} [options]
+ */
 export function homePrivacyView({
   viewerId,
   homeOwnerId = null,
@@ -294,8 +307,13 @@ export function returnToPreviousDestination(stack) {
   return { ok: true, place: next[next.length - 1], stack: next };
 }
 
+/** @typedef {[number, number, number]} DestinationPosition */
+/** @typedef {{ sceneId: string, hash: string, avatarPosition?: DestinationPosition, avatarFacing?: number }} DestinationHistoryEntry */
+/** @typedef {{ ok: boolean, reason?: string, returning: boolean, stack: DestinationHistoryEntry[], arrivalPosition: DestinationPosition | null, arrivalFacing: number | null }} DestinationTransition */
+
 const HISTORY_COORDINATE_LIMIT = 1_000_000;
 
+/** @param {unknown} value @returns {value is DestinationPosition} */
 function finitePosition(value) {
   return Array.isArray(value)
     && value.length === 3
@@ -306,7 +324,11 @@ function finitePosition(value) {
     ));
 }
 
-/** Scene, hash, and pose only. Private scores, files, and wardrobe stay out. */
+/**
+ * Scene, hash, and pose only. Private scores, files, and wardrobe stay out.
+ * @param {unknown} entry
+ * @returns {DestinationHistoryEntry | null}
+ */
 export function publicHistoryEntry(entry) {
   if (!entry || typeof entry !== 'object') return null;
   const sceneId = String(entry.sceneId || '');
@@ -341,7 +363,7 @@ export function readDestinationHistory(storage) {
     const raw = target.getItem(DESTINATION_HISTORY_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
-    return parsed.map(publicHistoryEntry).filter(Boolean);
+    return parsed.map(publicHistoryEntry).filter((entry) => entry !== null);
   } catch {
     return [];
   }
@@ -349,7 +371,7 @@ export function readDestinationHistory(storage) {
 
 export function writeDestinationHistory(stack, storage) {
   const target = historyStorage(storage);
-  const clean = (Array.isArray(stack) ? stack : []).map(publicHistoryEntry).filter(Boolean);
+  const clean = (Array.isArray(stack) ? stack : []).map(publicHistoryEntry).filter((entry) => entry !== null);
   if (!target) return clean;
   try {
     target.setItem(DESTINATION_HISTORY_KEY, JSON.stringify(clean));
@@ -362,6 +384,9 @@ export function writeDestinationHistory(stack, storage) {
 /**
  * One destination stack. Leaving stamps the pose; stepping back restores it.
  * A new destination is pushed. This is not a second navigation graph.
+ * @param {DestinationHistoryEntry[] | null | undefined} stack
+ * @param {{ fromSceneId?: string, toSceneId?: string, fromPosition?: DestinationPosition | null, fromFacing?: number | null, toHash?: string | null, fromHash?: string | null }} [options]
+ * @returns {DestinationTransition}
  */
 export function transitionDestination(stack, {
   fromSceneId,
@@ -371,7 +396,7 @@ export function transitionDestination(stack, {
   toHash = null,
   fromHash = null,
 } = {}) {
-  let next = (Array.isArray(stack) ? stack : []).map(publicHistoryEntry).filter(Boolean);
+  let next = (Array.isArray(stack) ? stack : []).map(publicHistoryEntry).filter((entry) => entry !== null);
   if (!fromSceneId || !toSceneId) {
     return {
       ok: false,
@@ -386,7 +411,7 @@ export function transitionDestination(stack, {
     next = pushDestinationHistory(next, {
       sceneId: fromSceneId,
       hash: fromHash || sceneHash(fromSceneId),
-    }).map(publicHistoryEntry);
+    }).map(publicHistoryEntry).filter((entry) => entry !== null);
   }
   const stamped = { ...next[next.length - 1] };
   if (finitePosition(fromPosition)) stamped.avatarPosition = fromPosition.slice();
@@ -398,7 +423,7 @@ export function transitionDestination(stack, {
     return {
       ok: true,
       returning: true,
-      stack: returned.stack.map(publicHistoryEntry),
+      stack: returned.stack.map(publicHistoryEntry).filter((entry) => entry !== null),
       arrivalPosition: finitePosition(beneath.avatarPosition) ? beneath.avatarPosition.slice() : null,
       arrivalFacing: typeof beneath.avatarFacing === 'number' ? beneath.avatarFacing : null,
     };
@@ -409,7 +434,7 @@ export function transitionDestination(stack, {
     stack: pushDestinationHistory(next, {
       sceneId: toSceneId,
       hash: toHash || sceneHash(toSceneId),
-    }).map(publicHistoryEntry),
+    }).map(publicHistoryEntry).filter((entry) => entry !== null),
     arrivalPosition: null,
     arrivalFacing: null,
   };
