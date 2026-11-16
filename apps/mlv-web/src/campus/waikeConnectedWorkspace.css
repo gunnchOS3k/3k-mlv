@@ -1,0 +1,8 @@
+.mlv-waike-connected { max-width: 76rem; }
+.mlv-waike-connected label { display: grid; gap: .35rem; margin: .8rem 0; }
+.mlv-waike-connected button, .mlv-waike-connected input, .mlv-waike-connected select { min-height: 44px; max-width: 100%; }
+.mlv-waike-connected textarea { min-height: 9rem; width: 100%; box-sizing: border-box; }
+.mlv-waike-connected .mlv-waike-reading { max-height: 32rem; overflow: auto; padding: 1rem; border: 1px solid currentColor; }
+.mlv-waike-connected :focus-visible { outline: 3px solid #90e0c4; outline-offset: 3px; }
+.mlv-waike-connected table { display: block; max-width: 100%; overflow-x: auto; }
+.mlv-waike-connected nav, .mlv-waike-connected ul { display: flex; flex-wrap: wrap; gap: .5rem; padding-left: 0; list-style: none; }

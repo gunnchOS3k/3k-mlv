@@ -1,14 +1,18 @@
 import path from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { waikeSourceBinding } from '../../packages/shared/src/campus/waikeSourceBinding.js';
 import { VitePWA } from 'vite-plugin-pwa';
 import { normalizeViteBasePath } from '../../scripts/vite-base-path.mjs';
 
 // Cloudflare production/previews and local dev use `/`.
 // GitHub Pages sets VITE_BASE_PATH=/3k-mlv/.
 const base = normalizeViteBasePath(process.env.VITE_BASE_PATH);
+const waike = waikeSourceBinding(process.env.MLV_WAIKE_PLATFORM_ROOT);
+const unavailableWaike = path.resolve(__dirname, 'src/campus/waikeUnavailable.tsx');
 
 export default defineConfig({
+  define: { 'import.meta.env.VITE_WAIKE_SOURCE_BOUND': JSON.stringify(waike ? 'true' : 'false') },
   plugins: [
     react(),
     VitePWA({
@@ -58,7 +62,11 @@ export default defineConfig({
     })
   ],
   resolve: {
+    dedupe: ['react', 'react-dom'],
     alias: [
+      { find: '@waike/hub', replacement: waike?.client || unavailableWaike },
+      { find: '@waike/assessment', replacement: waike?.assessment || unavailableWaike },
+      { find: '@waike/instructor', replacement: waike?.instructor || unavailableWaike },
       {
         find: '@3k-mlv/campus/track-navigation',
         replacement: path.resolve(__dirname, '../../packages/shared/src/campus/campusWaikeTrackNavigation.js'),
@@ -106,7 +114,7 @@ export default defineConfig({
     port: Number(process.env.VITE_MLV_WEB_PORT) || 3930,
     host: true,
     fs: {
-      allow: [path.resolve(__dirname, '../..')],
+      allow: [path.resolve(__dirname, '../..'), ...(waike ? [waike.root] : [])],
     },
   },
   preview: {

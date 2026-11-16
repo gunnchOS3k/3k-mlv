@@ -13,6 +13,8 @@ import {
   LOCAL_MLV_LEARNING_DEFAULT_PORT,
   createLocalMlvLearningHost,
 } from '../packages/shared/src/campus/localMlvLearningHost.js';
+import { createWaikeHubContent } from '../packages/shared/src/campus/waikeHubContent.js';
+import { readFileSync } from 'node:fs';
 import { startLocalMlvLearningServer } from '../packages/shared/src/campus/localMlvLearningServer.js';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -25,6 +27,18 @@ const host = createLocalMlvLearningHost({
   storeDir,
   waikeOpsRoot: process.env.MLV_WAIKE_OPS_ROOT,
 });
+
+if (process.env.MLV_WAIKE_HUB_URL) {
+  // Operator-supplied source/package binding; never derived from a typed learner
+  // or a browser course title. This adapter reads content, not grades or saves.
+  host.waikeHubContent = createWaikeHubContent({
+    hubUrl: process.env.MLV_WAIKE_HUB_URL,
+    curriculumRoot: process.env.MLV_WAIKE_CURRICULUM_ROOT,
+    curriculumCommit: process.env.MLV_WAIKE_CURRICULUM_COMMIT,
+    sectionBindings: JSON.parse(readFileSync(process.env.MLV_WAIKE_SECTION_BINDINGS, 'utf8')),
+  });
+  host.waikeHubAllowedOrigins = (process.env.MLV_WAIKE_WORKSPACE_ORIGINS || '').split(',').filter(Boolean);
+}
 
 const { baseUrl } = await startLocalMlvLearningServer(host, { port, hostName: '127.0.0.1' });
 

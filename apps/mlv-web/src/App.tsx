@@ -115,8 +115,20 @@ export default function App() {
   const remote = useMlvWorkspace();
   const local = useMemo(() => createBrowserWorkspace(), []);
 
+  const acceptedLearningHash = useRef(window.location.hash);
+  const restoringLearningHash = useRef(false);
   useEffect(() => {
-    const onHash = () => setRoute(parseMlvDeepLink(window.location.hash || window.location.href));
+    const onHash = () => {
+      if (restoringLearningHash.current) { restoringLearningHash.current = false; return; }
+      const leave = new Event('mlv-waike-before-leave', { cancelable: true });
+      if (!window.dispatchEvent(leave)) {
+        restoringLearningHash.current = true;
+        window.location.hash = acceptedLearningHash.current || '#/mlv/home';
+        return;
+      }
+      acceptedLearningHash.current = window.location.hash;
+      setRoute(parseMlvDeepLink(window.location.hash || window.location.href));
+    };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);

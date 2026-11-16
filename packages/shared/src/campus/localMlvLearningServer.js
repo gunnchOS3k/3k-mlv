@@ -94,6 +94,18 @@ export function createLocalMlvLearningHttpServer(host) {
         sendJson(res, result.ok ? 200 : 401, result);
         return;
       }
+      if (req.method === 'GET' && url.pathname === '/api/v1/mlv/waike/content') {
+        res.setHeader('cache-control', 'no-store');
+        if (req.headers.origin && !host.waikeHubAllowedOrigins?.includes(req.headers.origin)) {
+          sendJson(res, 403, { ok: false, reason: 'workspace_origin_not_authorized' }); return;
+        }
+        if (!host.waikeHubContent) {
+          sendJson(res, 503, { ok: false, reason: 'waike_content_service_unavailable' }); return;
+        }
+        const result = await host.waikeHubContent.handle({ authorization: req.headers.authorization,
+          sectionId: url.searchParams.get('section_id'), kind: url.searchParams.get('kind'), id: url.searchParams.get('id') });
+        sendJson(res, result.status, result.body); return;
+      }
       const token = bearerToken(req);
       if (token && (url.searchParams.get('learnerId') || url.searchParams.get('instructorId'))) {
         const forged = host.denyForgedClaims(token, {

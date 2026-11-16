@@ -8,6 +8,7 @@ import {
 import { readReturnContext } from '../world/ReturnContext';
 import { returnSceneHash } from '../world/handoffRoutes.mjs';
 import WaikeLearningPanel from './WaikeLearningPanel';
+import WaikeConnectedWorkspace from './WaikeConnectedWorkspace';
 
 const LABELS: Record<string, string> = {
   today: 'Today',
@@ -80,13 +81,14 @@ export default function WaikeCenter({ suggestedLearnerId = '', campusSlug, onPro
     return () => window.removeEventListener('hashchange', sync);
   }, []);
   const resolvedCampus = campusSlug || campusSlugFromHash();
+  const connected = Boolean(import.meta.env.VITE_WAIKE_HUB_URL);
 
   return (
     <section aria-label="WAIKE Academic Center">
       <h2>WAIKE Academic Center</h2>
       <p className="mlv-kicker">
         Campus consumes the WAIKE contract. It does not duplicate LMS data.
-        {contract.bound ? '' : ` ${contract.reason}.`}
+        {connected || contract.bound ? '' : ` ${contract.reason}.`}
       </p>
       <div className="mlv-waike-bar">
         {Object.values(contract.surfaces).map((surface) => (
@@ -104,14 +106,14 @@ export default function WaikeCenter({ suggestedLearnerId = '', campusSlug, onPro
           </button>
         ))}
       </div>
-      <WaikeLearningPanel
+      {connected ? <WaikeConnectedWorkspace returnHref={returnHref} /> : <WaikeLearningPanel
         campusSlug={resolvedCampus}
         catalogTrackId={catalogTrackId}
         suggestedLearnerId={suggestedLearnerId}
         returnHref={returnHref}
         surfaceId={surfaceId}
         onProtectedScore={onProtectedScore}
-      />
+      />}
       <p><a href={returnHref}>Return to the saved world location</a></p>
     </section>
   );

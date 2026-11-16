@@ -211,12 +211,14 @@ export function resolveRepoRoot(input) {
 }
 
 const WAIKE_OPS_MAIN_CANDIDATES = (repoRoot) => [
+  ...(process.env.MLV_WAIKE_CANONICAL_ROOT ? [resolve(process.env.MLV_WAIKE_CANONICAL_ROOT)] : []),
   join(repoRoot, '../../waike-research-ops'),
   join(repoRoot, '../../../repos/waike-research-ops'),
   join(repoRoot, '../../../waike-research-ops'),
 ];
 
 const WAIKE_OPS_FALLBACK_CANDIDATES = (repoRoot) => [
+  ...(process.env.MLV_WAIKE_FALLBACK_ROOT ? [resolve(process.env.MLV_WAIKE_FALLBACK_ROOT)] : []),
   join(repoRoot, '../../_open_lab_worktrees/waike-ops-isolate-20261101'),
   join(repoRoot, '../waike-ops-isolate-20261101'),
 ];

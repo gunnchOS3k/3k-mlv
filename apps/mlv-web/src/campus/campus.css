@@ -221,3 +221,12 @@
     transition: none !important;
   }
 }
+
+/* Keep the existing Home/Campus/Gallery touch destinations below the header. */
+@media (max-width: 520px) {
+  .mlv-shell > .mlv-topbar {
+    position: relative;
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
