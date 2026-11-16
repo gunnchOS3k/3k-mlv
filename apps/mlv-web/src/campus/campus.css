@@ -230,3 +230,13 @@
     align-items: stretch;
   }
 }
+
+@media (max-width: 800px) {
+  .mlv-shell .mlv-stage--learning {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .mlv-stage--learning > * { min-width: 0; max-width: 100%; }
+  .mlv-stage--learning .mlv-campus { position: relative; min-width: 0; max-width: 100%; }
+  .mlv-stage--learning .mlv-waike-panel { min-width: 0; overflow-wrap: anywhere; }
+}

@@ -16,6 +16,7 @@ export default function WaikeConnectedWorkspace({ returnHref }: { returnHref: st
   const token = useRef<string | null>(null);
   const generation = useRef(0);
   const reader = useRef<HTMLDivElement>(null);
+  const assessmentHost = useRef<HTMLDivElement>(null);
   const pending = useRef<any>(null);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
@@ -94,6 +95,20 @@ export default function WaikeConnectedWorkspace({ returnHref }: { returnHref: st
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirtyAssessment]);
+
+  useEffect(() => {
+    const host = assessmentHost.current;
+    if (!host) return;
+    // Observe normal edits without a React capture handler intercepting the
+    // reused workspace's controlled textarea change event.
+    const edited = (event: Event) => {
+      if (!(event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement)) return;
+      const epoch = generation.current;
+      queueMicrotask(() => { if (epoch === generation.current) setDirtyAssessment(true); });
+    };
+    host.addEventListener('input', edited);
+    return () => host.removeEventListener('input', edited);
+  }, [view, assignmentId, user?.user_id]);
 
   const permitLeave = useCallback(() => {
     if (dirtyAssessment && !window.confirm('Save your assignment draft before leaving. Leave this work now?')) return false;
@@ -227,7 +242,7 @@ export default function WaikeConnectedWorkspace({ returnHref }: { returnHref: st
             {isLearner && <button type="button" disabled={busy} onClick={() => void saveReading()}>Save reading position</button>}
           </>}
         </>}
-        {view === 'assignment' && isLearner && <div onInputCapture={event => { if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement) { const epoch = generation.current; queueMicrotask(() => { if (epoch === generation.current) setDirtyAssessment(true); }); } }}>
+        {view === 'assignment' && isLearner && <div ref={assessmentHost}>
           <label htmlFor="waike-assignment">Available assignment</label><select id="waike-assignment" value={assignmentId} onChange={event => { if (!permitLeave()) return; setAssignmentId(event.target.value); setDirtyAssessment(false); }}>
             <option value="">Choose an assignment</option>
             {assignments.map(row => <option key={row.assignment_id} value={row.assignment_id}>{row.title}</option>)}

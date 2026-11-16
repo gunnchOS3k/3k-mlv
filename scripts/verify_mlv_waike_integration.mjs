@@ -18,7 +18,7 @@ for(const key of ['WAIKE_FIXTURE_AUTH','WAIKE_SEED_TEST_FIXTURES','WAIKE_PIXEL_P
 const jobs=[];
 function start(name,command,args,cwd=root){const log=createWriteStream(join(out,name+'.log'));const child=spawn(command,args,{cwd,env,stdio:['ignore','pipe','pipe']});child.stdout.pipe(log);child.stderr.pipe(log);jobs.push({name,child,log});return child;}
 async function ready(url,child){for(let n=0;n<100;n++){if(child.exitCode!==null)throw Error('Local job exited before ready: '+url);try{const r=await fetch(url);if(r.ok)return;}catch{}await new Promise(r=>setTimeout(r,100));}throw Error('Local service startup timeout: '+url);}
-async function stop(job){if(job.exitCode!==null)return;job.kill('SIGTERM');await new Promise(resolve=>{job.once('exit',resolve);setTimeout(()=>{job.kill('SIGKILL');resolve();},5000).unref();});}
+async function stop(job){if(job.exitCode!==null||job.signalCode!==null)return;job.kill('SIGTERM');await new Promise(resolve=>{job.once('exit',resolve);setTimeout(()=>{job.kill('SIGKILL');resolve();},5000).unref();});}
 let success=false;
 try{
  const hub=start('actual-hub',python,['-B',join(out,'local_hub.py')]);await ready('http://127.0.0.1:3941/healthz',hub);
@@ -36,4 +36,4 @@ try{
   } catch(error) { browser.send({id:message.id,ok:false,error:String(error)}); }
  });
  const code=await new Promise(resolve=>browser.once('exit',resolve));if(code!==0)throw Error('Ordinary MLV/WAIKE browser verification failed');success=true;
-}finally{for(const job of jobs.reverse()){await stop(job.child);job.log.end();}console.log(JSON.stringify({actualLocalRuntime:success,allOwnedJobsStopped:true,publicLiveAccepted:false,hostedPreview:false,physicalDevice:false}));}
+}finally{for(const job of jobs.reverse()){await stop(job.child);job.log.end();}writeFileSync(join(out,'owned-jobs-exited.json'),JSON.stringify(jobs.map(job=>({name:job.name,pid:job.child.pid,exitCode:job.child.exitCode,signalCode:job.child.signalCode})),null,2));console.log(JSON.stringify({actualLocalRuntime:success,allOwnedJobsStopped:true,publicLiveAccepted:false,hostedPreview:false,physicalDevice:false}));}

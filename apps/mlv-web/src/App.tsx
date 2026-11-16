@@ -460,7 +460,7 @@ export default function App() {
         })}
       </p>
       <p className="mlv-kicker">Home theme: {homeTheme} · visible placements: {placements.length}</p>
-      <div className="mlv-stage">
+      <div className={`mlv-stage${route.kind === 'academic' ? ' mlv-stage--learning' : ''}`}>
         <Suspense fallback={<p className="mlv-campus">Loading world…</p>}>
           <WorldRuntime
             initialWorld={worldEntry}

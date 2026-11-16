@@ -6,8 +6,19 @@ import { readFileSync,writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const cfg=JSON.parse(readFileSync(process.env.MLV_INTEGRATION_CONFIG,'utf8'));
 const out='artifacts/mlv-waike-integration-20261116',hub='http://127.0.0.1:3941';
-const report={source:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),workingTreeAtRun:execFileSync('git',['diff','--name-only'],{encoding:'utf8'}).trim().split('\n'),actualLocalRuntime:true,hostedPreview:false,publicLiveAccepted:false,physicalDevice:false,mlvWorldIdentity:'existing explicitly labeled local test identity',waikeIdentity:'real Hub password authentication and disposable users',softwareEvaluatorRecordsOnly:true,runs:[],api:[]};
+const report={source:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),workingTreeAtRun:execFileSync('git',['diff','--name-only'],{encoding:'utf8'}).trim().split('\n'),actualLocalRuntime:true,hostedPreview:false,publicLiveAccepted:false,physicalDevice:false,mlvWorldIdentity:'existing explicitly labeled local test identity',waikeIdentity:'real Hub password authentication and disposable users',softwareEvaluatorRecordsOnly:true,inputAutomation:'existing MLV native value setter + bubbling input/change; no React/auth/progress state injection',runs:[],api:[]};
 const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+// Reuse the existing Cursor MLV browser harness's input/change helper. This
+// edits normal controls; it does not inject React, auth or learning state.
+async function fillDraft(locator,text){
+ await locator.fill(text);
+ await locator.evaluate((el,value)=>{
+  const prototype=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(prototype,'value').set.call(el,value);
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+  el.dispatchEvent(new Event('change',{bubbles:true}));
+ },text);
+}
 let commandId=0;
 async function runtime(command){const id=++commandId;await new Promise((resolve,reject)=>{const fn=message=>{if(message.id!==id)return;process.off('message',fn);message.ok?resolve():reject(Error(message.error));};process.on('message',fn);process.send({id,command});});}
 async function call(method,path,token,body){const response=await fetch(hub+'/api/v1'+path,{method,headers:{...(token?{authorization:`Bearer ${token}`} : {}),...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});return{status:response.status,body:await response.json()};}
@@ -37,8 +48,9 @@ for(const mobile of [false,true]){
   const saved=await call('GET',`/sync/pull?section_id=${cfg.section}&since_revision=0`,ownToken);assert.equal(saved.status,200);assert.ok(saved.body.lesson_progress.some(row=>row.lesson_id===catalog.lessons[0].id&&row.scroll_offset>0));mark('Actual source lesson and durable Hub bookmark',{lessons:10,labs:10,assignments:10});
   await activate(panel().getByRole('button',{name:catalog.labs[0].title,exact:true}));assert.ok((await reading.innerText()).length>200);mark('Genuine lab instructions available');
   await activate(panel().getByRole('button',{name:'Assignments',exact:true}));await panel().getByLabel('Available assignment',{exact:true}).selectOption('ISH-4505');await panel().getByLabel('Your case response (JSON)',{exact:true}).waitFor();
-  const card=await call('GET',`/assignments/ISH-4505/refurb-case?section_id=${cfg.section}`,ownToken);assert.equal(card.status,200);const responseText=JSON.stringify(packet('ISH-4505',card.body),null,2);
-  await panel().getByLabel('Your case response (JSON)',{exact:true}).fill(responseText);
+  const card=await call('GET',`/assignments/ISH-4505/refurb-case?section_id=${cfg.section}`,ownToken);assert.equal(card.status,200);const responseText=JSON.stringify(packet('ISH-4505',card.body));
+  const responseInput=panel().getByLabel('Your case response (JSON)',{exact:true});
+  await fillDraft(responseInput,responseText);
   await panel().getByRole('status').filter({hasText:'Unsaved changes.'}).waitFor();
   assert.equal(await panel().getByLabel('Your case response (JSON)',{exact:true}).inputValue(),responseText);
   page.once('dialog',dialog=>dialog.dismiss());await activate(panel().getByRole('button',{name:'Lessons and labs',exact:true}));assert.equal(await panel().getByLabel('Your case response (JSON)',{exact:true}).inputValue(),responseText);
@@ -51,9 +63,9 @@ for(const mobile of [false,true]){
   await activate(panel().getByRole('button',{name:'Retry connection',exact:true}));await panel().getByRole('alert').first().waitFor();await runtime('start-hub');await activate(panel().getByRole('button',{name:'Retry connection',exact:true}));await activate(panel().getByRole('button',{name:'Save draft',exact:true}));await panel().getByText(/Saved draft revision/).waitFor();mark('Real Hub outage/restart preserves edit and recovers');
   await activate(panel().getByRole('button',{name:'Submit for review',exact:true}));const receipt=panel().getByTestId('receipt-card');await receipt.waitFor();assert.match(await receipt.innerText(),/Receipt /);const history=await call('GET','/assignments/ISH-4505/history',ownToken);assert.equal(history.status,200);const sid=history.body[0].submission_id;mark('Canonical WAIKE submit persists receipt',{submissionId:sid});
   await allowLeave(()=>activate(panel().getByRole('button',{name:'Sign out of WAIKE',exact:true})));await signIn('teacher');await activate(panel().getByRole('button',{name:'Instructor review',exact:true}));await panel().getByLabel('Assignment to review',{exact:true}).selectOption('ISH-4505');await activate(panel().getByTestId('queue-list').getByRole('button').filter({hasText:cfg.users[name]}).first());await panel().getByTestId('grade-panel').waitFor();
-  for(const input of await panel().getByTestId('criterion-scores').locator('input[type="number"]').all())await input.fill('0');
-  for(const observation of await panel().getByTestId('criterion-scores').locator('textarea').all())await observation.fill('Software integration fixture only; no human performance observed.');
-  await panel().getByLabel('Feedback',{exact:true}).fill('Disposable software review feedback. No real learner mark or competency acceptance.');await panel().getByRole('checkbox').check();await activate(panel().getByRole('button',{name:'Return grade',exact:true}));await panel().getByTestId('instructor-status').waitFor();mark('Authorized instructor uses preserved criteria/observations/feedback UI',{softwareFixtureScoreOnly:true});
+  for(const input of await panel().getByTestId('criterion-scores').locator('input[type="number"]').all()){await fillDraft(input,'0');}
+  for(const observation of await panel().getByTestId('criterion-scores').locator('textarea').all()){await fillDraft(observation,'Software integration fixture only; no human performance observed.');}
+  await fillDraft(panel().getByLabel('Feedback',{exact:true}),'Disposable software review feedback. No real learner mark or competency acceptance.');await panel().getByRole('checkbox').check();await activate(panel().getByRole('button',{name:'Return grade',exact:true}));await panel().getByTestId('instructor-status').waitFor();mark('Authorized instructor uses preserved criteria/observations/feedback UI',{softwareFixtureScoreOnly:true});
   await activate(panel().getByRole('button',{name:'Sign out of WAIKE',exact:true}));await signIn(name);await activate(panel().getByRole('button',{name:'Assignments',exact:true}));await panel().getByLabel('Available assignment',{exact:true}).selectOption('ISH-4505');await activate(panel().getByRole('button',{name:/^Attempt 1 ·/}));await panel().getByTestId('receipt-card').getByText(/Disposable software review feedback/).waitFor();mark('Learner reads own returned feedback and receipt');
   const noAi=catalog.labs.find(item=>item.week===9);const direct=await fetch('http://127.0.0.1:3942/api/v1/mlv/waike/content?'+new URLSearchParams({section_id:cfg.section,kind:'lab',id:noAi.id}),{headers:{authorization:`Bearer ${ownToken}`}});assert.equal(direct.status,200);assert.equal((await direct.json()).assessment_policy_checked,true);
   const ai=await call('POST','/ai/learner/assist',ownToken,{section_id:cfg.section,query:'Software boundary probe',assessment_id:'ISH-4505',capability:'hint'});assert.equal(ai.status,403);mark('Direct source NO_AI lab activates authoritative Hub hold across alternate context');
@@ -68,6 +80,7 @@ try{
  const content=(token,section=cfg.section)=>fetch('http://127.0.0.1:3942/api/v1/mlv/waike/content?'+new URLSearchParams({section_id:section,kind:'catalog'}),{headers:{authorization:`Bearer ${token}`}});
  assert.equal((await content(stranger)).status,403);assert.equal((await content(other)).status,403);assert.equal((await content(teacher,cfg.privateSection)).status,403);
  const sid=report.api.find(item=>item.ownSubmission)?.ownSubmission;
+ assert.ok(sid,'Real submission required for cross-learner privacy evidence');
  if(sid){assert.equal((await call('GET',`/submissions/${sid}`,peer)).status,403);assert.equal((await call('GET',`/submissions/${sid}`,other)).status,403);}
  const peerDraft=await call('GET',`/assignments/ISH-4505/draft?section_id=${cfg.section}`,peer);assert.equal(peerDraft.status,200);assert.ok(!peerDraft.body.text_response);
  const peerEnrollment=cfg.enrollments.peer.enrollment_id;assert.equal((await call('POST',`/admin/enrollments/${peerEnrollment}/deactivate`,admin,{})).status,200);assert.equal((await content(peer)).status,403);
