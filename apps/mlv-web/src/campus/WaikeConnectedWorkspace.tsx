@@ -163,14 +163,20 @@ export default function WaikeConnectedWorkspace({ returnHref }: { returnHref: st
 
   async function openCourse() {
     if (!hub || !section || !permitLeave()) return;
-    const epoch = generation.current; const selected = section; clearCourse(); setBusy(true); setError('');
+    const epoch = generation.current; const auth = token.current; const selected = section; clearCourse(); setBusy(true); setError('');
     try {
       const [result, work, saved] = await Promise.all([content(selected, 'catalog'), hub.listAssignments(), isLearner && progress ? progress.pull(selected) : Promise.resolve({ lesson_progress: [] })]);
       if (epoch !== generation.current) return;
       const ids = new Set(result.assignments.map((item: Item) => item.assignment_id).filter(Boolean));
       setCatalog(result); setAssignments(work.filter(row => (!row.section_id || row.section_id === selected) && ids.has(row.assignment_id))); setBookmarks(saved.lesson_progress || []);
       setMessage('Course ready. Reading bookmarks and assignment drafts are saved separately; neither awards completion.');
-    } catch (cause) { if (epoch === generation.current) setError(String(cause)); }
+    } catch (cause: any) {
+      if (epoch === generation.current && auth === token.current) {
+        if (cause.status === 401) clearSession();
+        else if (cause.status === 403) clearCourse();
+        setError(String(cause));
+      }
+    }
     finally { setBusy(false); }
   }
 
@@ -187,7 +193,7 @@ export default function WaikeConnectedWorkspace({ returnHref }: { returnHref: st
 
   async function saveReading() {
     if (!document || !progress || !user || !isLearner) return;
-    const epoch = generation.current; setBusy(true); setError('');
+    const epoch = generation.current; const auth = token.current; setBusy(true); setError('');
     try {
       await progress.save({ sectionId: section, siteId: user.site_id, actorId: user.user_id, document, scrollOffset: reader.current?.scrollTop || 0,
         previous: bookmarks.find(row => row.lesson_id === document.id && row.pack_id === document.package_id), pending: pending.current });
@@ -195,7 +201,13 @@ export default function WaikeConnectedWorkspace({ returnHref }: { returnHref: st
       pending.current = null;
       const saved = await progress.pull(section);
       if (epoch === generation.current) { setBookmarks(saved.lesson_progress || []); setMessage('Reading position saved — school Hub receipt confirmed.'); }
-    } catch (cause: any) { if (epoch === generation.current) { pending.current = cause.pending; setError(`Bookmark not confirmed. Keep this page open and retry: ${String(cause)}`); } }
+    } catch (cause: any) {
+      if (epoch === generation.current && auth === token.current) {
+        if (cause.status === 401) { clearSession(); setError('Your school session ended. Sign in again.'); }
+        else if (cause.status === 403) { clearCourse(); setError('Course access ended. Private course content has been cleared.'); }
+        else { pending.current = cause.pending; setError(`Bookmark not confirmed. Keep this page open and retry: ${String(cause)}`); }
+      }
+    }
     finally { setBusy(false); }
   }
 
@@ -212,7 +224,7 @@ export default function WaikeConnectedWorkspace({ returnHref }: { returnHref: st
   }, [hub, catalog, section]);
 
   return <section ref={surface} className="mlv-waike-panel mlv-waike-connected" aria-label="Connected My WAIKE">
-    <h3>My WAIKE learning workspace</h3>
+    <h3 data-surface-heading tabIndex={-1}>My WAIKE learning workspace</h3>
     <p>Sign in with your school WAIKE account. Your courses, assignment receipts and instructor feedback stay in WAIKE.</p>
     <p role="status" aria-live="polite">{checking ? 'Checking school WAIKE…' : message || (available ? 'School WAIKE is reachable.' : 'School WAIKE is unavailable. Saved work has not been changed.')}</p>
     {error && <p role="alert">{error}</p>}

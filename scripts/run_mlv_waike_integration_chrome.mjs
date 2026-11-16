@@ -70,7 +70,16 @@ for(const mobile of [false,true]){
   const noAi=catalog.labs.find(item=>item.week===9);const direct=await fetch('http://127.0.0.1:3942/api/v1/mlv/waike/content?'+new URLSearchParams({section_id:cfg.section,kind:'lab',id:noAi.id}),{headers:{authorization:`Bearer ${ownToken}`}});assert.equal(direct.status,200);assert.equal((await direct.json()).assessment_policy_checked,true);
   for(const context of [{},{assessment_id:'ISH-4505'}]){const ai=await call('POST','/ai/learner/assist',ownToken,{section_id:cfg.section,query:'Software boundary probe',capability:'hint',...context});assert.equal(ai.status,403);assert.equal(ai.body.detail,'NO_AI_ASSESSMENT_SESSION_ACTIVE');}mark('Direct source NO_AI lab activates authoritative Hub hold across alternate context');
   await allowLeave(()=>page.reload());await panel().getByRole('form',{name:'School WAIKE sign in'}).waitFor();await signIn(name);assert.ok(await panel().getByText('Saved reading positions:',{exact:false}).count());mark('Page reload reauth restores persisted reading positions');
-  await page.screenshot({path:`${out}/${mode}-course-return.png`});assert.deepEqual(run.errors,[]);run.result='PASS';
+  await page.screenshot({path:`${out}/${mode}-course-return.png`});
+  await activate(panel().getByRole('button',{name:catalog.lessons[0].title,exact:true}));
+  const adminToken=await login('local-admin');
+  assert.equal((await call('POST',`/admin/enrollments/${cfg.enrollments[name].enrollment_id}/deactivate`,adminToken,{})).status,200);
+  await activate(panel().getByRole('button',{name:'Save reading position',exact:true}));
+  await panel().getByRole('alert').filter({hasText:'Course access ended'}).waitFor();
+  assert.equal(await panel().getByLabel('WAIKE lesson or lab',{exact:true}).count(),0);
+  assert.equal(await panel().getByLabel('Available assignment',{exact:true}).count(),0);
+  mark('Revocation during sync clears private course DOM');
+  assert.deepEqual(run.errors,[]);run.result='PASS';
   report.api.push({mode,ownSubmission:sid});
  }catch(error){run.result='FAIL';run.failure=error.stack||String(error);await page.screenshot({path:`${out}/${mode}-failure.png`}).catch(()=>{});}
  finally{await context.close();writeFileSync(out+'/browser-journeys.json',JSON.stringify(report,null,2)+'\n');}
