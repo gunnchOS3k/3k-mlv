@@ -13,13 +13,14 @@ type Document = { id: string; markdown: string; source_path: string; source_comm
 type Bookmark = { lesson_id: string; pack_id: string; path: string; scroll_offset: number; revision: number; percent_complete: number; updated_at?: string };
 type View = 'learn' | 'assignment' | 'instructor';
 
-export default function WaikeConnectedWorkspace({ returnHref }: { returnHref: string }) {
+export default function WaikeConnectedWorkspace({ returnHref, surfaceActive }: { returnHref: string; surfaceActive: boolean }) {
   const token = useRef<string | null>(null);
   const generation = useRef(0);
   const reader = useRef<HTMLDivElement>(null);
   const assessmentHost = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLElement>(null);
-  useSurfaceFocus(true, surface);
+  // Embedded Campus content must preserve world focus until an academic surface opens.
+  useSurfaceFocus(surfaceActive, surface);
   const pending = useRef<any>(null);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
