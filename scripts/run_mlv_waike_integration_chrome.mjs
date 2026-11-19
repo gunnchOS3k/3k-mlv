@@ -30,6 +30,11 @@ for(const mobile of [false,true]){
  const mode=mobile?'touch':'desktop',name=mobile?'learner-mobile':'learner';
  const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'});
  const page=await context.newPage(),run={mode,steps:[],errors:[]};report.runs.push(run);page.on('pageerror',error=>run.errors.push(String(error)));
+ const hubRequestFailures=[];
+ page.on('requestfailed',request=>{
+  const url=new URL(request.url());
+  if(url.origin===hub)hubRequestFailures.push({path:url.pathname,method:request.method(),error:request.failure()?.errorText});
+ });
  const panel=()=>page.getByRole('region',{name:'Connected My WAIKE',exact:true});
  const activate=locator=>mobile?locator.tap():locator.click();
  const mark=(name,detail={})=>{run.steps.push({name,...detail});console.log(mode+': '+name);};
@@ -67,13 +72,14 @@ for(const mobile of [false,true]){
   await signIn('teacher');
   await activate(panel().getByRole('button',{name:'Instructor review',exact:true}));
   const assignment=panel().getByLabel('Assignment to review',{exact:true});
-  await assignment.selectOption('ISH-4505');
-  assert.equal(await assignment.inputValue(),'ISH-4505');
-  const reload=panel().getByRole('button',{name:'Reload queue',exact:true});
-  const [queueResponse]=await Promise.all([
-   page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/instructor/assignments/ISH-4505/queue'),
-   activate(reload),
+  const readResponse=(path)=>page.waitForResponse(response=>response.request().method()==='GET'&&new URL(response.url()).pathname===path,{timeout:12000});
+  const [details,queueResponse]=await Promise.all([
+   readResponse('/api/v1/assignments/ISH-4505'),
+   readResponse('/api/v1/instructor/assignments/ISH-4505/queue'),
+   assignment.selectOption('ISH-4505'),
   ]);
+  assert.equal(await assignment.inputValue(),'ISH-4505');
+  assert.equal(details.status(),200);
   assert.equal(queueResponse.status(),200);
   const rows=await queueResponse.json();
   assert.ok(rows.some(row=>row.submission_id===sid&&row.learner_id===cfg.users[name]),'Assigned instructor queue contains the learner submission');
@@ -97,7 +103,7 @@ for(const mobile of [false,true]){
   mark('Revocation during sync clears private course DOM');
   assert.deepEqual(run.errors,[]);run.result='PASS';
   report.api.push({mode,ownSubmission:sid});
- }catch(error){run.result='FAIL';run.failure=error.stack||String(error);const review=panel().getByTestId('instructor-queue');if(await review.count()){run.reviewDiagnostic={selection:await review.getByLabel('Assignment to review').inputValue(),alerts:await review.getByRole('alert').allTextContents(),rows:await review.getByTestId('queue-list').getByRole('button').allTextContents()};}await page.screenshot({path:`${out}/${mode}-failure.png`}).catch(()=>{});}
+ }catch(error){run.result='FAIL';run.failure=error.stack||String(error);run.hubRequestFailures=hubRequestFailures;const review=panel().getByTestId('instructor-queue');if(await review.count()){run.reviewDiagnostic={selection:await review.getByLabel('Assignment to review').inputValue(),alerts:await review.getByRole('alert').allTextContents(),rows:await review.getByTestId('queue-list').getByRole('button').allTextContents()};}await page.screenshot({path:`${out}/${mode}-failure.png`}).catch(()=>{});}
  finally{await context.close();writeFileSync(out+'/browser-journeys.json',JSON.stringify(report,null,2)+'\n');}
 }
 try{
