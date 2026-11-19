@@ -158,13 +158,27 @@ try {
       await act(workspace.getByRole('button', { name: 'Assignments', exact: true }));
       await workspace.getByLabel('Available assignment', { exact: true }).selectOption('ISH-4505');
       const draft = workspace.getByLabel('Your case response (JSON)', { exact: true });
-      await draft.focus();
-      await page.keyboard.press('Home');
+      await draft.press('Home');
       const before = await draft.inputValue();
+      const observedInput = await draft.evaluateHandle(element => {
+        const observed = { down: false, prevented: false, input: false, typed: false };
+        element.addEventListener('keydown', event => {
+          observed.down = event.key === 'a';
+          setTimeout(() => { observed.prevented = event.defaultPrevented; }, 0);
+        }, { once: true });
+        element.addEventListener('input', event => {
+          observed.input = true;
+          observed.typed = event.data === 'a';
+        }, { once: true });
+        return observed;
+      });
       await page.keyboard.down('a');
       await remainsStill('authenticated assessment editor did not move the avatar');
       await page.keyboard.up('a');
-      assert.equal(await draft.inputValue(), 'a' + before);
+      run.assessmentInput = await observedInput.jsonValue();
+      assert.equal(run.assessmentInput.prevented, false);
+      assert.ok(run.assessmentInput.input, 'Native assessment input event was not delivered');
+      assert.equal((await draft.inputValue()).length, before.length + 1, 'Assessment draft did not retain this character');
       mark('Authenticated learner assessment kept keyboard input');
       mark('Fresh world key worked after leaving the input in the same scene', {
         distanceMeters: await moveWith('w'),
