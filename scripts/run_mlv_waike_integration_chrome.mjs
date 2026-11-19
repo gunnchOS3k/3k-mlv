@@ -63,7 +63,22 @@ for(const mobile of [false,true]){
   await runtime('stop-hub');await activate(panel().getByRole('button',{name:'Save draft',exact:true}));await panel().getByRole('alert').first().waitFor();assert.equal(await panel().getByLabel('Your case response (JSON)',{exact:true}).inputValue(),responseText);
   await activate(panel().getByRole('button',{name:'Retry connection',exact:true}));await panel().getByRole('alert').first().waitFor();await runtime('start-hub');await activate(panel().getByRole('button',{name:'Retry connection',exact:true}));await activate(panel().getByRole('button',{name:'Save draft',exact:true}));await panel().getByText(/Saved draft revision/).waitFor();mark('Real Hub outage/restart preserves edit and recovers');
   await activate(panel().getByRole('button',{name:'Submit for review',exact:true}));const receipt=panel().getByTestId('receipt-card');await receipt.waitFor();assert.match(await receipt.innerText(),/Receipt /);const history=await call('GET','/assignments/ISH-4505/history',ownToken);assert.equal(history.status,200);const sid=history.body[0].submission_id;mark('Canonical WAIKE submit persists receipt',{submissionId:sid});
-  await allowLeave(()=>activate(panel().getByRole('button',{name:'Sign out of WAIKE',exact:true})));await signIn('teacher');await activate(panel().getByRole('button',{name:'Instructor review',exact:true}));await panel().getByLabel('Assignment to review',{exact:true}).selectOption('ISH-4505');await activate(panel().getByTestId('queue-list').getByRole('button').filter({hasText:cfg.users[name]}).first());await panel().getByTestId('grade-panel').waitFor();
+  await allowLeave(()=>activate(panel().getByRole('button',{name:'Sign out of WAIKE',exact:true})));
+  await signIn('teacher');
+  await activate(panel().getByRole('button',{name:'Instructor review',exact:true}));
+  const assignment=panel().getByLabel('Assignment to review',{exact:true});
+  await assignment.selectOption('ISH-4505');
+  assert.equal(await assignment.inputValue(),'ISH-4505');
+  const reload=panel().getByRole('button',{name:'Reload queue',exact:true});
+  const [queueResponse]=await Promise.all([
+   page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/instructor/assignments/ISH-4505/queue'),
+   activate(reload),
+  ]);
+  assert.equal(queueResponse.status(),200);
+  const rows=await queueResponse.json();
+  assert.ok(rows.some(row=>row.submission_id===sid&&row.learner_id===cfg.users[name]),'Assigned instructor queue contains the learner submission');
+  await activate(panel().getByTestId('queue-list').getByRole('button').filter({hasText:cfg.users[name]}).first());
+  await panel().getByTestId('grade-panel').getByRole('heading',{name:new RegExp(sid)}).waitFor();
   for(const input of await panel().getByTestId('criterion-scores').locator('input[type="number"]').all()){await fillDraft(input,'0');}
   for(const observation of await panel().getByTestId('criterion-scores').locator('textarea').all()){await fillDraft(observation,'Software integration fixture only; no human performance observed.');}
   await fillDraft(panel().getByLabel('Feedback',{exact:true}),'Disposable software review feedback. No real learner mark or competency acceptance.');await panel().getByRole('checkbox').check();await activate(panel().getByRole('button',{name:'Return grade',exact:true}));await panel().getByTestId('instructor-status').waitFor();mark('Authorized instructor uses preserved criteria/observations/feedback UI',{softwareFixtureScoreOnly:true});
