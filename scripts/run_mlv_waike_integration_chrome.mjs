@@ -5,7 +5,8 @@ import { chromium } from 'playwright';
 import { readFileSync,writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const cfg=JSON.parse(readFileSync(process.env.MLV_INTEGRATION_CONFIG,'utf8'));
-const out='artifacts/mlv-waike-integration-20261116',hub='http://127.0.0.1:3941';
+const out=process.env.MLV_WAIKE_EVIDENCE_DIR,hub='http://127.0.0.1:3941';
+if(!out)throw Error('An isolated MLV evidence directory is required');
 const report={source:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),workingTreeAtRun:execFileSync('git',['diff','--name-only'],{encoding:'utf8'}).trim().split('\n'),actualLocalRuntime:true,hostedPreview:false,publicLiveAccepted:false,physicalDevice:false,mlvWorldIdentity:'existing explicitly labeled local test identity',waikeIdentity:'real Hub password authentication and disposable users',softwareEvaluatorRecordsOnly:true,inputAutomation:'existing MLV native value setter + bubbling input/change; no React/auth/progress state injection',runs:[],api:[]};
 const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 // Reuse the existing Cursor MLV browser harness's input/change helper. This
