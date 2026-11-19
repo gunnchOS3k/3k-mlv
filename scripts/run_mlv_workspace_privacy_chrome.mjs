@@ -133,7 +133,8 @@ try {
   await bobViewer.getByText('Bob authorized file bytes').waitFor();
   const oldDownload = page.waitForResponse(response => response.url().endsWith(slowNote.name));
   completeRead();
-  await oldDownload;
+  await (await oldDownload).finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await noAliceFile();
   await bobViewer.getByText('Bob authorized file bytes').waitFor();
   mark('Delayed private download could not replace the current account viewer');
@@ -145,7 +146,8 @@ try {
   await page.getByRole('heading', { name: bobNote.name }).waitFor();
   const oldList = page.waitForResponse(response => response.url().includes('owner_id=eq.' + accounts.alice.id));
   completeList();
-  await oldList;
+  await (await oldList).finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await noAliceFile();
   await page.getByRole('heading', { name: bobNote.name }).waitFor();
   mark('Delayed prior-account listing did not replace the current private index');

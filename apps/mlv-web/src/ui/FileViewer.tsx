@@ -46,20 +46,6 @@ export default function FileViewer({
     return () => { closed = true; };
   }, [blob, isText]);
 
-  return () => {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [objectUrl]);
-
-  useEffect(() => {
-    if (!blob) return;
-    if (mime.startsWith('text/') || mime.includes('json') || mime.includes('javascript') || mime.includes('markdown')) {
-      blob.text().then(setText).catch(() => setText(''));
-    }
-  }, [blob, mime]);
-
-  const executable = looksLikeHtml(node.name, mime);
-
   return (
     <div ref={surfaceRef} className="mlv-viewer" role="dialog" aria-modal="true" aria-labelledby="mlv-viewer-title">
       <header className="mlv-viewer__header">
