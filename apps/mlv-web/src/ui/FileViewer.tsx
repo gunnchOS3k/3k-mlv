@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSurfaceFocus } from './focusSurface';
 import type { MlvNode } from '@3k-mlv/shared';
 import PrivacyBadge from './PrivacyBadge';
@@ -19,11 +19,34 @@ export default function FileViewer({
   const mime = (node.mime_type || '').toLowerCase();
   const surfaceRef = useRef<HTMLDivElement>(null);
   useSurfaceFocus(true, surfaceRef);
-  const [text, setText] = useState<string>('');
-  const objectUrl = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob]);
+  const [decoded, setDecoded] = useState<{ blob: Blob; text: string } | null>(null);
+  const [object, setObject] = useState<{ blob: Blob; url: string } | null>(null);
+  const text = decoded?.blob === blob ? decoded?.text ?? '' : '';
+  const objectUrl = object?.blob === blob ? object?.url : undefined;
+  const executable = looksLikeHtml(node.name, mime);
+  const isText = !executable && (mime.startsWith('text/') || mime.includes('json') || mime.includes('markdown'));
 
   useEffect(() => {
-    return () => {
+    if (!blob) {
+      setObject(null);
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    setObject({ blob, url });
+    return () => URL.revokeObjectURL(url);
+  }, [blob]);
+
+  useEffect(() => {
+    setDecoded(null);
+    if (!blob || !isText) return;
+    let closed = false;
+    void blob.text().then((text) => {
+      if (!closed) setDecoded({ blob, text });
+    }).catch(() => {});
+    return () => { closed = true; };
+  }, [blob, isText]);
+
+  return () => {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [objectUrl]);
@@ -72,7 +95,7 @@ export default function FileViewer({
             style={{ width: '100%', minHeight: '60vh', border: 0 }}
           />
         )}
-        {blob && (mime.startsWith('text/') || mime.includes('json') || mime.includes('markdown')) && (
+        {blob && isText && (
           <pre><code>{text}</code></pre>
         )}
         {blob && (mime.includes('gltf') || node.name.toLowerCase().endsWith('.glb')) && (

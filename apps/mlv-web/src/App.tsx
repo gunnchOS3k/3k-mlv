@@ -14,6 +14,7 @@ import Phone from './ui/Phone';
 import ListWorkspace from './ui/ListWorkspace';
 import FileViewer from './ui/FileViewer';
 import { createBrowserWorkspace } from './workspace/browserStore';
+import { createWorkspaceSession } from './workspace/workspaceSession.mjs';
 import { describeOffline } from './workspace/offline';
 import './campus/campus.css';
 import { portalReturnHref } from './portalReturn.mjs';
@@ -23,7 +24,6 @@ import type { WorldEntry, WorldSceneId } from './world/types';
 import { readReturnContext } from './world/ReturnContext';
 import {
   campusSlugFromHash,
-  clearProtectedHomeOnIdentityChange,
   homePrivacyView,
   ownWardrobeDisclosure,
   readHomeOwnerId,
@@ -108,12 +108,17 @@ export default function App() {
   const [status, setStatus] = useState('');
   const [route, setRoute] = useState(() => parseMlvDeepLink(window.location.hash || window.location.href));
   const [privateWaikeScore, setPrivateWaikeScore] = useState<string | null>(null);
-  const viewerRef = useRef<string | null>(null);
+  const viewerRequest = useRef(0);
   const portalHref = portalReturnHref(import.meta.env.VITE_GUNNCHOS_PORTAL_URL);
 
   const { signInWithGitHub, signOut } = useAuth();
   const remote = useMlvWorkspace();
   const local = useMemo(() => createBrowserWorkspace(), []);
+  const workspaceSession = useMemo(() => createWorkspaceSession(), []);
+  const closeViewer = useCallback(() => {
+    viewerRequest.current++;
+    setViewer(null);
+  }, []);
 
   const acceptedLearningHash = useRef(window.location.hash);
   const restoringLearningHash = useRef(false);
@@ -139,38 +144,44 @@ export default function App() {
     panel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [route.kind, route.uri]);
 
+  function switchWorkspace(next: SessionUser | null) {
+    const changed = workspaceSession.transition(next?.id ?? null);
+    setUser(next);
+    if (!changed) return;
+    closeViewer();
+    setNodes([]);
+    setPlacements([]);
+    setProjects([]);
+    setPhoneOpen(false);
+    setPrivateWaikeScore(null);
+    setHomeTheme('cozy');
+    setStatus('');
+    if (next) {
+      const scope = workspaceSession.capture(next.id);
+      // The SDK auth callback must return before starting another SDK request.
+      queueMicrotask(() => {
+        if (workspaceSession.current(scope)) void loadWorkspace(next);
+      });
+    }
+  }
+
   useEffect(() => {
-    let unsubscribe = () => {};
-    const boot = async () => {
-      if (!isSupabaseConfigured && sessionStorage.getItem(LOCAL_TEST_SESSION_KEY) === 'true') {
-        setUser(LOCAL_TEST_USER);
-        await loadWorkspace(LOCAL_TEST_USER);
-        return;
-      }
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
-        setUser(session.user as SessionUser);
-        await loadWorkspace(session.user as SessionUser);
-      }
-    };
-    boot();
+    if (!isSupabaseConfigured) {
+      if (sessionStorage.getItem(LOCAL_TEST_SESSION_KEY) === 'true') switchWorkspace(LOCAL_TEST_USER);
+      return () => { workspaceSession.transition(null); };
+    }
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        setUser(session.user as SessionUser);
-        loadWorkspace(session.user as SessionUser);
-      } else {
-        if (!isSupabaseConfigured && sessionStorage.getItem(LOCAL_TEST_SESSION_KEY) === 'true') return;
-        setUser(null);
-        setNodes([]);
-        setPlacements([]);
-        setProjects([]);
-      }
+      switchWorkspace((session?.user as SessionUser | undefined) ?? null);
     });
-    unsubscribe = () => subscription.unsubscribe();
-    return () => unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      workspaceSession.transition(null);
+    };
   }, []);
 
-  const loadWorkspace = async (sessionUser: SessionUser) => {
+  async function loadWorkspace(sessionUser: SessionUser) {
+    const scope = workspaceSession.capture(sessionUser.id);
+    if (!scope) return;
     const instance = local.ensurePlayerInstance(sessionUser.id);
     setHomeTheme(instance.home_theme);
     refreshLocal(sessionUser);
@@ -179,37 +190,36 @@ export default function App() {
       return;
     }
     const { error } = await remote.ensurePlayerInstance();
+    if (!workspaceSession.current(scope)) return;
     if (error) {
-      setStatus(`Signed in. Player instance RPC unavailable yet (${error.message}). Using local private store.`);
+      setStatus('Player instance is temporarily unavailable. Using the local private store.');
       return;
     }
-    const listed = await remote.listOwnNodes();
-    const placed = await remote.listOwnPlacements();
+    const [listed, placed] = await Promise.all([remote.listOwnNodes(), remote.listOwnPlacements()]);
+    if (!workspaceSession.current(scope)) return;
     if (!listed.error) {
-      const remoteNodes = listed.data as MlvNode[];
+      const remoteNodes = (listed.data as MlvNode[]).filter(node => node.owner_id === sessionUser.id);
       for (const node of remoteNodes) local.insertNode({ id: sessionUser.id }, node);
       setNodes(remoteNodes);
     }
-    if (!placed.error) setPlacements(placed.data as MlvWorldPlacement[]);
+    if (!placed.error) {
+      setPlacements((placed.data as MlvWorldPlacement[]).filter(placement => placement.owner_id === sessionUser.id));
+    }
     setStatus('Signed in. New uploads default PRIVATE. Hosted workspace sync is active.');
-  };
+  }
 
-  const refreshLocal = (sessionUser: SessionUser) => {
+  function refreshLocal(sessionUser: SessionUser) {
+    if (!workspaceSession.capture(sessionUser.id)) return;
     setNodes(local.listVisible(sessionUser, sessionUser.id));
     setPlacements(local.listPlacements(sessionUser, sessionUser.id));
-  };
+  }
 
-  useEffect(() => {
-    const next = user?.id || null;
-    setPrivateWaikeScore((current) => clearProtectedHomeOnIdentityChange(viewerRef.current, next, current));
-    viewerRef.current = next;
-  }, [user?.id]);
-
+  const accountScope = workspaceSession.capture(user?.id ?? null);
   const rememberPrivateScore = useCallback((score: string | null) => {
-    setPrivateWaikeScore(score);
-  }, []);
+    if (workspaceSession.current(accountScope)) setPrivateWaikeScore(score);
+  }, [accountScope, workspaceSession]);
 
-  const actor = user ? { id: user.id } : null;
+  const actor = user && accountScope ? { id: user.id } : null;
   const homeOwnerQuery = readHomeOwnerId(route.uri || '');
   const visitingOtherHome = Boolean(actor && homeOwnerQuery && homeOwnerQuery !== actor.id);
   const homePrivacy = actor ? homePrivacyView({
@@ -234,8 +244,9 @@ export default function App() {
     && (route.campus_slug === 'network-twin' || (route.campus_rest || []).includes('network-twin'));
 
   const handleUpload = async (file: File) => {
-    if (!actor) return;
+    if (!actor || !workspaceSession.current(accountScope)) return;
     const result = await local.uploadPrivate(actor, file);
+    if (!workspaceSession.current(accountScope)) return;
     if (!result.ok) {
       setStatus(`Upload blocked: ${result.reason}`);
       return;
@@ -243,6 +254,7 @@ export default function App() {
     refreshLocal({ id: actor.id });
     if (isSupabaseConfigured) {
       const mirrored = await remote.mirrorPrivateUpload(result.node, result.placement, file);
+      if (!workspaceSession.current(accountScope)) return;
       if (mirrored.error) {
         setStatus(`${file.name} is PRIVATE in this browser; hosted sync failed (${mirrored.error.message}).`);
         return;
@@ -252,14 +264,15 @@ export default function App() {
   };
 
   const handleShare = async (node: MlvNode) => {
-    if (!actor) return;
+    if (!actor || !workspaceSession.current(accountScope)) return;
     const result = await local.share(actor, node.id);
-    if (!result.ok) return;
+    if (!result.ok || !workspaceSession.current(accountScope)) return;
     refreshLocal({ id: actor.id });
     let token = result.token;
     let hosted = false;
     if (isSupabaseConfigured) {
       const shared = await remote.createShare(node.id);
+      if (!workspaceSession.current(accountScope)) return;
       if (!shared.error && shared.data) {
         token = shared.data.token;
         hosted = true;
@@ -267,11 +280,12 @@ export default function App() {
     }
     const link = `gunnchos://mlv/share/${token}`;
     await navigator.clipboard?.writeText(link).catch(() => undefined);
+    if (!workspaceSession.current(accountScope)) return;
     setStatus(`${hosted ? 'Hosted' : 'Browser-local'} unlisted share link copied. It is not in public discovery.`);
   };
 
   const handlePublish = async (node: MlvNode) => {
-    if (!actor) return;
+    if (!actor || !workspaceSession.current(accountScope)) return;
     const confirmed = window.confirm(`Publish "${node.name}"? It will become publicly discoverable.`);
     const result = local.publish(actor, node.id, confirmed);
     if (!result.ok) {
@@ -281,6 +295,7 @@ export default function App() {
     refreshLocal({ id: actor.id });
     if (isSupabaseConfigured) {
       const published = await remote.publishNode(node.id, result.node.metadata);
+      if (!workspaceSession.current(accountScope)) return;
       if (published.error) {
         setStatus(`${node.name} is PUBLIC in this browser; hosted publish failed (${published.error.message}).`);
         return;
@@ -290,12 +305,13 @@ export default function App() {
   };
 
   const handleMakePrivate = async (node: MlvNode) => {
-    if (!actor) return;
+    if (!actor || !workspaceSession.current(accountScope)) return;
     const result = local.unpublish(actor, node.id);
     if (!result.ok) return;
     refreshLocal({ id: actor.id });
     if (isSupabaseConfigured) {
       const privateResult = await remote.makeNodePrivate(node.id, result.node.metadata);
+      if (!workspaceSession.current(accountScope)) return;
       if (privateResult.error) {
         setStatus(`${node.name} is PRIVATE in this browser; hosted revoke needs retry (${privateResult.error.message}).`);
         return;
@@ -305,16 +321,16 @@ export default function App() {
   };
 
   const handleRename = async (node: MlvNode) => {
-    if (!actor) return;
+    if (!actor || !workspaceSession.current(accountScope)) return;
     const name = window.prompt('Rename file', node.name);
-    if (!name) return;
+    if (!name || !workspaceSession.current(accountScope)) return;
     local.mutate(actor, node.id, { name });
     refreshLocal({ id: actor.id });
     if (isSupabaseConfigured) await remote.updateNode(node.id, { name });
   };
 
   const handleDelete = async (node: MlvNode) => {
-    if (!actor) return;
+    if (!actor || !workspaceSession.current(accountScope)) return;
     const deletedAt = new Date().toISOString();
     local.mutate(actor, node.id, { deleted_at: deletedAt });
     refreshLocal({ id: actor.id });
@@ -322,13 +338,18 @@ export default function App() {
   };
 
   const handleOpen = async (node: MlvNode) => {
-    let blob = actor ? local.blobFor(actor, node.id) : null;
-    if (!blob && actor && isSupabaseConfigured && node.owner_id === actor.id) {
+    if (!actor || !workspaceSession.current(accountScope) || visitingOtherHome ||
+        node.owner_id !== actor.id || node.deleted_at) return;
+    const request = ++viewerRequest.current;
+    let blob = local.blobFor(actor, node.id);
+    if (!blob && isSupabaseConfigured) {
       const downloaded = await remote.downloadOwnNode(node);
       if (!downloaded.error) blob = downloaded.data;
     }
-    setViewer({ node, blob });
+    if (workspaceSession.current(accountScope) && request === viewerRequest.current) setViewer({ node, blob });
   };
+
+  useEffect(closeViewer, [closeViewer, route.uri]);
 
   const navigateToScene = useCallback((sceneId: WorldSceneId) => {
     window.location.hash = sceneHash(sceneId, window.location.hash);
@@ -336,34 +357,32 @@ export default function App() {
 
   const handleSignOut = async () => {
     const { error } = await signOut();
+    if (!workspaceSession.current(accountScope)) return;
     if (error) {
       setStatus(`Sign out failed: ${error.message}`);
       return;
     }
-    setUser(null);
-    setNodes([]);
-    setPlacements([]);
-    setProjects([]);
-    setViewer(null);
     sessionStorage.removeItem(LOCAL_TEST_SESSION_KEY);
+    switchWorkspace(null);
   };
 
   useEffect(() => {
-    if (!user || route.kind !== 'share' || !route.share_token) return;
+    if (!accountScope || route.kind !== 'share' || !route.share_token) return;
+    const request = ++viewerRequest.current;
     let cancelled = false;
+    const current = () => !cancelled && request === viewerRequest.current && workspaceSession.current(accountScope);
     void (async () => {
       const localShared = await local.openShare(route.share_token!);
+      if (!current()) return;
       if (localShared.ok && localShared.node && localShared.shareContext) {
-        if (!cancelled) {
-          setViewer({ node: localShared.node, blob: local.blobFor(null, localShared.node.id, localShared.shareContext) });
-          setStatus('Opened an unlisted shared node. The bearer token was not added to public discovery.');
-        }
+        setViewer({ node: localShared.node, blob: local.blobFor(null, localShared.node.id, localShared.shareContext) });
+        setStatus('Opened an unlisted shared node. The bearer token was not added to public discovery.');
         return;
       }
       if (isSupabaseConfigured) {
         const hosted = await remote.openShare(route.share_token!);
         const row = Array.isArray(hosted.data) ? hosted.data[0] : null;
-        if (!hosted.error && row && !cancelled) {
+        if (!hosted.error && row && current()) {
           const sharedNode: MlvNode = {
             ...row,
             sha256: null,
@@ -377,21 +396,21 @@ export default function App() {
           return;
         }
       }
-      if (!cancelled) setStatus('Share link is unknown, expired, revoked, or unavailable in this environment.');
+      if (current()) setStatus('Share link is unknown, expired, revoked, or unavailable in this environment.');
     })();
     return () => { cancelled = true; };
-  }, [route.kind, route.share_token, user, local]);
+  }, [route.kind, route.share_token, accountScope, workspaceSession, local]);
 
   useEffect(() => {
-    if (!user || !route.node_id || !['node', 'public'].includes(route.kind || '')) return;
-    const node = nodes.find((candidate) => candidate.id === route.node_id);
+    if (!workspaceSession.current(accountScope) || !actor || !route.node_id || !['node', 'public'].includes(route.kind || '')) return;
+    const node = nodes.find((candidate) => candidate.owner_id === actor.id && candidate.id === route.node_id);
     if (!node || (route.kind === 'public' && node.visibility !== 'public')) {
       setStatus('Requested node is unavailable for this identity and visibility state.');
       return;
     }
     const blob = actor ? local.blobFor(actor, node.id) : null;
     setViewer({ node, blob });
-  }, [route.kind, route.node_id, user, nodes, actor?.id, local]);
+  }, [route.kind, route.node_id, accountScope, workspaceSession, nodes, actor?.id, local]);
 
   if (!user) {
     return (
@@ -412,8 +431,7 @@ export default function App() {
             type="button"
             onClick={() => {
               sessionStorage.setItem(LOCAL_TEST_SESSION_KEY, 'true');
-              setUser(LOCAL_TEST_USER);
-              void loadWorkspace(LOCAL_TEST_USER);
+              switchWorkspace(LOCAL_TEST_USER);
               setStatus('Local test identity only. Not production GitHub OAuth.');
             }}
           >
@@ -460,7 +478,7 @@ export default function App() {
         })}
       </p>
       <p className="mlv-kicker">Home theme: {homeTheme} · visible placements: {placements.length}</p>
-      <div className={`mlv-stage${route.kind === 'academic' ? ' mlv-stage--learning' : ''}`}>
+      <div key={user.id} className={`mlv-stage${route.kind === 'academic' ? ' mlv-stage--learning' : ''}`}>
         <Suspense fallback={<p className="mlv-campus">Loading world…</p>}>
           <WorldRuntime
             initialWorld={worldEntry}
@@ -502,7 +520,7 @@ export default function App() {
         )}
         {site === 'HOME' && listOpen && !visitingOtherHome && (
           <ListWorkspace
-            nodes={nodes.filter((n) => !n.deleted_at)}
+            nodes={nodes.filter((n) => n.owner_id === actor?.id && !n.deleted_at)}
             onOpen={handleOpen}
             onShare={handleShare}
             onPublish={handlePublish}
@@ -519,18 +537,21 @@ export default function App() {
                 nodes={nodes}
                 actor={actor}
                 onWorkingCopy={(node) => {
+                  if (!workspaceSession.current(accountScope)) return;
                   local.insertNode(actor, node);
                   refreshLocal({ id: actor.id });
                   if (isSupabaseConfigured) void remote.mirrorNode(node);
                   setStatus(`${node.name} saved as a private working copy. It is not public.`);
                 }}
                 onCreatePrivate={(node) => {
+                  if (!workspaceSession.current(accountScope)) return;
                   local.insertNode(actor, node);
                   refreshLocal({ id: actor.id });
                   if (isSupabaseConfigured) void remote.mirrorNode(node);
                   setStatus(`${node.name} is in My Gallery and stays private.`);
                 }}
                 onPublish={async (node, wing) => {
+                  if (!workspaceSession.current(accountScope)) return;
                   const confirmed = window.confirm(`Publish "${node.name}" to ${wing === 'exchange_7gc' ? '7GC Exchange' : 'Public Community Gallery'}?`);
                   const result = local.publishGallery(actor, node.id, confirmed, wing);
                   if (!result.ok) {
@@ -540,6 +561,7 @@ export default function App() {
                   refreshLocal({ id: actor.id });
                   if (isSupabaseConfigured) {
                     const published = await remote.publishNode(node.id, result.node.metadata);
+                    if (!workspaceSession.current(accountScope)) return;
                     if (published.error) {
                       setStatus(`${node.name} is published locally; hosted publish failed (${published.error.message}).`);
                       return;
@@ -575,8 +597,8 @@ export default function App() {
         onClose={() => setPhoneOpen(false)}
         projects={projects}
       />
-      {viewer && (
-        <FileViewer node={viewer.node} blob={viewer.blob} onClose={() => setViewer(null)} />
+      {viewer && accountScope && (
+        <FileViewer node={viewer.node} blob={viewer.blob} onClose={closeViewer} />
       )}
     </div>
   );
