@@ -31,7 +31,7 @@ for(const mobile of [false,true]){
  const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'});
  const page=await context.newPage(),run={mode,steps:[],errors:[]};report.runs.push(run);page.on('pageerror',error=>run.errors.push(String(error)));
  const panel=()=>page.getByRole('region',{name:'Connected My WAIKE',exact:true});
- const activate=async locator=>{await locator.scrollIntoViewIfNeeded();return mobile?locator.tap():locator.click();};
+ const activate=locator=>mobile?locator.tap():locator.click();
  const mark=(name,detail={})=>{run.steps.push({name,...detail});console.log(mode+': '+name);};
  const allowLeave=async action=>{page.once('dialog',dialog=>dialog.accept());await action();};
  const signIn=async username=>{await panel().getByLabel('School site',{exact:true}).fill(cfg.site);await panel().getByLabel('WAIKE username',{exact:true}).fill(username);await panel().getByLabel('WAIKE password',{exact:true}).fill(cfg.password);await activate(panel().getByRole('button',{name:'Sign in to WAIKE',exact:true}));await panel().getByRole('button',{name:'Start or resume learning',exact:true}).waitFor();await activate(panel().getByRole('button',{name:'Start or resume learning',exact:true}));await panel().getByRole('heading',{name:'Lessons',exact:true}).waitFor();};
@@ -97,7 +97,7 @@ for(const mobile of [false,true]){
   mark('Revocation during sync clears private course DOM');
   assert.deepEqual(run.errors,[]);run.result='PASS';
   report.api.push({mode,ownSubmission:sid});
- }catch(error){run.result='FAIL';run.failure=error.stack||String(error);await page.screenshot({path:`${out}/${mode}-failure.png`}).catch(()=>{});}
+ }catch(error){run.result='FAIL';run.failure=error.stack||String(error);const review=panel().getByTestId('instructor-queue');if(await review.count()){run.reviewDiagnostic={selection:await review.getByLabel('Assignment to review').inputValue(),alerts:await review.getByRole('alert').allTextContents(),rows:await review.getByTestId('queue-list').getByRole('button').allTextContents()};}await page.screenshot({path:`${out}/${mode}-failure.png`}).catch(()=>{});}
  finally{await context.close();writeFileSync(out+'/browser-journeys.json',JSON.stringify(report,null,2)+'\n');}
 }
 try{
