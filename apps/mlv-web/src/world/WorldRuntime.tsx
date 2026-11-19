@@ -1,12 +1,12 @@
 import { Canvas } from '@react-three/fiber';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import AccessibilityDirectNav from './AccessibilityDirectNav';
 import AvatarController from './AvatarController';
 import { nextGamepadFrame, readGamepad } from './GamepadControls';
 import type { PadAxes } from './GamepadControls';
 import InteractionPrompt from './InteractionPrompt';
-import { shouldAcceptActivation } from './interactionFocus.mjs';
+import { shouldAcceptActivation, trackWorldMovementKey, worldKeyboardAllowed } from './interactionFocus.mjs';
 import MobileControls from './MobileControls';
 import SceneMinimap from './SceneMinimap';
 import ThirdPersonCamera from './ThirdPersonCamera';
@@ -47,6 +47,7 @@ type Props = {
   onGallery?: (destination: string) => void;
   onNetworkTwin?: (destination: string) => void;
   homePrivacy?: HomePrivacy | null;
+  modalOpen?: boolean;
   planningSlot?: ReactNode;
   /** Optional accepted-main exterior massing for an arrival scene. */
   massing?: ReactNode;
@@ -69,6 +70,7 @@ export default function WorldRuntime({
   onGallery,
   onNetworkTwin,
   homePrivacy,
+  modalOpen = false,
   planningSlot,
   massing,
 }: Props) {
@@ -89,6 +91,17 @@ export default function WorldRuntime({
   const [transitionLabel, setTransitionLabel] = useState('Entering…');
   const [reducedMotion, setReducedMotion] = useState(false);
   const [gamepadConnected, setGamepadConnected] = useState(false);
+  const movementKeys = useRef(new Set<string>());
+  const inputSuspended = transition || modalOpen;
+  const suspendedRef = useRef(inputSuspended);
+  suspendedRef.current = inputSuspended;
+  const resetMotion = useCallback(() => {
+    movementKeys.current.clear();
+    setMove((axis) => axis.x || axis.y ? { x: 0, y: 0 } : axis);
+    setLook((axis) => axis.x || axis.y ? { x: 0, y: 0 } : axis);
+  }, []);
+
+  useLayoutEffect(resetMotion, [resetMotion, mode, sceneId, requestedDefinition, inputSuspended, seated]);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const sceneRef = useRef(sceneId);
   const posRef = useRef(pos);
@@ -247,40 +260,62 @@ export default function WorldRuntime({
     });
   }, [worldDef.id, worldDef.sceneId, pos, facing, navigateToScene, onStatus, seated, onPrivateFile, onPublicFile, onGallery, onNetworkTwin, onSignOut]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.repeat) return;
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      const interactiveElement = Boolean(target && ['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
-      const typing = Boolean(target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable));
-      const inOverlay = Boolean(target?.closest('.mlv-waike-panel, [role="dialog"]'));
-      const destination = destinationForShortcut(event.key);
-      if (destination && !event.metaKey && !event.ctrlKey && !event.altKey && !interactiveElement) {
-        event.preventDefault();
-        navigateToScene(destination.entryScene);
-        return;
-      }
-      if ((event.key === 'e' || event.key === 'E' || event.key === 'Enter') && !typing && !inOverlay && !(interactiveElement && event.key === 'Enter')) {
-        if (near) {
-          event.preventDefault();
-          activate(near);
-        }
-      }
-      if (event.key === 'Escape') {
-        setSeated(false);
-        setMove({ x: 0, y: 0 });
-        setLook({ x: 0, y: 0 });
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [near, activate, navigateToScene]);
-
   const nearRef = useRef(near);
   const activateRef = useRef(activate);
   const previousPad = useRef<PadAxes | null>(null);
   nearRef.current = near;
   activateRef.current = activate;
+
+  useEffect(() => {
+    const clearKeys = () => movementKeys.current.clear();
+    const onKeyUp = (event: KeyboardEvent) => movementKeys.current.delete(event.key.toLowerCase());
+    const onKey = (event: KeyboardEvent) => {
+      if (suspendedRef.current || !worldKeyboardAllowed(event, document)) {
+        clearKeys();
+        return;
+      }
+      if (trackWorldMovementKey(movementKeys.current, event)) {
+        event.preventDefault();
+        return;
+      }
+      if (event.repeat) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const interactiveElement = Boolean(target?.closest('button, a[href], [role="button"]'));
+      const destination = destinationForShortcut(event.key);
+      if (destination && !interactiveElement) {
+        event.preventDefault();
+        navigateToScene(destination.entryScene);
+        return;
+      }
+      if ((event.key.toLowerCase() === 'e' || (event.key === 'Enter' && !interactiveElement)) && nearRef.current) {
+        event.preventDefault();
+        activateRef.current(nearRef.current);
+      }
+      if (event.key === 'Escape') {
+        setSeated(false);
+        resetMotion();
+      }
+    };
+    const onVisibility = () => { if (document.hidden) resetMotion(); };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('blur', resetMotion);
+    window.addEventListener('hashchange', resetMotion);
+    window.addEventListener('popstate', resetMotion);
+    document.addEventListener('focusin', clearKeys);
+    document.addEventListener('compositionstart', clearKeys);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp, true);
+      window.removeEventListener('blur', resetMotion);
+      window.removeEventListener('hashchange', resetMotion);
+      window.removeEventListener('popstate', resetMotion);
+      document.removeEventListener('focusin', clearKeys);
+      document.removeEventListener('compositionstart', clearKeys);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [navigateToScene, resetMotion]);
 
   useEffect(() => {
     let frame = 0;
@@ -291,17 +326,17 @@ export default function WorldRuntime({
       previousPad.current = step.nextPrevious;
       setGamepadConnected((connected) => (connected === step.connected ? connected : step.connected));
       const academicOpen = window.location.hash.includes('/mlv/academic/');
-      const dialogOpen = document.querySelector('[role="dialog"]');
-      if (step.edges.interactPressed && nearRef.current && !academicOpen && !dialogOpen) {
+      const inputAvailable = !suspendedRef.current && document.hasFocus() && !document.hidden;
+      if (inputAvailable && step.edges.interactPressed && nearRef.current && !academicOpen) {
         activateRef.current(nearRef.current);
       }
-      if (step.edges.backPressed) {
+      if (inputAvailable && step.edges.backPressed) {
         setSeated(false);
         setMove({ x: 0, y: 0 });
         setLook({ x: 0, y: 0 });
         setMode((value) => (value === 'LIST' ? 'WORLD' : value));
       }
-      if (step.edges.menuPressed) setMode((value) => (value === 'LIST' ? 'WORLD' : 'LIST'));
+      if (inputAvailable && step.edges.menuPressed) setMode((value) => (value === 'LIST' ? 'WORLD' : 'LIST'));
       frame = window.requestAnimationFrame(poll);
     };
     frame = window.requestAnimationFrame(poll);
@@ -382,15 +417,17 @@ export default function WorldRuntime({
                 pitch={pitch}
                 onPitchChange={setPitch}
                 seated={seated}
+                movementKeys={movementKeys}
+                inputSuspended={inputSuspended}
               />
               <ThirdPersonCamera target={pos} yaw={facing} pitch={pitch} collisions={worldDef.collisions} reducedMotion={reducedMotion} />
             </Suspense>
           </Canvas>
           {!massing && <SceneMinimap def={worldDef} position={pos} facing={facing} variant="inset" />}
           <MobileControls
-            onMove={(x, y) => setMove({ x, y })}
-            onLook={(x, y) => setLook({ x, y })}
-            onInteract={() => { if (near) activate(near); }}
+            onMove={(x, y) => { if (!inputSuspended) setMove({ x, y }); }}
+            onLook={(x, y) => { if (!inputSuspended) setLook({ x, y }); }}
+            onInteract={() => { if (near && !inputSuspended) activate(near); }}
             onBack={() => {
               setSeated(false);
               setMove({ x: 0, y: 0 });

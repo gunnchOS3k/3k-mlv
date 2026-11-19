@@ -488,6 +488,7 @@ export default function App() {
               if (destination.startsWith('#')) window.location.hash = destination;
             }}
             homePrivacy={homePrivacy}
+            modalOpen={phoneOpen || viewer !== null}
             massing={(activeScene?.sceneKind === 'campus-arrival' || (route.kind === 'campus' && !networkTwinOpen)) && campusSlug ? (
               <CampusWorld slug={campusSlug} phaseId={CAMPUS_ENTRY_PHASE[campusSlug] || 'PILOT'} />
             ) : undefined}

@@ -7,6 +7,8 @@ import { resolve, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { waikeSourceBinding } from '../packages/shared/src/campus/waikeSourceBinding.js';
 const root=process.cwd();
+const browserScript=process.env.MLV_WAIKE_CHECK==='world-input'
+  ? 'scripts/run_mlv_waike_world_input_chrome.mjs' : 'scripts/run_mlv_waike_integration_chrome.mjs';
 const hubFixture=resolve('artifacts/mlv-waike-integration-20261116/local_hub.py');
 const platform=process.env.MLV_WAIKE_PLATFORM_ROOT,curriculum=process.env.MLV_WAIKE_CURRICULUM_ROOT,python=process.env.MLV_WAIKE_PYTHON;
 if(!platform||!curriculum||!python)throw Error('Explicit preserved WAIKE source, curriculum and existing Python paths required');
@@ -30,7 +32,7 @@ try{
  const web=start('actual-web',join(root,'apps/mlv-web/node_modules/.bin/vite'),['--host','127.0.0.1','--port','3943','--strictPort'],join(root,'apps/mlv-web'));await ready('http://127.0.0.1:3943/',web);
  writeFileSync(join(out,'local-runtime-environment.json'),JSON.stringify({platform:pin(platform),curriculum:pin(curriculum),mlv:pin(root),hub:'http://127.0.0.1:3941',contentHost:'http://127.0.0.1:3942',web:'http://127.0.0.1:3943',disposable:true,normalPasswordAuth:true,fixtureSeeding:false,provider:'default/unavailable; no paid inference configured',privateConfigRetainedAt:configPath,publicLiveAccepted:false,hostedPreview:false,physicalDevice:false},null,2)+'\n');
  let activeHub = hub;
- const browser=spawn(process.execPath,['scripts/run_mlv_waike_integration_chrome.mjs'],{cwd:root,env,stdio:['ignore','inherit','inherit','ipc']});
+ const browser=spawn(process.execPath,[browserScript],{cwd:root,env,stdio:['ignore','inherit','inherit','ipc']});
  browser.on('message', async message => {
   try {
    if(message.command === 'stop-hub') await stop(activeHub);

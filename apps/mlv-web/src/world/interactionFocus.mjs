@@ -41,3 +41,34 @@ export function focusReturnTarget({ promptAvailable, openerAvailable, headingAva
   if (headingAvailable) return 'heading';
   return 'none';
 }
+
+const movementKeys = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
+const appInput = [
+  'input', 'textarea', 'select', '[contenteditable]:not([contenteditable="false"])',
+  '[role="textbox"]', '[role="combobox"]', '[role="listbox"]', '[role="slider"]',
+  '[role="spinbutton"]', '[role="grid"]', '[role="menu"]', '[role="tablist"]',
+  '.mlv-waike-panel', '[role="dialog"]', 'dialog[open]',
+].join(', ');
+
+function belongsToApplication(target) {
+  if (!target?.closest) return false;
+  if (target.isContentEditable || target.closest(appInput)) return true;
+  return Boolean(target.closest('button, a[href], [role="button"]') && !target.closest('[data-world-runtime]'));
+}
+
+/** Check both the event origin and focus, including when native widgets retarget an event. */
+export function worldKeyboardAllowed(event, document) {
+  return !event.defaultPrevented && !event.isComposing && event.keyCode !== 229 &&
+    !event.metaKey && !event.ctrlKey && !event.altKey &&
+    !document.hidden && document.hasFocus() &&
+    !belongsToApplication(event.composedPath?.()[0] ?? event.target) &&
+    !belongsToApplication(document.activeElement);
+}
+
+/** A held OS repeat must not re-arm movement after focus or route clears. */
+export function trackWorldMovementKey(held, event) {
+  const key = event.key.toLowerCase();
+  if (!movementKeys.has(key)) return false;
+  if (!event.repeat) held.add(key);
+  return true;
+}
