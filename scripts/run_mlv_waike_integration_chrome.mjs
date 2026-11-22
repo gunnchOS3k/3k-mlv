@@ -90,35 +90,54 @@ for(const mobile of [false,true]){
   await fillDraft(panel().getByLabel('Feedback',{exact:true}),'Disposable software review feedback. No real learner mark or competency acceptance.');await panel().getByRole('checkbox').check();await activate(panel().getByRole('button',{name:'Return grade',exact:true}));await panel().getByTestId('instructor-status').waitFor();mark('Authorized instructor uses preserved criteria/observations/feedback UI',{softwareFixtureScoreOnly:true});
   await activate(panel().getByRole('button',{name:'Sign out of WAIKE',exact:true}));await signIn(name);await activate(panel().getByRole('button',{name:'Assignments',exact:true}));await panel().getByLabel('Available assignment',{exact:true}).selectOption('ISH-4505');await activate(panel().getByRole('button',{name:/^Attempt 1 ·/}));await panel().getByTestId('receipt-card').getByText(/Disposable software review feedback/).waitFor();mark('Learner reads own returned feedback and receipt');
   // Interrupt only learner A's bookmark write, keeping the real Hub alive for account B.
-  const retryLesson=catalog.lessons[mobile?2:1];
+  const bookmarkable=catalog.lessons.slice(1).filter(lesson=>!lesson.no_ai_required||!lesson.assignment_id);
+  const retryLesson=bookmarkable[mobile?1:0];
+  assert.ok(retryLesson,'Each journey requires a distinct ordinary lesson that permits bookmarks');
   const openRetryLesson=async()=>{
    await activate(panel().getByRole('button',{name:retryLesson.title,exact:true}));
    await panel().getByRole('button',{name:'Save reading position',exact:true}).waitFor();
   };
   const mutationUrl=hub+'/api/v1/sync/mutations';
-  let interruptedBookmark;
-  const interruptBookmark=async route=>{
-   const request=route.request();
-   if(request.method()!=='POST')return route.continue();
-   interruptedBookmark=request.postDataJSON();
-   await route.abort();
-  };
+  const saveBookmark=()=>activate(panel().getByRole('button',{name:'Save reading position',exact:true}));
+  const bookmarkConfirmed=()=>panel().getByRole('status').filter({hasText:'school Hub receipt confirmed'}).waitFor();
+  const isBookmarkWrite=request=>request.url()===mutationUrl&&request.method()==='POST';
+  async function interruptBookmark() {
+   let mutation;
+   const intercept=async route=>{
+    const request=route.request();
+    if(!isBookmarkWrite(request))return route.continue();
+    mutation=request.postDataJSON();
+    await route.abort();
+   };
+   await page.route(mutationUrl,intercept);
+   try{
+    await saveBookmark();
+    await panel().getByRole('alert').filter({hasText:'Bookmark not confirmed.'}).waitFor();
+   }finally{await page.unroute(mutationUrl,intercept);}
+   assert.ok(mutation?.client_mutation_id&&mutation.lease_id,'Interrupted work retains its mutation identity and lease');
+   return mutation;
+  }
   await activate(panel().getByRole('button',{name:'Lessons and labs',exact:true}));
   await openRetryLesson();
-  await page.route(mutationUrl,interruptBookmark);
-  try{
-   await activate(panel().getByRole('button',{name:'Save reading position',exact:true}));
-   await panel().getByRole('alert').filter({hasText:'Bookmark not confirmed.'}).waitFor();
-  }finally{await page.unroute(mutationUrl,interruptBookmark);}
-  const interruptedId=interruptedBookmark?.client_mutation_id;
-  assert.ok(interruptedId,'The interrupted write must have an existing mutation identity');
+  const rejectedFirstDelivery=await interruptBookmark();
+  const retryWrite=page.waitForRequest(isBookmarkWrite);
+  await saveBookmark();
+  const retryPayload=(await retryWrite).postDataJSON();
+  assert.deepEqual(retryPayload,rejectedFirstDelivery);
+  await bookmarkConfirmed();
+  const retriedReceipt=await call('GET','/sync/receipts/'+retryPayload.client_mutation_id,ownToken);
+  assert.equal(retriedReceipt.status,200);
+  assert.equal(retriedReceipt.body.actor_id,cfg.users[name]);
+  mark('Original learner retries with the same mutation and lease and gets a real Hub receipt');
+  const interruptedBookmark=await interruptBookmark();
+  const interruptedId=interruptedBookmark.client_mutation_id;
 
   // Reuse this exact tab, browser identity and device with a different enrolled learner.
   await activate(panel().getByRole('button',{name:'Sign out of WAIKE',exact:true}));
   await signIn('peer');
   assert.equal(await panel().getByRole('alert').filter({hasText:'Bookmark not confirmed.'}).count(),0);
   await openRetryLesson();
-  const peerWrite=page.waitForRequest(request=>request.url()===mutationUrl&&request.method()==='POST');
+  const peerWrite=page.waitForRequest(isBookmarkWrite);
   await activate(panel().getByRole('button',{name:'Save reading position',exact:true}));
   const peerBookmark=(await peerWrite).postDataJSON();
   const peerId=peerBookmark?.client_mutation_id;
