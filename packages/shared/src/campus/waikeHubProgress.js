@@ -25,14 +25,26 @@ export function createWaikeHubProgress({ hubUrl, getToken, fetchImpl = globalThi
     pull(sectionId) { return request(getToken(), `/api/v1/sync/pull?section_id=${encodeURIComponent(sectionId)}&since_revision=0`); },
     async save({ sectionId, siteId, actorId, document, scrollOffset, previous, pending }) {
       const auth = getToken();
-      const mutation = pending || { client_mutation_id: crypto.randomUUID(), site_id: siteId, section_id: sectionId, device_id: deviceId,
-        entity_type: 'lesson_progress', entity_id: document.id, base_revision: previous?.revision || 0, operation: 'upsert',
+      if (!auth || !actorId) throw new Error('School session changed. Sign in again.');
+      const mutation = pending?.mutation ?? {
+        client_mutation_id: crypto.randomUUID(), site_id: siteId, section_id: sectionId, device_id: deviceId,
+        entity_type: 'lesson_progress', entity_id: document.id, base_revision: previous?.revision ?? 0, operation: 'upsert',
         payload: { pack_id: document.package_id, lesson_id: document.id, path: document.source_path,
-          scroll_offset: Math.max(0, scrollOffset), percent_complete: previous?.percent_complete || 0 }, local_sequence: Date.now() };
-      if (mutation.site_id !== siteId || mutation.section_id !== sectionId || mutation.payload.lesson_id !== document.id || mutation.payload.pack_id !== document.package_id) throw new Error('Bookmark retry belongs to different work');
+          scroll_offset: Math.max(0, scrollOffset) }, local_sequence: Date.now(),
+      };
+      if (pending && (!pending.mutation || pending.actorId !== actorId || pending.hubUrl !== base ||
+          mutation.device_id !== deviceId || mutation.site_id !== siteId || mutation.section_id !== sectionId ||
+          mutation.entity_id !== document.id || mutation.payload.lesson_id !== document.id ||
+          mutation.payload.pack_id !== document.package_id)) {
+        throw new Error('Bookmark retry belongs to a different learner, device or course.');
+      }
       try {
         if (!mutation.lease_id) {
           const lease = await request(auth, '/api/v1/sync/leases', { section_id: sectionId, device_id: deviceId, ttl_hours: 1 });
+          if (!lease.lease_id || lease.user_id !== actorId || lease.site_id !== siteId ||
+              lease.section_id !== sectionId || lease.device_id !== deviceId) {
+            throw new Error('The school lease does not match this learner, device and course.');
+          }
           mutation.lease_id = lease.lease_id;
         }
         let result;
@@ -45,7 +57,11 @@ export function createWaikeHubProgress({ hubUrl, getToken, fetchImpl = globalThi
         }
         if (result.sync_status !== 'acknowledged' || result.ack_durable !== true || !confirmedReceipt(result.receipt, mutation, actorId)) throw new Error(`Bookmark not acknowledged: ${result.sync_status || 'missing receipt'}`);
         return { receipt: result, pending: null };
-      } catch (error) { error.pending = mutation; throw error; }
+      } catch (error) {
+        // Retry ownership is local only. The original mutation stays on the existing wire protocol.
+        error.pending = { actorId, hubUrl: base, mutation };
+        throw error;
+      }
     },
   };
 }

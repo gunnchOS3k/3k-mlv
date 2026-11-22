@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { resolve, join } from 'node:path';
 
-export const WAIKE_PLATFORM_PIN = '70a30955300d3a079fa180f43940f7385396af45';
+export const WAIKE_PLATFORM_PIN = '30539d9affe8d1ad2eccf1292e5aaacb06ed0a32';
 /** Opt-in source dependency, never a package install or a fallback LMS. */
 export function waikeSourceBinding(input) {
   if (!input) return null;

@@ -56,13 +56,13 @@ export default function WaikeConnectedWorkspace({ returnHref, surfaceActive }: {
     clearSession(); setError('Your school session ended. Sign in again; private records have been cleared.');
   }) : null, [validHub, sourceBound, clearSession, sessionToken]);
   const progress = useMemo(() => {
-    if (!validHub) return null;
+    if (!validHub || !sessionToken) return null;
     let deviceId: string | null = null;
     try {
       deviceId = localStorage.getItem('waike_device_id');
       if (!deviceId) { deviceId = `device_${crypto.randomUUID()}`; localStorage.setItem('waike_device_id', deviceId); }
     } catch { deviceId = `device_${crypto.randomUUID()}`; }
-    return createWaikeHubProgress({ hubUrl: validHub, getToken: () => token.current, deviceId });
+    return createWaikeHubProgress({ hubUrl: validHub, getToken: () => token.current === sessionToken ? sessionToken : null, deviceId });
   }, [validHub, sessionToken]);
   const isLearner = Boolean(user?.roles.includes('learner'));
   const isStaff = Boolean(user?.roles.some(role => ['instructor', 'grader', 'site_admin'].includes(role)));

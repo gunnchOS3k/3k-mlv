@@ -89,6 +89,73 @@ for(const mobile of [false,true]){
   for(const observation of await panel().getByTestId('criterion-scores').locator('textarea').all()){await fillDraft(observation,'Software integration fixture only; no human performance observed.');}
   await fillDraft(panel().getByLabel('Feedback',{exact:true}),'Disposable software review feedback. No real learner mark or competency acceptance.');await panel().getByRole('checkbox').check();await activate(panel().getByRole('button',{name:'Return grade',exact:true}));await panel().getByTestId('instructor-status').waitFor();mark('Authorized instructor uses preserved criteria/observations/feedback UI',{softwareFixtureScoreOnly:true});
   await activate(panel().getByRole('button',{name:'Sign out of WAIKE',exact:true}));await signIn(name);await activate(panel().getByRole('button',{name:'Assignments',exact:true}));await panel().getByLabel('Available assignment',{exact:true}).selectOption('ISH-4505');await activate(panel().getByRole('button',{name:/^Attempt 1 ·/}));await panel().getByTestId('receipt-card').getByText(/Disposable software review feedback/).waitFor();mark('Learner reads own returned feedback and receipt');
+  // Interrupt only learner A's bookmark write, keeping the real Hub alive for account B.
+  const retryLesson=catalog.lessons[mobile?2:1];
+  const openRetryLesson=async()=>{
+   await activate(panel().getByRole('button',{name:retryLesson.title,exact:true}));
+   await panel().getByRole('button',{name:'Save reading position',exact:true}).waitFor();
+  };
+  const mutationUrl=hub+'/api/v1/sync/mutations';
+  let interruptedBookmark;
+  const interruptBookmark=async route=>{
+   const request=route.request();
+   if(request.method()!=='POST')return route.continue();
+   interruptedBookmark=request.postDataJSON();
+   await route.abort();
+  };
+  await activate(panel().getByRole('button',{name:'Lessons and labs',exact:true}));
+  await openRetryLesson();
+  await page.route(mutationUrl,interruptBookmark);
+  try{
+   await activate(panel().getByRole('button',{name:'Save reading position',exact:true}));
+   await panel().getByRole('alert').filter({hasText:'Bookmark not confirmed.'}).waitFor();
+  }finally{await page.unroute(mutationUrl,interruptBookmark);}
+  const interruptedId=interruptedBookmark?.client_mutation_id;
+  assert.ok(interruptedId,'The interrupted write must have an existing mutation identity');
+
+  // Reuse this exact tab, browser identity and device with a different enrolled learner.
+  await activate(panel().getByRole('button',{name:'Sign out of WAIKE',exact:true}));
+  await signIn('peer');
+  assert.equal(await panel().getByRole('alert').filter({hasText:'Bookmark not confirmed.'}).count(),0);
+  await openRetryLesson();
+  const peerWrite=page.waitForRequest(request=>request.url()===mutationUrl&&request.method()==='POST');
+  await activate(panel().getByRole('button',{name:'Save reading position',exact:true}));
+  const peerBookmark=(await peerWrite).postDataJSON();
+  const peerId=peerBookmark?.client_mutation_id;
+  await panel().getByRole('status').filter({hasText:'school Hub receipt confirmed'}).waitFor();
+  assert.ok(peerId);
+  assert.notEqual(peerId,interruptedId,'Peer must submit its own mutation rather than the interrupted one');
+  for(const field of ['device_id','site_id','section_id','entity_id']){
+   assert.ok(interruptedBookmark[field]);
+   assert.equal(peerBookmark[field],interruptedBookmark[field],`Both learners must use the same ${field}`);
+  }
+  assert.equal((await call('GET',`/sync/receipts/${interruptedId}`,ownToken)).status,404);
+  const peerToken=await login('peer');
+  const peerReceipt=await call('GET',`/sync/receipts/${peerId}`,peerToken);
+  assert.equal(peerReceipt.status,200);
+  assert.equal(peerReceipt.body.actor_id,cfg.users.peer);
+
+  await activate(panel().getByRole('button',{name:'Assignments',exact:true}));
+  await panel().getByLabel('Available assignment',{exact:true}).selectOption('ISH-4505');
+  const peerInput=panel().getByLabel('Your case response (JSON)',{exact:true});
+  await peerInput.waitFor();
+  const peerResponse=JSON.parse(await peerInput.inputValue());
+  assert.notEqual(peerResponse.case_id,card.body.case_id);
+  assert.notEqual(peerResponse.learner_id,card.body.learner_id);
+  assert.ok(Object.values(peerResponse.classified).every(decision=>decision===''));
+  assert.equal(await panel().getByText('No submitted attempts returned by the Hub.',{exact:true}).count(),1);
+  assert.equal(await panel().getByTestId('receipt-card').count(),0);
+  assert.equal(await panel().getByText(/Disposable software review feedback/).count(),0);
+
+  await activate(panel().getByRole('button',{name:'Sign out of WAIKE',exact:true}));
+  await signIn(name);
+  await activate(panel().getByRole('button',{name:'Assignments',exact:true}));
+  await panel().getByLabel('Available assignment',{exact:true}).selectOption('ISH-4505');
+  await activate(panel().getByRole('button',{name:/^Attempt 1 ·/}));
+  await panel().getByTestId('receipt-card').getByText(/Disposable software review feedback/).waitFor();
+  mark('Same browser isolates interrupted bookmarks and private assignment records across enrolled accounts',
+   {interruptedMutationId:interruptedId,peerMutationId:peerId});
+
   const noAi=catalog.labs.find(item=>item.week===9);const direct=await fetch('http://127.0.0.1:3942/api/v1/mlv/waike/content?'+new URLSearchParams({section_id:cfg.section,kind:'lab',id:noAi.id}),{headers:{authorization:`Bearer ${ownToken}`}});assert.equal(direct.status,200);assert.equal((await direct.json()).assessment_policy_checked,true);
   for(const context of [{},{assessment_id:'ISH-4505'}]){const ai=await call('POST','/ai/learner/assist',ownToken,{section_id:cfg.section,query:'Software boundary probe',capability:'hint',...context});assert.equal(ai.status,403);assert.equal(ai.body.detail,'NO_AI_ASSESSMENT_SESSION_ACTIVE');}mark('Direct source NO_AI lab activates authoritative Hub hold across alternate context');
   await allowLeave(()=>page.reload());await panel().getByRole('form',{name:'School WAIKE sign in'}).waitFor();await signIn(name);assert.ok(await panel().getByText('Saved reading positions:',{exact:false}).count());mark('Page reload reauth restores persisted reading positions');
