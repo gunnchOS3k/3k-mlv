@@ -3,11 +3,13 @@ import { resolve, join } from 'node:path';
 
 export const WAIKE_PLATFORM_PIN = '30539d9affe8d1ad2eccf1292e5aaacb06ed0a32';
 export const WAIKE_LEGACY_CURRICULUM_PIN = '277b2e8defd445a9cf768b9f1b9bb2b73101a440';
+export const WAIKE_DISPLAY_LINK_CURRICULUM_PIN = 'abc460c870c75191509d90254b065553b28b43fc';
 export const WAIKE_UPS_CURRICULUM_PIN = 'ef96bf0c89cc2ecd0f2c8a9a7ad38ad048e771c2';
 export const WAIKE_IMAGING_CURRICULUM_PIN = '64007174920022ab563b234c7e24212257678864';
 const imagingPlatformPin = 'bda48a46ec9b55d5496aec7ad9ab29801ced2e8c';
 const platformPins = new Map([
   [WAIKE_LEGACY_CURRICULUM_PIN, [WAIKE_PLATFORM_PIN]],
+  [WAIKE_DISPLAY_LINK_CURRICULUM_PIN, ['57549a79df3c2585fcd1560a22c012c5e578a06c']],
   [WAIKE_UPS_CURRICULUM_PIN, ['2a9ba8ff8c6c42bdd543ba307a99abae5855ef8e', imagingPlatformPin]],
   [WAIKE_IMAGING_CURRICULUM_PIN, [imagingPlatformPin]],
 ]);

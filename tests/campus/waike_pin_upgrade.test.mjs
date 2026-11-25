@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { startLocalMlvLearningServer } from '../../packages/shared/src/campus/localMlvLearningServer.js';
 import { createWaikeHubContent } from '../../packages/shared/src/campus/waikeHubContent.js';
 import {
-  WAIKE_IMAGING_CURRICULUM_PIN, WAIKE_UPS_CURRICULUM_PIN, waikeSourceBinding,
+  WAIKE_DISPLAY_LINK_CURRICULUM_PIN, WAIKE_IMAGING_CURRICULUM_PIN, WAIKE_UPS_CURRICULUM_PIN, waikeSourceBinding,
 } from '../../packages/shared/src/campus/waikeSourceBinding.js';
 
 const bridgeScript = fileURLToPath(new URL('./fixtures/waike_pin_upgrade_bridge.py', import.meta.url));
@@ -35,6 +35,7 @@ async function openHub(pin, mode, db) {
   const child = spawn(python, ['-B', bridgeScript, mode, db], {
     stdio: ['pipe', 'pipe', 'inherit'],
     env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, WAIKE_ENV: 'test',
+      WAIKE_HUB_DB: db + '.import.sqlite', WAIKE_ROOT: pin.curriculum,
       PYTHONPATH: [service, join(service, 'tests'), join(pin.curriculum, 'src')].join(delimiter),
       WAIKE_REFURB_TEST_SOURCE_ROOT: pin.curriculum, WAIKE_REFURB_TEST_SOURCE_COMMIT: pin.revision },
   });
@@ -206,3 +207,57 @@ it('upgrades and rolls back an existing Campus cohort while Week 8 uses a separa
       rmSync(scratch, { recursive: true, force: true });
     }
   });
+
+
+const displayPin = {
+  platform: process.env.WAIKE_DISPLAY_LINK_TEST_PLATFORM,
+  curriculum: process.env.WAIKE_DISPLAY_LINK_TEST_CURRICULUM,
+  revision: WAIKE_DISPLAY_LINK_CURRICULUM_PIN,
+};
+
+it('exposes the opt-in Week 6 lesson and lab with real Hub enrollment', {
+  skip: !python || !displayPin.platform || !displayPin.curriculum, timeout: 20000,
+}, async () => {
+  waikeSourceBinding(displayPin.platform, displayPin.revision);
+  assert.throws(() => waikeSourceBinding(displayPin.platform), /pin mismatch/);
+  assert.throws(() => waikeSourceBinding(displayPin.platform, WAIKE_IMAGING_CURRICULUM_PIN), /pin mismatch/);
+  const scratch = mkdtempSync(join(tmpdir(), 'mlv-waike-compat-'));
+  const hub = await openHub(displayPin, 'bootstrap', join(scratch, 'week6.sqlite'));
+  const host = {};
+  attachCampus(host, hub, displayPin);
+  const { server, baseUrl } = await startLocalMlvLearningServer(host, { port: 0 });
+  try {
+    const learner = hub.headers['combined-test-learner'];
+    const arbitraryStaff = hub.headers['combined-test-unassigned-teacher'];
+    for (const [kind, id, path] of [
+      ['lesson', 'w06', 'weeks/w06/lesson.md'],
+      ['lab', 'lab_ish_display_link', 'labs/lab_ish_display_link/README.md'],
+    ]) {
+      const query = new URLSearchParams({ section_id: hub.section, kind, id });
+      const url = baseUrl + '/api/v1/mlv/waike/content?' + query;
+      const response = await fetch(url, { headers: learner });
+      assert.equal(response.status, 200);
+      const content = await response.json();
+      assert.equal(content.source_commit, displayPin.revision);
+      assert.equal(content.assignment_id, 'ISH-4606');
+      assert.equal(content.markdown, readFileSync(join(displayPin.curriculum, prefix, path), 'utf8'));
+      assert.equal(content.week_instructor_resources, undefined);
+      const denied = await fetch(url, { headers: arbitraryStaff });
+      assert.equal(denied.status, 403);
+      assert.equal((await denied.json()).markdown, undefined);
+    }
+    const assignment = '/api/v1/assignments/ISH-4606?section_id=' + hub.section;
+    const learnerResources = await hub.call(assignment, learner);
+    assert.equal(learnerResources.status, 200);
+    assert.match(learnerResources.body.week_resources.lesson_markdown, /DL-04/);
+    assert.equal(learnerResources.body.week_instructor_resources, undefined);
+    const teacherResources = await hub.call(assignment, hub.headers['combined-test-teacher']);
+    assert.equal(teacherResources.status, 200);
+    assert.ok(teacherResources.body.week_instructor_resources.answer_key.length);
+  } finally {
+    await hub.stop();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
