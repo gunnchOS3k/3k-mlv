@@ -8,7 +8,7 @@ import { normalizeViteBasePath } from '../../scripts/vite-base-path.mjs';
 // Cloudflare production/previews and local dev use `/`.
 // GitHub Pages sets VITE_BASE_PATH=/3k-mlv/.
 const base = normalizeViteBasePath(process.env.VITE_BASE_PATH);
-const waike = waikeSourceBinding(process.env.MLV_WAIKE_PLATFORM_ROOT);
+const waike = waikeSourceBinding(process.env.MLV_WAIKE_PLATFORM_ROOT, process.env.MLV_WAIKE_CURRICULUM_COMMIT);
 const unavailableWaike = path.resolve(__dirname, 'src/campus/waikeUnavailable.tsx');
 
 export default defineConfig({

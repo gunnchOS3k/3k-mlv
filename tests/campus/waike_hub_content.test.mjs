@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { once } from 'node:events';
 import { describe, it } from 'node:test';
 import { createWaikeHubContent, WAIKE_HUB_CONTENT_COMMIT } from '../../packages/shared/src/campus/waikeHubContent.js';
+
+import { startLocalMlvLearningServer } from '../../packages/shared/src/campus/localMlvLearningServer.js';
+import { WAIKE_IMAGING_CURRICULUM_PIN, waikeSourceBinding } from '../../packages/shared/src/campus/waikeSourceBinding.js';
 
 const root = process.env.WAIKE_HUB_CONTENT_TEST_ROOT
   ?? '/Users/gunnchos/.codex/worktrees/waike-refurb-curriculum/waike-ops-isolate-20261101';
@@ -192,3 +198,132 @@ describe('real Hub-authorized pinned curriculum content', { skip: !sourcePresent
   });
 });
 
+
+
+const imagingRoot = process.env.WAIKE_IMAGING_TEST_CURRICULUM;
+const imagingBridge = process.env.WAIKE_IMAGING_TEST_BRIDGE;
+const imagingPython = process.env.WAIKE_IMAGING_TEST_PYTHON;
+
+it('serves exact Week 8 content through Campus with the real Hub and rejects source and staff mismatches',
+  { skip: !imagingRoot || !imagingBridge || !imagingPython, timeout: 20000 }, async () => {
+    const bridge = spawn(imagingPython, ['-B', imagingBridge], {
+      cwd: dirname(imagingBridge),
+      stdio: ['pipe', 'pipe', 'inherit'],
+      env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, WAIKE_ENV: 'test',
+        PYTHONPATH: [dirname(dirname(imagingBridge)), join(imagingRoot, 'src')].join(delimiter),
+        WAIKE_REFURB_TEST_SOURCE_ROOT: imagingRoot,
+        WAIKE_REFURB_TEST_SOURCE_COMMIT: WAIKE_IMAGING_CURRICULUM_PIN },
+    });
+    const ended = once(bridge, 'exit');
+    const wire = createInterface({ input: bridge.stdout });
+    const messages = wire[Symbol.asyncIterator]();
+    let exchange = 0;
+    let server;
+    try {
+      const ready = JSON.parse((await messages.next()).value);
+      assert.equal(ready.ready, true);
+      const learner = ready.headers[ready.learner];
+      const teacher = ready.headers[ready.teacher];
+      const outsider = ready.headers['combined-test-unassigned-teacher'];
+
+      async function callHub(path, headers) {
+        const id = ++exchange;
+        bridge.stdin.write(JSON.stringify({ id, kind: 'request', method: 'GET', path, headers }) + '\n');
+        const msg = JSON.parse((await messages.next()).value);
+        assert.equal(msg.id, id);
+        assert.equal(msg.error, undefined);
+        return new Response(msg.result.body, { status: msg.result.status });
+      }
+
+      const section = await (await callHub('/api/v1/sections/' + ready.section, learner)).json();
+      assert.equal(section.package.module_id, courseId);
+      assert.equal(section.package.source_commit, WAIKE_IMAGING_CURRICULUM_PIN);
+      const binding = { packageId: section.package_id, catalogTrackId: courseId, courseId };
+      function createAdapter(curriculumCommit) {
+        return createWaikeHubContent({ hubUrl: 'http://127.0.0.1', curriculumRoot: imagingRoot, curriculumCommit,
+          sectionBindings: { [ready.section]: binding },
+          fetchImpl: (url, { headers }) => {
+            const parsed = new URL(url);
+            return callHub(parsed.pathname + parsed.search, headers);
+          },
+        });
+      }
+      const host = { waikeHubContent: createAdapter(WAIKE_IMAGING_CURRICULUM_PIN) };
+      const session = await startLocalMlvLearningServer(host, { port: 0 });
+      server = session.server;
+      function campus(kind, id, headers = learner) {
+        const query = new URLSearchParams({ section_id: ready.section, kind, id });
+        return fetch(session.baseUrl + '/api/v1/mlv/waike/content?' + query, { headers });
+      }
+
+      const catalog = await campus('catalog', '');
+      assert.equal(catalog.status, 200);
+      assert.equal(catalog.headers.get('cache-control'), 'no-store');
+      const rows = await catalog.json();
+      assert.equal(rows.source_commit, WAIKE_IMAGING_CURRICULUM_PIN);
+      assert.equal(rows.hub_actor.user_id, ready.learner);
+      assert.equal(rows.assignments.find((x) => x.week === 8).assignment_id, 'ISH-4808');
+      assert.equal(rows.labs.find((x) => x.week === 8).lab_id, 'lab_ish_imaging_time');
+      assert.equal(rows.grades, null);
+      assert.equal(rows.full_18_accepted, false);
+      for (const [kind, id, path] of [
+        ['lesson', 'w08', prefix + '/weeks/w08/lesson.md'],
+        ['lab', 'lab_ish_imaging_time', prefix + '/labs/lab_ish_imaging_time/README.md'],
+      ]) {
+        const response = await campus(kind, id);
+        assert.equal(response.status, 200);
+        const content = await response.json();
+        const bytes = readFileSync(join(imagingRoot, path));
+        assert.equal(content.source_path, path);
+        assert.equal(content.markdown, bytes.toString('utf8'));
+        assert.equal(content.sha256, createHash('sha256').update(bytes).digest('hex'));
+        assert.equal(content.week_instructor_resources, undefined);
+      }
+
+      assert.equal((await campus('lesson', 'w08', teacher)).status, 200);
+      const denied = await campus('lesson', 'w08', outsider);
+      assert.equal(denied.status, 403);
+      assert.equal((await denied.json()).markdown, undefined);
+      const noIdentity = await campus('lesson', 'w08', {});
+      assert.equal(noIdentity.status, 401);
+      const assignment = '/api/v1/assignments/ISH-4808?section_id=' + ready.section;
+      const learnerAssignment = await (await callHub(assignment, learner)).json();
+      const teacherAssignment = await (await callHub(assignment, teacher)).json();
+      assert.equal(learnerAssignment.week_instructor_resources, undefined);
+      assert.ok(teacherAssignment.week_instructor_resources);
+      const protectedPath = await campus('lesson', '../instructor/answer_keys');
+      assert.equal(protectedPath.status, 400);
+
+      host.waikeHubContent = createAdapter(WAIKE_HUB_CONTENT_COMMIT);
+      const mismatched = await campus('lesson', 'w08');
+      assert.equal(mismatched.status, 409);
+      assert.equal((await mismatched.json()).reason, 'section_source_binding_mismatch');
+    } finally {
+      if (server) {
+        server.closeAllConnections();
+        await new Promise((resolve) => server.close(resolve));
+      }
+      wire.close();
+      bridge.stdin.end(JSON.stringify({ kind: 'stop' }) + '\n');
+      const [exitCode] = await ended;
+      assert.equal(exitCode, 0);
+    }
+  });
+
+
+const legacyPlatformRoot = process.env.WAIKE_LEGACY_TEST_PLATFORM;
+const imagingPlatformRoot = process.env.WAIKE_IMAGING_TEST_PLATFORM;
+
+it('keeps the legacy platform default and requires the exact opt-in imaging pair',
+  { skip: !legacyPlatformRoot || !imagingPlatformRoot }, () => {
+    const legacy = waikeSourceBinding(legacyPlatformRoot);
+    const imaging = waikeSourceBinding(imagingPlatformRoot, WAIKE_IMAGING_CURRICULUM_PIN);
+    for (const binding of [legacy, imaging]) {
+      assert.ok(existsSync(binding.client));
+      assert.ok(existsSync(binding.assessment));
+      assert.ok(existsSync(binding.instructor));
+    }
+    assert.throws(() => waikeSourceBinding(imagingPlatformRoot), /pin mismatch/);
+    assert.throws(() => waikeSourceBinding(legacyPlatformRoot, WAIKE_IMAGING_CURRICULUM_PIN), /pin mismatch/);
+    assert.throws(() => waikeSourceBinding(imagingPlatformRoot, 'f'.repeat(40)), /pin mismatch/);
+  });

@@ -2,15 +2,28 @@ import { execFileSync } from 'node:child_process';
 import { resolve, join } from 'node:path';
 
 export const WAIKE_PLATFORM_PIN = '30539d9affe8d1ad2eccf1292e5aaacb06ed0a32';
-/** Opt-in source dependency, never a package install or a fallback LMS. */
-export function waikeSourceBinding(input) {
+export const WAIKE_LEGACY_CURRICULUM_PIN = '277b2e8defd445a9cf768b9f1b9bb2b73101a440';
+export const WAIKE_IMAGING_CURRICULUM_PIN = '64007174920022ab563b234c7e24212257678864';
+const platformPins = new Map([
+  [WAIKE_LEGACY_CURRICULUM_PIN, WAIKE_PLATFORM_PIN],
+  [WAIKE_IMAGING_CURRICULUM_PIN, 'bda48a46ec9b55d5496aec7ad9ab29801ced2e8c'],
+]);
+
+export function isApprovedWaikeCurriculumPin(commit) {
+  return platformPins.has(commit);
+}
+
+/** Bind WAIKE's source dependency to a reviewed platform/curriculum pair. */
+export function waikeSourceBinding(input, curriculumCommit = WAIKE_LEGACY_CURRICULUM_PIN) {
   if (!input) return null;
   const root = resolve(input);
-  const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
-  if (head !== WAIKE_PLATFORM_PIN) throw new Error('WAIKE platform source pin mismatch');
+  const gitOptions = { cwd: root, encoding: 'utf8', env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1' } };
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], gitOptions).trim();
+  const platformPin = platformPins.get(curriculumCommit);
+  if (!platformPin || head !== platformPin) throw new Error('WAIKE platform and curriculum source pin mismatch');
   const changes = execFileSync('git', [
     'status', '--porcelain', '--untracked-files=all', '--', 'apps/client/src', 'services/hub/app',
-  ], { cwd: root, encoding: 'utf8' });
+  ], gitOptions);
   if (changes.trim()) throw new Error('WAIKE platform runtime source is dirty');
   return { root, client: join(root, 'apps/client/src/lib/hub/client.ts'),
     assessment: join(root, 'apps/client/src/components/assessment/AssessmentWorkspace.tsx'),

@@ -11,7 +11,9 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { listWaikeAssignments, listWaikeLessons } from './localMlvLearningHost.js';
 
-export const WAIKE_HUB_CONTENT_COMMIT = '277b2e8defd445a9cf768b9f1b9bb2b73101a440';
+import { isApprovedWaikeCurriculumPin } from './waikeSourceBinding.js';
+
+export { WAIKE_LEGACY_CURRICULUM_PIN as WAIKE_HUB_CONTENT_COMMIT } from './waikeSourceBinding.js';
 const SOURCE_LIMIT = 1024 * 1024;
 const expectedBytes = new Map();
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value ?? {}, key);
@@ -39,7 +41,7 @@ function git(root, ...args) {
 }
 
 function selectedRoot(options) {
-  if (options.curriculumCommit !== WAIKE_HUB_CONTENT_COMMIT) fail(503, 'curriculum_commit_unapproved');
+  if (!isApprovedWaikeCurriculumPin(options.curriculumCommit)) fail(503, 'curriculum_commit_unapproved');
   let root;
   try { root = realpathSync(options.curriculumRoot); } catch { fail(503, 'curriculum_source_unavailable'); }
   if (realpathSync(git(root, 'rev-parse', '--show-toplevel').toString().trim()) !== root
