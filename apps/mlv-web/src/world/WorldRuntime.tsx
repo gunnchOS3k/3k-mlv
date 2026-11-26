@@ -5,6 +5,7 @@ import AccessibilityDirectNav from './AccessibilityDirectNav';
 import AvatarController from './AvatarController';
 import { AVATAR_COLLISION_RADIUS } from './CollisionWorld';
 import { restoreGalleryPosition } from './galleryInteriors.mjs';
+import { restoreHomePosition, visibleHomeInteractions } from './homeInteriors.mjs';
 import { nextGamepadFrame, readGamepad } from './GamepadControls';
 import type { PadAxes } from './GamepadControls';
 import InteractionPrompt from './InteractionPrompt';
@@ -32,6 +33,7 @@ import type { WorldDefinition, WorldEntry, WorldInteractable, WorldMode, WorldSc
 
 type HomePrivacy = {
   ok?: boolean;
+  private_creations_visible?: boolean;
   visiting_other_home?: boolean;
   private_score?: string | null;
   wardrobe?: { item_id?: string | null; label?: string } | null;
@@ -81,7 +83,12 @@ export default function WorldRuntime({
     [initialWorld, initialScene, campusSlug],
   );
   const [sceneId, setSceneId] = useState<WorldSceneId>(requestedDefinition.sceneId);
-  const worldDef = sceneById(sceneId) || requestedDefinition;
+  const scene = sceneById(sceneId) || requestedDefinition;
+  const privateCreationsVisible = homePrivacy?.private_creations_visible === true;
+  const worldDef = useMemo(() => ({
+    ...scene,
+    interactables: visibleHomeInteractions(scene.sceneId, scene.interactables, privateCreationsVisible),
+  }), [scene, privateCreationsVisible]);
   const [mode, setMode] = useState<WorldMode>('WORLD');
   const [pos, setPos] = useState<[number, number, number]>(worldDef.spawn);
   const [facing, setFacing] = useState(Math.PI);
@@ -116,7 +123,9 @@ export default function WorldRuntime({
 
   useEffect(() => {
     const target = requestedDefinition;
-    const restorePosition = (position: [number, number, number]) => restoreGalleryPosition(target, position, AVATAR_COLLISION_RADIUS);
+    const restorePosition = (position: [number, number, number]) => restoreHomePosition(
+      target, restoreGalleryPosition(target, position, AVATAR_COLLISION_RADIUS), AVATAR_COLLISION_RADIUS,
+    );
     const fromScene = sceneRef.current;
     const saved = loadWorldState(target.id);
     const returnContext = readReturnContext();

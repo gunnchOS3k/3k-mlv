@@ -20,6 +20,7 @@ import './campus/campus.css';
 import { portalReturnHref } from './portalReturn.mjs';
 import { sceneById } from './world/worldDefs';
 import OfficeWorkbench from './world/OfficeWorkbench';
+import { privateHomeMedia } from './world/homeInteriors.mjs';
 import type { WorldEntry, WorldSceneId } from './world/types';
 import { readReturnContext } from './world/ReturnContext';
 import {
@@ -238,6 +239,8 @@ export default function App() {
     privateScore: privateWaikeScore,
     wardrobe: ownWardrobeDisclosure(),
   }) : null;
+  const showPrivateMedia = route.scene_id === 'home-media' && homePrivacy?.private_creations_visible === true;
+  const homeMedia = privateHomeMedia(nodes, actor?.id, showPrivateMedia);
   const academicSceneId = route.kind === 'academic'
     ? sceneIdForAcademicHash(route.uri || '', readReturnContext()?.zone || null)
     : null;
@@ -502,7 +505,15 @@ export default function App() {
                 openGalleryPanel(galleryPanelId(destination));
                 return;
               }
+              if (destination === 'home-private-media') {
+                if (!showPrivateMedia || !workspaceSession.current(accountScope)) return;
+                const shelf = document.getElementById('home-private-media');
+                shelf?.focus({ preventScroll: true });
+                shelf?.scrollIntoView({ block: 'nearest' });
+                return;
+              }
               if (destination === 'home-private-workspace') {
+                if (!homePrivacy?.private_creations_visible || !workspaceSession.current(accountScope)) return;
                 document.getElementById('home-office-workbench')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 setStatus('Opened the office workbench. New projects stay private on this account.');
                 return;
@@ -526,6 +537,22 @@ export default function App() {
         )}
         {site === 'HOME' && !visitingOtherHome && homePrivacy?.private_creations_visible && (
           <OfficeWorkbench open={route.scene_id === 'home-office'} />
+        )}
+        {showPrivateMedia && (
+          <section className="mlv-list" aria-labelledby="home-private-media">
+            <h2 id="home-private-media" tabIndex={-1}>Private media console</h2>
+            {homeMedia.length > 0 ? (
+              <ul>
+                {homeMedia.map((node) => (
+                  <li key={node.id}>
+                    <button type="button" onClick={() => { void handleOpen(node); }}>Open {node.name}</button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>Upload your own photos, music, or video from Files to open them here.</p>
+            )}
+          </section>
         )}
         {site === 'HOME' && listOpen && !visitingOtherHome && (
           <ListWorkspace

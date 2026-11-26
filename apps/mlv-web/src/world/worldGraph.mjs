@@ -8,6 +8,7 @@
 
 import { campusInteriorFor } from './campusInteriors.mjs';
 import { galleryInteriorFor, galleryPortalPosition } from './galleryInteriors.mjs';
+import { homeActionPosition, homeInteriorFor, homePortalPosition } from './homeInteriors.mjs';
 
 export const CANONICAL_CAMPUS_SLUGS = Object.freeze([
   'gary',
@@ -205,7 +206,8 @@ function portalsFor(sceneId) {
       to: target,
       reciprocalId: `portal-${safeId(target)}-to-${safeId(sceneId)}`,
       label: outbound ? forward : reverse,
-      position: galleryPortalPosition(sceneId, target) ?? portalPosition(index, related.length, outdoor),
+      position: galleryPortalPosition(sceneId, target) ?? homePortalPosition(sceneId, target)
+        ?? portalPosition(index, related.length, outdoor),
       accessPolicy: sceneId.startsWith('home-') ? 'PRIVATE' : 'PUBLIC',
       worldReturnAnchor: `${sceneId}:${target}`,
     };
@@ -284,7 +286,13 @@ function sceneActions(spec, galleryPosition = [0, 0, -1.3]) {
       destination: 'com.gunnchos.animeaggressors', accessPolicy: 'PRIVATE',
       worldReturnAnchor: 'HOME_MEDIA_DOCK', loadingPolicy: 'EXTERNAL_APP',
       accessibilityAlternative: 'Launch Anime Aggressors and preserve this Media Room return point',
-      position: [0, 0, -1.3], label: 'First-party media dock',
+      position: homeActionPosition(spec.id, 'home-media-first-party-dock'), label: 'First-party media dock',
+    }, {
+      id: 'home-media-private-shelf', verb: 'OPEN', capability: 'PRIVATE_FILE',
+      destination: 'home-private-media', accessPolicy: 'PRIVATE',
+      worldReturnAnchor: 'HOME_MEDIA_PRIVATE_SHELF', loadingPolicy: 'PANEL',
+      accessibilityAlternative: 'Browse your private photos, music, and video',
+      position: homeActionPosition(spec.id, 'home-media-private-shelf'), label: 'Private media console',
     });
   }
   if (spec.id === 'home-office') {
@@ -293,7 +301,7 @@ function sceneActions(spec, galleryPosition = [0, 0, -1.3]) {
       destination: 'home-private-workspace', accessPolicy: 'PRIVATE',
       worldReturnAnchor: 'HOME_OFFICE_WORKBENCH', loadingPolicy: 'PANEL',
       accessibilityAlternative: 'Open the owner-private file workspace',
-      position: [0, 0, -1.3], label: 'Private file workbench',
+      position: homeActionPosition(spec.id, 'home-private-workbench'), label: 'Private file workbench',
     });
   }
   if (spec.id === 'home-bedroom') {
@@ -301,7 +309,7 @@ function sceneActions(spec, galleryPosition = [0, 0, -1.3]) {
       id: 'home-bedroom-logoff', verb: 'LOG OFF', capability: 'LOGOFF',
       accessPolicy: 'PRIVATE', worldReturnAnchor: 'HOME_BEDROOM_EXIT', loadingPolicy: 'INLINE',
       accessibilityAlternative: 'Sign out of the authenticated MLV session',
-      position: [0, 0, -1.3], label: 'Log off',
+      position: homeActionPosition(spec.id, 'home-bedroom-logoff'), label: 'Log off',
     });
   }
   if (spec.id === 'gallery-local' || spec.id === 'gallery-institution') {
@@ -397,6 +405,7 @@ function truthFor(spec) {
 function buildScene(spec) {
   const portals = portalsFor(spec.id);
   const gallery = galleryInteriorFor(spec.id, portals);
+  const authoredInterior = gallery ?? homeInteriorFor(spec.id, portals);
   const portalActions = portals.map((portal) => ({
     id: portal.id,
     verb: portal.label.toLowerCase().startsWith('return') ? 'RETURN' : 'ENTER',
@@ -416,9 +425,9 @@ function buildScene(spec) {
     sceneKind: spec.kind,
     title: spec.title,
     identity: spec.identity,
-    spawn: gallery?.spawn ?? [0, 0, 5],
-    props: gallery?.props ?? authoredProps(spec),
-    collisions: gallery?.collisions ?? collisionsFor(spec),
+    spawn: authoredInterior?.spawn ?? [0, 0, 5],
+    props: authoredInterior?.props ?? authoredProps(spec),
+    collisions: authoredInterior?.collisions ?? collisionsFor(spec),
     interactables: [...portalActions, ...sceneActions(spec, gallery?.actionPosition)],
     portals,
     rooms: portals.map((portal) => portal.to),
