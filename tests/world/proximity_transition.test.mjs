@@ -253,10 +253,10 @@ function touchComparableJourney(method) {
 test('campus transit and gallery touch journeys match the keyboard return poses', () => {
   const runtime = readFileSync(path.join(ROOT, 'apps/mlv-web/src/world/WorldRuntime.tsx'), 'utf8');
   const avatar = readFileSync(path.join(ROOT, 'apps/mlv-web/src/world/AvatarController.tsx'), 'utf8');
-  assert.match(runtime, /onInteract=\{\(\) => \{ if \(near\) activate\(near\); \}\}/);
-  assert.match(runtime, /if \(near\) \{\s*event\.preventDefault\(\);\s*activate\(near\);/);
+  assert.match(runtime, /onInteract=\{\(\) => \{ if \(near && !inputSuspended\) activate\(near\); \}\}/);
+  assert.match(runtime, /&& nearRef\.current\) \{\s*event\.preventDefault\(\);\s*activateRef\.current\(nearRef\.current\);/);
   assert.match(avatar, /moveInput\.x/);
-  assert.match(avatar, /keys\.current\['w'\] \|\| keys\.current\['arrowup'\]\) my -= 1/);
+  assert.match(avatar, /keys\.has\('w'\) \|\| keys\.has\('arrowup'\)\) my -= 1/);
   assert.deepEqual(axesFor('touch', 1, -1), axesFor('keyboard', 1, -1));
   const touch = touchComparableJourney('touch');
   const keyboard = touchComparableJourney('keyboard');

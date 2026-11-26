@@ -7,6 +7,7 @@
  */
 
 import { campusInteriorFor } from './campusInteriors.mjs';
+import { galleryInteriorFor, galleryPortalPosition } from './galleryInteriors.mjs';
 
 export const CANONICAL_CAMPUS_SLUGS = Object.freeze([
   'gary',
@@ -204,7 +205,7 @@ function portalsFor(sceneId) {
       to: target,
       reciprocalId: `portal-${safeId(target)}-to-${safeId(sceneId)}`,
       label: outbound ? forward : reverse,
-      position: portalPosition(index, related.length, outdoor),
+      position: galleryPortalPosition(sceneId, target) ?? portalPosition(index, related.length, outdoor),
       accessPolicy: sceneId.startsWith('home-') ? 'PRIVATE' : 'PUBLIC',
       worldReturnAnchor: `${sceneId}:${target}`,
     };
@@ -275,7 +276,7 @@ function collisionsFor(spec) {
   ];
 }
 
-function sceneActions(spec) {
+function sceneActions(spec, galleryPosition = [0, 0, -1.3]) {
   const actions = [];
   if (spec.id === 'home-media') {
     actions.push({
@@ -309,7 +310,7 @@ function sceneActions(spec) {
       destination: '#wing-' + (spec.id === 'gallery-local' ? 'local' : 'rotating'), accessPolicy: 'PUBLIC',
       worldReturnAnchor: spec.id.toUpperCase().replace(/-/g, '_'), loadingPolicy: 'PANEL',
       accessibilityAlternative: `Open the ${spec.title} source-backed exhibit panel`,
-      position: [0, 0, -1.3], label: spec.title,
+      position: galleryPosition, label: spec.title,
     });
   }
   if (spec.id === 'gallery-exchange' || spec.id === 'gallery-public') {
@@ -317,7 +318,7 @@ function sceneActions(spec) {
       id: `${spec.id}-published`, verb: 'OPEN', capability: 'PUBLIC_FILE',
       destination: spec.id, accessPolicy: 'PUBLIC', worldReturnAnchor: spec.id.toUpperCase().replace(/-/g, '_'),
       loadingPolicy: 'PANEL', accessibilityAlternative: 'Open explicitly published public gallery assets',
-      position: [0, 0, -1.3], label: spec.title,
+      position: galleryPosition, label: spec.title,
     });
   }
   if (spec.id === 'gallery-mine') {
@@ -325,7 +326,7 @@ function sceneActions(spec) {
       id: 'gallery-mine-private', verb: 'OPEN', capability: 'PRIVATE_FILE',
       destination: 'my-gallery', accessPolicy: 'PRIVATE', worldReturnAnchor: 'GALLERY_MINE',
       loadingPolicy: 'PANEL', accessibilityAlternative: 'Open private My Gallery files',
-      position: [0, 0, -1.3], label: 'My private gallery',
+      position: galleryPosition, label: 'My private gallery',
     });
   }
   if (spec.kind === 'campus-learning') {
@@ -395,6 +396,7 @@ function truthFor(spec) {
 
 function buildScene(spec) {
   const portals = portalsFor(spec.id);
+  const gallery = galleryInteriorFor(spec.id, portals);
   const portalActions = portals.map((portal) => ({
     id: portal.id,
     verb: portal.label.toLowerCase().startsWith('return') ? 'RETURN' : 'ENTER',
@@ -414,10 +416,10 @@ function buildScene(spec) {
     sceneKind: spec.kind,
     title: spec.title,
     identity: spec.identity,
-    spawn: [0, 0, 5],
-    props: authoredProps(spec),
-    collisions: collisionsFor(spec),
-    interactables: [...portalActions, ...sceneActions(spec)],
+    spawn: gallery?.spawn ?? [0, 0, 5],
+    props: gallery?.props ?? authoredProps(spec),
+    collisions: gallery?.collisions ?? collisionsFor(spec),
+    interactables: [...portalActions, ...sceneActions(spec, gallery?.actionPosition)],
     portals,
     rooms: portals.map((portal) => portal.to),
     truth: truthFor(spec),

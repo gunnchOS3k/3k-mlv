@@ -3,6 +3,8 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import type { ReactNode } from 'react';
 import AccessibilityDirectNav from './AccessibilityDirectNav';
 import AvatarController from './AvatarController';
+import { AVATAR_COLLISION_RADIUS } from './CollisionWorld';
+import { restoreGalleryPosition } from './galleryInteriors.mjs';
 import { nextGamepadFrame, readGamepad } from './GamepadControls';
 import type { PadAxes } from './GamepadControls';
 import InteractionPrompt from './InteractionPrompt';
@@ -114,6 +116,7 @@ export default function WorldRuntime({
 
   useEffect(() => {
     const target = requestedDefinition;
+    const restorePosition = (position: [number, number, number]) => restoreGalleryPosition(target, position, AVATAR_COLLISION_RADIUS);
     const fromScene = sceneRef.current;
     const saved = loadWorldState(target.id);
     const returnContext = readReturnContext();
@@ -133,11 +136,11 @@ export default function WorldRuntime({
       setMove({ x: 0, y: 0 });
       setLook({ x: 0, y: 0 });
       if (returnContext && returnContext.world === target.id && returnContext.zone === target.sceneId) {
-        setPos(returnContext.avatarPosition);
+        setPos(restorePosition(returnContext.avatarPosition));
         setFacing(returnContext.avatarFacing);
         onStatus?.(`Restored ${target.title} at ${returnContext.anchor}.`);
       } else if (decision.returning && decision.arrivalPosition) {
-        setPos(decision.arrivalPosition);
+        setPos(restorePosition(decision.arrivalPosition));
         setFacing(decision.arrivalFacing ?? Math.PI);
         onStatus?.(`Returned to ${target.title}.`);
       } else {
@@ -153,13 +156,13 @@ export default function WorldRuntime({
     setReducedMotion(saved.reducedMotion || prefersReducedMotion);
     if (returnContext && returnContext.world === target.id && returnContext.zone === target.sceneId) {
       setMode(saved.mode);
-      setPos(returnContext.avatarPosition);
+      setPos(restorePosition(returnContext.avatarPosition));
       setFacing(returnContext.avatarFacing);
       setSeated(false);
       onStatus?.(`Restored ${target.title} at ${returnContext.anchor}.`);
     } else if (saved.world === target.id && saved.zone === target.sceneId) {
       setMode(saved.mode);
-      setPos(saved.avatarPosition);
+      setPos(restorePosition(saved.avatarPosition));
       setFacing(saved.avatarFacing);
       setSeated(saved.seated);
       onStatus?.(`Restored saved position in ${target.title}.`);

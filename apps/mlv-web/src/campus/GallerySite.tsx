@@ -93,7 +93,7 @@ export default function GallerySite({
       </nav>
 
       <section aria-labelledby="wing-local">
-        <h2 id="wing-local">Local Culture Wing</h2>
+        <h2 id="wing-local" tabIndex={-1}>Local Culture Wing</h2>
         <div className="mlv-phase-bar" role="toolbar" aria-label="Campus culture filter">
           {campuses.map((name) => (
             <button
@@ -124,7 +124,7 @@ export default function GallerySite({
       )}
 
       <section aria-labelledby="wing-rotating">
-        <h2 id="wing-rotating">Rotating Institution Wing</h2>
+        <h2 id="wing-rotating" tabIndex={-1}>Rotating Institution Wing</h2>
         <p className="mlv-kicker">A live metadata-only rotation across the seven campuses. No artwork is copied, no scraped images are shown, and no affiliation is implied.</p>
         {currentRotation ? (
           <article className="mlv-gallery__rotation" aria-live="polite" aria-atomic="true">
@@ -160,7 +160,7 @@ export default function GallerySite({
       </section>
 
       <section aria-labelledby="wing-exchange">
-        <h2 id="wing-exchange">7GC Exchange Wing</h2>
+        <h2 id="wing-exchange" tabIndex={-1}>7GC Exchange Wing</h2>
         <PublishedList
           nodes={exchange}
           actor={actor}
@@ -170,7 +170,7 @@ export default function GallerySite({
       </section>
 
       <section aria-labelledby="wing-public">
-        <h2 id="wing-public">Public Community Gallery</h2>
+        <h2 id="wing-public" tabIndex={-1}>Public Community Gallery</h2>
         <PublishedList
           nodes={community}
           actor={actor}
@@ -180,7 +180,7 @@ export default function GallerySite({
       </section>
 
       <section aria-labelledby="wing-mine">
-        <h2 id="wing-mine">My Gallery</h2>
+        <h2 id="wing-mine" tabIndex={-1}>My Gallery</h2>
         <p className="mlv-kicker">Private by default. Publish is a separate confirmation. Unconfirmed files stay off public wings and off a friend&apos;s Home.</p>
         <button
           type="button"

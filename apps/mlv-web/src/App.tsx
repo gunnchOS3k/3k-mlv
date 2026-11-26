@@ -33,6 +33,16 @@ import {
 
 const CampusLanding = lazy(() => import('./campus/CampusLanding'));
 const Atlas = lazy(() => import('./campus/Atlas'));
+import { galleryPanelId } from './world/galleryInteriors.mjs';
+
+function openGalleryPanel(id: string | null) {
+  if (!id) return;
+  const heading = document.getElementById(id);
+  heading?.focus({ preventScroll: true });
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  heading?.scrollIntoView({ behavior: reduceMotion ? 'instant' : 'smooth', block: 'start' });
+}
+
 const DigitalCampus = lazy(() => import('./campus/DigitalCampus'));
 const Library = lazy(() => import('./campus/Library'));
 const StudyRooms = lazy(() => import('./campus/StudyRooms'));
@@ -488,6 +498,10 @@ export default function App() {
             onSceneChange={navigateToScene}
             onSignOut={handleSignOut}
             onPrivateFile={(destination) => {
+              if (destination === 'my-gallery') {
+                openGalleryPanel(galleryPanelId(destination));
+                return;
+              }
               if (destination === 'home-private-workspace') {
                 document.getElementById('home-office-workbench')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 setStatus('Opened the office workbench. New projects stay private on this account.');
@@ -495,13 +509,8 @@ export default function App() {
               }
               setListOpen(true);
             }}
-            onPublicFile={() => {
-              document.getElementById('wing-public')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }}
-            onGallery={(destination) => {
-              const id = destination.startsWith('#') ? destination.slice(1) : destination;
-              document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }}
+            onPublicFile={(destination) => openGalleryPanel(galleryPanelId(destination) ?? 'wing-public')}
+            onGallery={(destination) => openGalleryPanel(destination.replace(/^#/, ''))}
             onNetworkTwin={(destination) => {
               if (destination.startsWith('#')) window.location.hash = destination;
             }}
