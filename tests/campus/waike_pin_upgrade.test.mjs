@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { startLocalMlvLearningServer } from '../../packages/shared/src/campus/localMlvLearningServer.js';
 import { createWaikeHubContent } from '../../packages/shared/src/campus/waikeHubContent.js';
 import {
-  WAIKE_DISPLAY_LINK_CURRICULUM_PIN, WAIKE_IMAGING_CURRICULUM_PIN, WAIKE_UPS_CURRICULUM_PIN, waikeSourceBinding,
+  WAIKE_DISPLAY_LINK_CURRICULUM_PIN, WAIKE_IMAGING_CURRICULUM_PIN, WAIKE_PARTITION_CURRICULUM_PIN, WAIKE_UPS_CURRICULUM_PIN,
+  waikeSourceBinding,
 } from '../../packages/shared/src/campus/waikeSourceBinding.js';
 
 const bridgeScript = fileURLToPath(new URL('./fixtures/waike_pin_upgrade_bridge.py', import.meta.url));
@@ -382,6 +383,135 @@ it('retains the Week 6 cohort across atomic Hub upgrade and rollback without rep
     assert.equal(history.status, 200);
     assert.equal(history.body.length, 1);
     assert.equal(history.body[0].submission_id, initialSubmission.body.submission_id);
+  } finally {
+    if (hub) await hub.stop();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+const partitionPin = {
+  platform: process.env.WAIKE_PARTITION_TEST_PLATFORM,
+  curriculum: process.env.WAIKE_PARTITION_TEST_CURRICULUM,
+  revision: WAIKE_PARTITION_CURRICULUM_PIN,
+};
+
+it('delivers the Week 4 work order, receipts and instructor review in a separate authenticated Campus cohort', {
+  skip: !python || !partitionPin.platform || !partitionPin.curriculum || !displayPin.platform || !displayPin.curriculum,
+  timeout: 30000,
+}, async () => {
+  waikeSourceBinding(partitionPin.platform, partitionPin.revision);
+  waikeSourceBinding(partitionPin.platform, displayPin.revision);
+  assert.throws(() => waikeSourceBinding(displayPin.platform, partitionPin.revision), /pin mismatch/);
+  assert.throws(() => waikeSourceBinding(partitionPin.platform), /pin mismatch/);
+
+  const scratch = mkdtempSync(join(tmpdir(), 'mlv-waike-compat-'));
+  const database = join(scratch, 'week4.sqlite');
+  const host = {};
+  const { server, baseUrl } = await startLocalMlvLearningServer(host, { port: 0 });
+  let hub;
+  try {
+    hub = await openHub(partitionPin, 'bootstrap', database);
+    attachCampus(host, hub, partitionPin);
+    const { headers, section } = hub;
+    const learner = headers['combined-test-learner'];
+    const reviewer = headers['combined-test-teacher'];
+    const outsider = headers['combined-test-unassigned-teacher'];
+    const peer = headers['combined-test-peer'];
+    const sectionQuery = '?section_id=' + section;
+    const id = 'ISH-4404';
+    const assignment = '/api/v1/assignments/' + id;
+    const lab = 'lab_ish_partition_scheme';
+
+    for (const [kind, contentId, source] of [
+      ['lesson', 'w04', 'weeks/w04/lesson.md'],
+      ['lab', lab, 'labs/' + lab + '/README.md'],
+    ]) {
+      const url = baseUrl + '/api/v1/mlv/waike/content?' +
+        new URLSearchParams({ section_id: section, kind, id: contentId });
+      assert.equal((await fetch(url)).status, 401);
+      assert.equal((await fetch(url, { headers: outsider })).status, 403);
+      const response = await fetch(url, { headers: learner });
+      assert.equal(response.status, 200);
+      const content = await response.json();
+      assert.equal(content.source_commit, partitionPin.revision);
+      assert.equal(content.assignment_id, id);
+      assert.equal(content.markdown, readFileSync(join(partitionPin.curriculum, prefix, source), 'utf8'));
+      assert.equal(content.week_instructor_resources, undefined);
+      assert.equal(content.grades, null);
+    }
+
+    const definition = await hub.call(assignment + sectionQuery, learner);
+    assert.equal(definition.status, 200);
+    assert.equal(definition.body.source_commit, partitionPin.revision);
+    assert.equal(definition.body.body_markdown,
+      readFileSync(join(partitionPin.curriculum, prefix, 'assignments/a04.md'), 'utf8'));
+    assert.match(definition.body.week_resources.lesson_markdown, /PT-01/);
+    assert.match(definition.body.week_resources.practice_markdown, /--work-order ISH-4404/);
+    assert.equal(definition.body.week_resources.quiz_items.length, 6);
+    for (const item of definition.body.week_resources.quiz_items) {
+      assert.equal(item.answer_index, undefined);
+      assert.equal(item.explanation, undefined);
+    }
+    assert.equal(definition.body.week_instructor_resources, undefined);
+    assert.equal((await hub.call(assignment + sectionQuery, outsider)).status, 403);
+    const staff = await hub.call(assignment + sectionQuery, reviewer);
+    assert.equal(staff.status, 200);
+    assert.equal(staff.body.week_instructor_resources.answer_key.length, 6);
+    assert.match(staff.body.week_instructor_resources.notes_markdown, /asset identity/);
+
+    const draftUrl = assignment + '/draft';
+    const text = 'Disposable work order: record the reported logical size and verify the donor inventory.';
+    const draft = await hub.call(draftUrl, learner, 'PUT', { section_id: section, text_response: text });
+    assert.equal(draft.status, 200);
+    assert.equal(draft.body.revision, 1);
+    assert.deepEqual((await hub.call(draftUrl + sectionQuery, learner)).body, draft.body);
+    assert.equal((await hub.call(draftUrl + sectionQuery, peer)).body.text_response, '');
+
+    const attempt = { section_id: section, idempotency_key: 'week4-partition-attempt', text_response: text };
+    const submitted = await hub.call(assignment + '/submit', learner, 'POST', attempt);
+    assert.equal(submitted.status, 200);
+    assert.equal(submitted.body.grade, null);
+    assert.equal(submitted.body.assignment_version, definition.body.current_version);
+    assert.ok(submitted.body.receipt);
+    const retried = await hub.call(assignment + '/submit', learner, 'POST', attempt);
+    assert.equal(retried.status, 200);
+    assert.deepEqual(retried.body.receipt, submitted.body.receipt);
+    const submission = '/api/v1/submissions/' + submitted.body.submission_id;
+    assert.equal((await hub.call(submission, peer)).status, 403);
+
+    const gradeUrl = '/api/v1/instructor/submissions/' + submitted.body.submission_id + '/grade';
+    const feedback = 'Disposable review: separate addressable capacity from boot requirements.';
+    const grading = {
+      criterion_scores: definition.body.rubric.criteria.map(({ criterion_id }) => ({
+        criterion_id, points: 0, comment: 'Software integration check only.',
+      })),
+      feedback_body: feedback, return_to_learner: true,
+    };
+    for (const actor of [learner, outsider]) assert.equal((await hub.call(gradeUrl, actor, 'POST', grading)).status, 403);
+    assert.equal((await hub.call(gradeUrl, reviewer, 'POST', grading)).status, 200);
+    const reviewed = await hub.call(submission, learner);
+    assert.equal(reviewed.status, 200);
+    assert.equal(reviewed.body.feedback[0].body, feedback);
+    assert.deepEqual(reviewed.body.receipt, submitted.body.receipt);
+
+    const issued = await hub.call('/api/v1/assignments/ISH-4909/refurb-case' + sectionQuery, learner);
+    assert.equal(issued.status, 200);
+    const assist = await hub.call('/api/v1/ai/learner/assist', learner, 'POST', {
+      section_id: 'refurb-alternate-test', assessment_id: id, capability: 'hint', query: 'Disposable fixture.',
+    });
+    assert.equal(assist.status, 403);
+    assert.equal(assist.body.detail, 'NO_AI_ASSESSMENT_SESSION_ACTIVE');
+    assert.deepEqual(await hub.send({ kind: 'probe_repin', pin: displayPin.revision, source: displayPin.curriculum }), {
+      unchanged_package: 'REFURB_SECTION_BINDING_REQUIRED', rebound_package: 'REFURB_CURRICULUM_BINDING_CONFLICT',
+    });
+
+    await hub.stop();
+    hub = null;
+    hub = await openHub(partitionPin, 'resume', database);
+    assert.deepEqual(await hub.call(submission, learner), reviewed);
+    assert.equal((await hub.call(draftUrl + sectionQuery, learner)).body.text_response, text);
   } finally {
     if (hub) await hub.stop();
     server.closeAllConnections();
