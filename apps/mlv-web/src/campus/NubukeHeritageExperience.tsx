@@ -57,7 +57,9 @@ export default function NubukeHeritageExperience({
       data-playable="true"
       data-embed={embed}
     >
-      <h2>Nubuke Foundation heritage stop{embed === 'gallery' ? ' (Gallery)' : ''}</h2>
+      <h2 id={embed === 'campus' ? 'campus-nubuke-heritage' : undefined} tabIndex={-1}>
+        Nubuke Foundation heritage stop{embed === 'gallery' ? ' (Gallery)' : ''}
+      </h2>
       <p className="mlv-kicker">{PLAYABLE_ACCEPTANCE_NOTE}</p>
       <p className="mlv-kicker" data-testid="scene-state-label">{scene.label} · {scene.capture}</p>
       <p>Not the WAIKE Ghana campus. Metric accuracy: {scene.metric_accuracy_status}.</p>

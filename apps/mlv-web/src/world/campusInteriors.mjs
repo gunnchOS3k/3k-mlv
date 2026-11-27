@@ -259,17 +259,48 @@ export function campusInteriorFor(campusSlug, zoneKind) {
   return { floor: campus.floor, wall: campus.wall, shell, fixtures };
 }
 
+export const GHANA_NUBUKE_STUDY = Object.freeze({
+  source: 'data/locations/v1/records/heritage_nubuke.json#nubuke.topology',
+  target: 'campus-nubuke-heritage',
+  position: [2.65, 0, -0.65],
+  desk: {
+    id: 'ghana-gallery-nubuke-study-table', kind: 'furniture',
+    label: 'Nubuke qualitative study table',
+    position: [4.05, 0.45, -0.8], size: [1.55, 0.9, 3.3], color: '#795234',
+  },
+  // An original demonstration model of spatial relationships. Its assigned
+  // virtual dimensions describe this model, as the evidence is qualitative.
+  model: [
+    { id: 'nubuke-garden', kind: 'ground', position: [4.05, 0.93, -0.6], size: [1.24, 0.06, 0.83], color: '#557c42' },
+    { id: 'nubuke-almond-tree', kind: 'planting', shape: 'cylinder', position: [4.05, 1.11, -0.6], size: [0.19, 0.36, 0.19], color: '#457d39' },
+    { id: 'nubuke-raised-gallery', kind: 'landmark', position: [4.05, 1.36, -1.53], size: [1.21, 0.28, 0.65], color: '#c4b8a5' },
+    { id: 'nubuke-gallery-support-west', kind: 'column', position: [3.65, 1.06, -1.53], size: [0.11, 0.32, 0.12], color: '#918572' },
+    { id: 'nubuke-gallery-support-east', kind: 'column', position: [4.45, 1.06, -1.53], size: [0.11, 0.32, 0.12], color: '#918572' },
+    { id: 'nubuke-reused-bungalow', kind: 'landmark', position: [4.05, 1.02, 0.2], size: [1.13, 0.24, 0.56], color: '#8b644b' },
+    { id: 'nubuke-shaded-programme', kind: 'canopy', position: [4.05, 1.22, 0.47], size: [1.34, 0.06, 0.57], color: '#b79369' },
+  ],
+});
+
 /**
  * @param {import('./types').WorldDefinition} scene
  * @param {import('./types').Vec3} position
  * @param {number} radius
  * @returns {import('./types').Vec3}
  */
-export function restoreGaryLearningPosition(scene, position, radius) {
-  if (scene.sceneId !== 'gary-learning') return position;
+function restoreFurnishedCampusPosition(scene, position, radius) {
   const [x, y, z] = position;
   if (!position.every(Number.isFinite) || y !== 0 || Math.abs(x) > 6 - radius || Math.abs(z) > 6 - radius
     || scene.collisions.some(({ min, max }) => x >= min[0] - radius && x <= max[0] + radius
       && z >= min[2] - radius && z <= max[2] + radius && y < max[1])) return scene.spawn;
   return position;
+}
+
+/** @type {typeof restoreFurnishedCampusPosition} */
+export function restoreGaryLearningPosition(scene, position, radius) {
+  return scene.sceneId === 'gary-learning' ? restoreFurnishedCampusPosition(scene, position, radius) : position;
+}
+
+/** @type {typeof restoreFurnishedCampusPosition} */
+export function restoreGhanaGalleryPosition(scene, position, radius) {
+  return scene.sceneId === 'ghana-gallery' ? restoreFurnishedCampusPosition(scene, position, radius) : position;
 }

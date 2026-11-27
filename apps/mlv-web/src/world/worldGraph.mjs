@@ -6,7 +6,7 @@
  * scene data only; React rendering and browser side effects live elsewhere.
  */
 
-import { campusInteriorFor } from './campusInteriors.mjs';
+import { campusInteriorFor, GHANA_NUBUKE_STUDY } from './campusInteriors.mjs';
 import { galleryInteriorFor, galleryPortalPosition } from './galleryInteriors.mjs';
 import { homeActionPosition, homeInteriorFor, homePortalPosition } from './homeInteriors.mjs';
 
@@ -239,11 +239,12 @@ function authoredProps(spec) {
     { id: `${spec.id}-sign`, kind: 'wayfinding', position: [-3.7, 1.35, -5.4], size: [2.4, 0.8, 0.08], color: '#f8fafc', emissive: spec.accent },
   ];
   if (!interior) return props;
-  const furnished = spec.id === 'gary-learning'
-    ? props.filter(({ id }) => id !== 'gary-learning-feature' && id !== 'gary-learning-console')
+  const furnished = spec.id === 'gary-learning' || spec.id === 'ghana-gallery'
+    ? props.filter(({ id }) => id !== `${spec.id}-feature` && id !== `${spec.id}-console`)
     : props;
   return [
     ...furnished,
+    ...(spec.id === 'ghana-gallery' ? [GHANA_NUBUKE_STUDY.desk, ...GHANA_NUBUKE_STUDY.model] : []),
     ...interior.shell.map((item) => ({
       id: `${spec.id}-shell-${item.id}`, kind: item.kind, position: item.position, size: item.size,
       color: item.color, trace: item.trace, ...(item.kind === 'window' ? { opacity: 0.5 } : {}),
@@ -278,6 +279,11 @@ function collisionsFor(spec) {
     { id: `${spec.id}-left-collision`, min: [-6.1, 0, -5.8], max: [-5.7, 3.2, 5.8] },
     { id: `${spec.id}-right-collision`, min: [5.7, 0, -5.8], max: [6.1, 3.2, 5.8] },
     ...(interiorFor(spec)?.fixtures || []).map((item, index) => fixtureCollision(spec.id, item, index)),
+    ...(spec.id === 'ghana-gallery' ? [{
+      id: GHANA_NUBUKE_STUDY.desk.id + '-collision',
+      min: GHANA_NUBUKE_STUDY.desk.position.map((value, axis) => value - GHANA_NUBUKE_STUDY.desk.size[axis] / 2),
+      max: GHANA_NUBUKE_STUDY.desk.position.map((value, axis) => value + GHANA_NUBUKE_STUDY.desk.size[axis] / 2),
+    }] : []),
     ...(spec.id === 'gary-learning' ? interiorFor(spec).shell.filter(({ kind }) => kind === 'column' || kind === 'wall')
       .map(({ id, position, size }) => ({
         id: `${spec.id}-shell-${id}-collision`,
@@ -394,6 +400,15 @@ function sceneActions(spec, galleryPosition = [0, 0, -1.3]) {
       position: spec.id === 'gary-learning' ? [1.4, 0, -2.75] : [-3.2, 0, 0.4], label: 'Room program',
     });
   }
+  if (spec.id === 'ghana-gallery') {
+    actions.push({
+      id: 'ghana-nubuke-study', verb: 'INSPECT', capability: 'GALLERY_EXHIBIT',
+      destination: '#' + GHANA_NUBUKE_STUDY.target, accessPolicy: 'PUBLIC',
+      worldReturnAnchor: 'GHANA_GALLERY_NUBUKE_STUDY', loadingPolicy: 'PANEL',
+      accessibilityAlternative: 'Read the Nubuke Foundation source evidence and qualitative garden and gallery model',
+      position: GHANA_NUBUKE_STUDY.position, label: 'Nubuke heritage study',
+    });
+  }
   if (spec.kind === 'campus-gallery' || spec.kind === 'campus-community') {
     actions.push({
       id: `${spec.id}-public-surface`, verb: 'OPEN', capability: 'GALLERY_EXHIBIT',
@@ -451,7 +466,10 @@ function buildScene(spec) {
     rooms: portals.map((portal) => portal.to),
     truth: truthFor(spec),
     ...(spec.campusSlug ? { campusSlug: spec.campusSlug } : {}),
-    provenance: [spec.source || 'docs/architecture/WORLD_WORKSPACE_ARCHITECTURE.md'],
+    provenance: [
+      spec.source || 'docs/architecture/WORLD_WORKSPACE_ARCHITECTURE.md',
+      ...(spec.id === 'ghana-gallery' ? [GHANA_NUBUKE_STUDY.source] : []),
+    ],
   };
 }
 
