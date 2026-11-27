@@ -8,12 +8,15 @@ export const WAIKE_DISPLAY_LINK_CURRICULUM_PIN = 'abc460c870c75191509d90254b0655
 export const WAIKE_UPS_CURRICULUM_PIN = 'ef96bf0c89cc2ecd0f2c8a9a7ad38ad048e771c2';
 export const WAIKE_IMAGING_CURRICULUM_PIN = '64007174920022ab563b234c7e24212257678864';
 export const WAIKE_DCO_CURRICULUM_PIN = 'de8b834a2a66e332749a5a36c5b8c5fdc4003726';
+export const WAIKE_DCO_RESTORE_CURRICULUM_PIN = 'b5a20ae14aebc332a952e5e4e2f0f45c81910458';
 const dcoPlatformPin = 'b031394624648ded7e9a7e9525199c27062ef5ee';
+const dcoRestorePlatformPin = '3d2b6f415caeb9562ea6cb922ea1c7d66f69902b';
 const imagingPlatformPin = 'bda48a46ec9b55d5496aec7ad9ab29801ced2e8c';
 const partitionPlatformPin = '080172a62f7623e5b5713330a7c3d52ea54800cf';
 const platformPins = new Map([
-  [WAIKE_PARTITION_CURRICULUM_PIN, [partitionPlatformPin, dcoPlatformPin]],
-  [WAIKE_DCO_CURRICULUM_PIN, [dcoPlatformPin]],
+  [WAIKE_PARTITION_CURRICULUM_PIN, [partitionPlatformPin, dcoPlatformPin, dcoRestorePlatformPin]],
+  [WAIKE_DCO_CURRICULUM_PIN, [dcoPlatformPin, dcoRestorePlatformPin]],
+  [WAIKE_DCO_RESTORE_CURRICULUM_PIN, [dcoRestorePlatformPin]],
   [WAIKE_LEGACY_CURRICULUM_PIN, [WAIKE_PLATFORM_PIN]],
   [WAIKE_DISPLAY_LINK_CURRICULUM_PIN, [
     '57549a79df3c2585fcd1560a22c012c5e578a06c',

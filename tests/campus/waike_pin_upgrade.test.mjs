@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { startLocalMlvLearningServer } from '../../packages/shared/src/campus/localMlvLearningServer.js';
 import { createWaikeHubContent } from '../../packages/shared/src/campus/waikeHubContent.js';
 import {
-  WAIKE_DCO_CURRICULUM_PIN, WAIKE_DISPLAY_LINK_CURRICULUM_PIN, WAIKE_IMAGING_CURRICULUM_PIN,
+  WAIKE_DCO_CURRICULUM_PIN, WAIKE_DCO_RESTORE_CURRICULUM_PIN, WAIKE_DISPLAY_LINK_CURRICULUM_PIN, WAIKE_IMAGING_CURRICULUM_PIN,
   WAIKE_PARTITION_CURRICULUM_PIN, WAIKE_UPS_CURRICULUM_PIN,
   waikeSourceBinding,
 } from '../../packages/shared/src/campus/waikeSourceBinding.js';
@@ -41,6 +41,8 @@ async function openHub(pin, mode, db) {
       WAIKE_HUB_DB: db + '.import.sqlite', WAIKE_ROOT: pin.curriculum,
       PYTHONPATH: [service, join(service, 'tests'), join(pin.curriculum, 'src')].join(delimiter),
       ...(pin.dco ? { WAIKE_DCO_TEST_SOURCE_ROOT: pin.dco } : {}),
+      ...(pin.restore ? { WAIKE_DCO_RESTORE_TEST_SOURCE_ROOT: pin.restore } : {}),
+      ...(pin.educator ? { WAIKE_DCO_TEST_EDUCATOR_ROOT: pin.educator } : {}),
       WAIKE_REFURB_TEST_SOURCE_ROOT: pin.curriculum, WAIKE_REFURB_TEST_SOURCE_COMMIT: pin.revision },
   });
   const exited = once(child, 'exit');
@@ -90,6 +92,10 @@ function attachCampus(host, hub, pin) {
       ...(hub.dco_section ? { [hub.dco_section]: {
         packageId: hub.dco_package, catalogTrackId: 'DIGITAL_CONFIDENCE', courseId: 'DIGITAL_CONFIDENCE',
         curriculumCommit: WAIKE_DCO_CURRICULUM_PIN, curriculumRoot: pin.dco,
+      } } : {}),
+      ...(hub.dco_restore_section ? { [hub.dco_restore_section]: {
+        packageId: hub.dco_restore_package, catalogTrackId: 'DIGITAL_CONFIDENCE', courseId: 'DIGITAL_CONFIDENCE',
+        curriculumCommit: WAIKE_DCO_RESTORE_CURRICULUM_PIN, curriculumRoot: pin.restore,
       } } : {}),
     },
     async fetchImpl(url, { headers }) {
@@ -625,6 +631,159 @@ it('opens the exact Digital Confidence course through Campus without repinning t
     });
     assert.equal(blocked.body.detail, 'NO_AI_ASSESSMENT_SESSION_ACTIVE');
     assert.equal(blocked.status, 403);
+  } finally {
+    if (hub) await hub.stop();
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+const restorePin = {
+  ...dcoPin,
+  platform: process.env.WAIKE_DCO_RESTORE_TEST_PLATFORM,
+  restore: process.env.WAIKE_DCO_RESTORE_TEST_CURRICULUM,
+  educator: process.env.WAIKE_DCO_RESTORE_TEST_EDUCATOR,
+};
+
+it('serves both enrolled Digital Confidence cohorts in Gary and retains human review on the Week 8 restore', {
+  skip: ![python, restorePin.platform, restorePin.curriculum, restorePin.dco, restorePin.restore, restorePin.educator].every(Boolean),
+  timeout: 30000,
+}, async () => {
+  for (const pin of [WAIKE_PARTITION_CURRICULUM_PIN, WAIKE_DCO_CURRICULUM_PIN, WAIKE_DCO_RESTORE_CURRICULUM_PIN]) {
+    assert.equal(waikeSourceBinding(restorePin.platform, pin).root, restorePin.platform);
+  }
+  assert.throws(() => waikeSourceBinding(restorePin.platform), /pin mismatch/);
+  if (dcoPin.platform) assert.throws(() => waikeSourceBinding(dcoPin.platform, WAIKE_DCO_RESTORE_CURRICULUM_PIN), /pin mismatch/);
+  const scratch = mkdtempSync(join(tmpdir(), 'mlv-waike-compat-'));
+  const host = {};
+  const { server, baseUrl } = await startLocalMlvLearningServer(host, { port: 0 });
+  let hub;
+  try {
+    hub = await openHub(restorePin, 'dco-restore', join(scratch, 'restore.sqlite'));
+    attachCampus(host, hub, restorePin);
+    const login = await hub.call('/api/v1/auth/login', {}, 'POST', {
+      username: 'combined-test-learner', password: 'Disposable-only-restore-38', site_id: 'combined-test-site',
+    });
+    assert.equal(login.status, 200);
+    const learner = { Authorization: 'Bearer ' + login.body.token };
+    const teacher = hub.headers['combined-test-teacher'];
+    const peer = hub.headers['combined-test-peer'];
+    const unassigned = hub.headers['combined-test-unassigned-teacher'];
+    const week7 = hub.dco_section;
+    const week8 = hub.dco_restore_section;
+    async function read(section, kind, id, headers) {
+      const params = new URLSearchParams({ section_id: section, kind, id });
+      const response = await fetch(baseUrl + '/api/v1/mlv/waike/content?' + params, { headers });
+      return { status: response.status, body: await response.json() };
+    }
+
+    const enrolled = await hub.call('/api/v1/learner/home', learner);
+    assert.equal(enrolled.status, 200);
+    const dcoEnrollments = enrolled.body.filter(row => row.package?.module_id === 'DIGITAL_CONFIDENCE');
+    assert.deepEqual(new Set(dcoEnrollments.map(row => row.section_id)), new Set([week7, week8]));
+    assert.deepEqual(new Set(dcoEnrollments.map(row => row.code)), new Set(['DCO-W07', 'DCO-W08']));
+    assert.equal((await read(week8, 'catalog', '', {})).status, 401);
+    assert.equal((await read(week8, 'catalog', '', peer)).status, 403);
+    assert.equal((await read(week8, 'catalog', '', unassigned)).status, 403);
+    const earlier = await read(week7, 'catalog', '', learner);
+    const restore = await read(week8, 'catalog', '', learner);
+    assert.equal(earlier.status, 200, JSON.stringify(earlier.body));
+    assert.equal(restore.status, 200, JSON.stringify(restore.body));
+    assert.deepEqual(earlier.body.lesson_ids, ['w07']);
+    assert.deepEqual(restore.body.lesson_ids, ['w08']);
+    assert.deepEqual(restore.body.assignment_ids, ['a08']);
+    assert.deepEqual(restore.body.lab_ids, ['lab_dco_backup_321']);
+    assert.equal(restore.body.assignments[0].assignment_id, 'DCO-3808');
+    assert.equal(restore.body.source_commit, WAIKE_DCO_RESTORE_CURRICULUM_PIN);
+    assert.equal((await read(week7, 'lesson', 'w08', learner)).status, 404);
+    assert.equal((await read(week8, 'lesson', 'w07', learner)).status, 404);
+
+    const source = join(restorePin.restore, 'curriculum/digital_rc/DIGITAL_CONFIDENCE');
+    for (const [kind, id, path] of [['lesson', 'w08', 'weeks/w08/lesson.md'],
+      ['lab', 'lab_dco_backup_321', 'labs/lab_dco_backup_321/README.md']]) {
+      const response = await read(week8, kind, id, learner);
+      assert.equal(response.status, 200, JSON.stringify(response.body));
+      assert.equal(response.body.markdown, readFileSync(join(source, path), 'utf8'));
+      assert.equal(response.body.assessment_policy_checked, true);
+      assert.equal(response.body.week_instructor_resources, undefined);
+    }
+
+    const packet = {
+      copies: ['working-ssd', 'external-drive', 'offsite-versioned'],
+      restores: {
+        'BK-01': { decision: 'hold', reason: 'stale_revision' },
+        'BK-02': { decision: 'restore_copy', reason: 'version_and_digest_match' },
+        'BK-03': { decision: 'hold', reason: 'digest_mismatch' },
+        'BK-04': { decision: 'hold', reason: 'missing_snapshot' },
+      },
+      restore_to: 'test_folder', overwrite_original: false, recovered_text: 'Library Story Hour begins at 14:00.',
+    };
+    const packetPath = join(scratch, 'restore.json');
+    writeFileSync(packetPath, JSON.stringify(packet));
+    const lab = spawnSync(python, [
+      '-B', join(restorePin.restore, 'scripts/run_course_labs.py'),
+      '--lab', 'lab_dco_backup_321', '--work-order', 'DCO-3808', '--submission', packetPath,
+    ], { cwd: scratch, env: { ...process.env, PYTHONPATH: join(restorePin.restore, 'src') }, encoding: 'utf8', timeout: 10000 });
+    assert.equal(lab.status, 0, lab.stdout + lab.stderr);
+
+    const assignment = '/api/v1/assignments/DCO-3808';
+    const params = '?' + new URLSearchParams({ section_id: week8 });
+    const valid = await hub.call(assignment + params, learner);
+    assert.equal(valid.status, 200);
+    const card = valid.body;
+    assert.equal(card.current_version, 1);
+    assert.equal(card.week_resources.quiz_items.length, 6);
+    assert.equal(card.week_instructor_resources, undefined);
+    assert.equal((await hub.call(assignment + params, teacher)).body.week_instructor_resources.answer_key.length, 6);
+    assert.equal((await hub.call(assignment + params, peer)).status, 403);
+    assert.equal((await hub.call(assignment + '?section_id=' + week7, teacher)).status, 409);
+
+    const draft = { section_id: week8, text_response: JSON.stringify(packet) };
+    assert.equal((await hub.call(assignment + '/draft', learner, 'PUT', draft)).status, 200);
+    assert.equal((await hub.call(assignment + '/draft' + params, learner)).body.text_response, draft.text_response);
+    const attempt = { ...draft, idempotency_key: 'gary-restore-e2e' };
+    const sent = await hub.call(assignment + '/submit', learner, 'POST', attempt);
+    assert.equal(sent.status, 200);
+    assert.equal(sent.body.assignment_version, 1);
+    assert.equal(sent.body.grade, null);
+    assert.deepEqual((await hub.call(assignment + '/submit', learner, 'POST', attempt)).body.receipt, sent.body.receipt);
+
+    const review = '/api/v1/instructor/submissions/' + sent.body.submission_id;
+    const draftRoute = review + '/feedback-draft';
+    assert.equal((await hub.call(draftRoute, learner)).status, 403);
+    assert.equal((await hub.call(draftRoute, unassigned)).status, 403);
+    const analysis = await hub.call(draftRoute, teacher);
+    assert.equal(analysis.status, 200);
+    const criterion = analysis.body.criteria[0];
+    const suggestion = await hub.call(draftRoute, teacher, 'POST', {
+      revision: 0, observations: { [criterion.criterion_id]: 'needs_revision' },
+    });
+    assert.equal(suggestion.status, 200, JSON.stringify(suggestion.body));
+    assert.ok(suggestion.body.draft.body.includes(criterion.description));
+    assert.equal(await hub.send({ kind: 'provider_calls' }), 1);
+    const edited = 'Disposable instructor review: separate permissions, versions and observed digests.';
+    assert.equal((await hub.call(draftRoute, teacher, 'PUT', { revision: 1, action: 'approve', body: edited })).body.draft.status, 'approved');
+    const submission = '/api/v1/submissions/' + sent.body.submission_id;
+    const before = await hub.call(submission, learner);
+    assert.equal(before.body.grade, null);
+    assert.deepEqual(before.body.feedback, []);
+    const grading = await hub.call(review + '/grade', teacher, 'POST', {
+      criterion_scores: card.rubric.criteria.map(row => ({ criterion_id: row.criterion_id, points: 0 })),
+      feedback_body: edited, return_to_learner: true,
+    });
+    assert.equal(grading.status, 200);
+    assert.equal((await hub.call(submission, learner)).body.feedback[0].body, edited);
+    assert.equal((await hub.call(submission, peer)).status, 403);
+
+    assert.equal((await read(hub.section, 'lesson', 'w04', learner)).status, 200);
+    assert.equal((await hub.call('/api/v1/assignments/ISH-4909/refurb-case?section_id=' + hub.section, learner)).status, 200);
+    const hold = await hub.call('/api/v1/ai/learner/assist', learner, 'POST', {
+      section_id: week8, assessment_id: 'DCO-3808', capability: 'hint', query: 'disposable test',
+    });
+    assert.equal(hold.body.detail, 'NO_AI_ASSESSMENT_SESSION_ACTIVE');
+    assert.equal((await hub.call(draftRoute, teacher)).body.detail, 'NO_AI_ASSESSMENT_SESSION_ACTIVE');
+    assert.equal(await hub.send({ kind: 'provider_calls' }), 1);
   } finally {
     if (hub) await hub.stop();
     server.closeAllConnections();

@@ -34,7 +34,7 @@ export default function WaikeConnectedWorkspace({ returnHref, surfaceActive, pre
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [sections, setSections] = useState<Array<{ section_id: string; title: string }>>([]);
+  const [sections, setSections] = useState<Array<{ section_id: string; title: string; code?: string }>>([]);
   const [section, setSection] = useState('');
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [document, setDocument] = useState<Document | null>(null);
@@ -226,9 +226,9 @@ export default function WaikeConnectedWorkspace({ returnHref, surfaceActive, pre
     </form> : <>
       <p>Signed in as {user.display_name}</p>
       <button type="button" onClick={() => { if (!permitLeave()) return; void hub?.logout().catch(() => {}); clearSession(); setMessage('Signed out. Private learning records cleared from this workspace.'); }}>Sign out of WAIKE</button>
-      <label htmlFor="waike-section">Your enrolled or assigned course</label><select id="waike-section" value={section} onChange={event => { if (!permitLeave()) return; generation.current++; setSection(event.target.value); clearCourse(); }}>
+      <label htmlFor="waike-section">Your enrolled or assigned course</label><select id="waike-section" value={section} disabled={busy} onChange={event => { if (!permitLeave()) return; generation.current++; setSection(event.target.value); clearCourse(); }}>
         {!section && <option value="">{sections.length ? 'Choose an available course' : 'No available courses'}</option>}
-        {sections.map(row => <option key={row.section_id} value={row.section_id}>{row.title}</option>)}
+        {sections.map(row => <option key={row.section_id} value={row.section_id}>{row.title}{row.code ? ` · ${row.code}` : ''}</option>)}
       </select>
       <button type="button" disabled={busy || !section} onClick={() => void openCourse()}>Start or resume learning</button>
       {catalog && <>

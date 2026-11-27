@@ -11,11 +11,16 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { listWaikeAssignments, listWaikeLessons } from './localMlvLearningHost.js';
 
-import { isApprovedWaikeCurriculumPin, WAIKE_DCO_CURRICULUM_PIN } from './waikeSourceBinding.js';
+import { isApprovedWaikeCurriculumPin, WAIKE_DCO_CURRICULUM_PIN, WAIKE_DCO_RESTORE_CURRICULUM_PIN } from './waikeSourceBinding.js';
 
 export { WAIKE_LEGACY_CURRICULUM_PIN as WAIKE_HUB_CONTENT_COMMIT } from './waikeSourceBinding.js';
 const SOURCE_LIMIT = 1024 * 1024;
 const expectedBytes = new Map();
+const digitalWorkOrders = new Map([
+  [WAIKE_DCO_CURRICULUM_PIN, { week: 'w07', workOrder: 'DCO-3707', assignment: 'a07', lab: 'lab_dco_attachment_fit' }],
+  [WAIKE_DCO_RESTORE_CURRICULUM_PIN, { week: 'w08', workOrder: 'DCO-3808', assignment: 'a08', lab: 'lab_dco_backup_321' }],
+]);
+
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value ?? {}, key);
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -87,8 +92,8 @@ function title(markdown) {
   return markdown.split(/\r?\n/).find((line) => /^#\s+\S/.test(line))?.replace(/^#\s+/, '') ?? '';
 }
 function sourceCatalog(root, commit, binding) {
-  const digitalConfidence = commit === WAIKE_DCO_CURRICULUM_PIN;
-  if (digitalConfidence && binding.courseId !== 'DIGITAL_CONFIDENCE') fail(503, 'course_binding_invalid');
+  const digitalWorkOrder = digitalWorkOrders.get(commit);
+  if (digitalWorkOrder && (binding.courseId !== 'DIGITAL_CONFIDENCE' || binding.catalogTrackId !== 'DIGITAL_CONFIDENCE')) fail(503, 'course_binding_invalid');
   const read = sourceReader(root, commit, binding.courseId);
   const prefix = 'curriculum/digital_rc/' + binding.courseId;
   const course = parseJson(read(prefix + '/course.json'));
@@ -116,16 +121,17 @@ function sourceCatalog(root, commit, binding) {
       || typeof week.lab_id !== 'string' || !/^lab_[a-z0-9_]+$/.test(week.lab_id) || !course.labs.includes(week.lab_id)) {
       fail(503, 'curriculum_metadata_invalid');
     }
-    // The Hub currently provisions exactly DCO-3707 for this package.
-    if (digitalConfidence && id !== 'w07') continue;
+    // An explicitly provisioned Digital Confidence cohort publishes exactly its own work order.
+    if (digitalWorkOrder && id !== digitalWorkOrder.week) continue;
     const lesson = read(prefix + '/weeks/' + id + '/lesson.md');
     const assignment = read(prefix + '/assignments/' + assignmentId + '.md');
     const lab = read(prefix + '/labs/' + week.lab_id + '/README.md');
-    const workOrderPattern = digitalConfidence ? /\bDCO-[0-9A-F]{4}\b/g : /\bISH-[0-9A-F]{4}\b/g;
+    const workOrderPattern = digitalWorkOrder ? /\bDCO-[0-9A-F]{4}\b/g : /\bISH-[0-9A-F]{4}\b/g;
     const workOrders = [...new Set(assignment.markdown.match(workOrderPattern) ?? [])];
     const canonicalAssignment = workOrders.length === 1 ? workOrders[0] : null;
-    if (digitalConfidence && (canonicalAssignment !== 'DCO-3707' || assignmentId !== 'a07'
-      || week.lab_id !== 'lab_dco_attachment_fit' || week.lesson?.lesson_id !== 'DIGITAL_CONFIDENCE-w07')) {
+    if (digitalWorkOrder && (canonicalAssignment !== digitalWorkOrder.workOrder
+      || assignmentId !== digitalWorkOrder.assignment || week.lab_id !== digitalWorkOrder.lab
+      || week.lesson?.lesson_id !== `DIGITAL_CONFIDENCE-${digitalWorkOrder.week}`)) {
       fail(503, 'curriculum_metadata_invalid');
     }
     const common = { package_id: binding.packageId, source_commit: commit, week: week.week, no_ai_required: policy.no_ai_weeks.includes(week.week),
@@ -136,7 +142,7 @@ function sourceCatalog(root, commit, binding) {
       path: assignment.path, sha256: assignment.sha256 });
     labRows.push({ ...common, id: week.lab_id, title: title(lab.markdown), path: lab.path, sha256: lab.sha256 });
   }
-  if (digitalConfidence && lessonRows.length !== 1) fail(503, 'curriculum_metadata_invalid');
+  if (digitalWorkOrder && lessonRows.length !== 1) fail(503, 'curriculum_metadata_invalid');
   return { read, course, policy, lessons: lessonRows, assignments: assignmentRows, labs: labRows };
 }
 
@@ -208,6 +214,7 @@ export function createWaikeHubContent(options) {
           grades: null, progress_pct: null, lesson_completed: null, full_18_accepted: false,
           HUMAN: false, RC2: false, V1: false,
         };
+        const requiresProvisionedAssignment = digitalWorkOrders.has(curriculumCommit);
         const verifyAssignment = async (entry) => {
           const fallback = { assignment_id: entry.assignment_id, section_id: sectionId };
           if (!entry.assignment_id) fail(409, 'open_authoritative_assignment', fallback);
@@ -215,11 +222,11 @@ export function createWaikeHubContent(options) {
             + '?section_id=' + encodeURIComponent(sectionId), authorization);
           if (detail.assignment_id !== entry.assignment_id || detail.module_id !== binding.catalogTrackId
             || detail.source_commit !== curriculumCommit || detail.source_path !== entry.assignment_path
-            || detail.week !== entry.week || detail.no_ai_required !== entry.no_ai_required) {
+            || detail.week !== entry.week || detail.no_ai_required !== entry.no_ai_required
+            || (requiresProvisionedAssignment && detail.current_version !== 1)) {
             fail(409, 'open_authoritative_assignment', fallback);
           }
         };
-        const requiresProvisionedAssignment = curriculumCommit === WAIKE_DCO_CURRICULUM_PIN;
         if (kind === 'catalog') {
           if (requiresProvisionedAssignment) {
             await verifyAssignment(catalog.assignments[0]);
