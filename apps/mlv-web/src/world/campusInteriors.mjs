@@ -17,8 +17,8 @@ export const INTERIOR_FIXTURE_SLOTS = Object.freeze([
   [4.5, 1.9],
 ]);
 
-function fixture(label, trace, size, color) {
-  return Object.freeze({ label, trace, size, color });
+function fixture(label, trace, size, color, at) {
+  return Object.freeze({ label, trace, size, color, ...(at ? { at } : {}) });
 }
 
 export const CAMPUS_INTERIORS = Object.freeze({
@@ -37,8 +37,10 @@ export const CAMPUS_INTERIORS = Object.freeze({
         fixture('Project corridor bench', 'project corridor', [1.2, 0.5, 1.6], '#78716c'),
       ],
       learning: [
-        fixture('Apprenticeship studio bench', 'apprenticeship studio', [1.4, 0.9, 1.6], '#78716c'),
-        fixture('AI / cloud lab-wing desk', 'AI/cloud via lab wing', [1.4, 0.9, 1.4], '#1e293b'),
+        fixture('Apprenticeship studio worktable', 'apprenticeship studio', [1.34, 0.93, 3.6], '#816a56', [-4.22, -0.7]),
+        fixture('Digital Confidence study desk', 'AI/cloud via lab wing', [1.32, 0.93, 3.2], '#48586a', [4.22, -0.8]),
+        fixture('Glazed workshop screen', 'transparent lab bays', [0.18, 2.35, 2.3], '#88b6c2', [4.95, -2.72]),
+        fixture('Project corridor bench', 'project corridor spine', [1.25, 0.48, 1.75], '#8a6244', [4.2, 1.85]),
       ],
       research: [
         fixture('Repair bay workbench', 'repair bay', [1.4, 1, 1.6], '#57534e'),
@@ -244,8 +246,30 @@ export function campusInteriorFor(campusSlug, zoneKind) {
   const campus = CAMPUS_INTERIORS[campusSlug];
   if (!campus || !CAMPUS_INTERIOR_ZONE_KINDS.includes(zoneKind)) return null;
   const fixtures = (campus.zones[zoneKind] || []).slice(0, INTERIOR_FIXTURE_SLOTS.length).map((item, index) => {
-    const [x, z] = INTERIOR_FIXTURE_SLOTS[index];
+    const [x, z] = item.at ?? INTERIOR_FIXTURE_SLOTS[index];
     return { ...item, position: [x, item.size[1] / 2, z] };
   });
-  return { floor: campus.floor, wall: campus.wall, shell: campus.shell, fixtures };
+  const garyLearning = campusSlug === 'gary' && zoneKind === 'learning';
+  const shell = garyLearning ? [
+    ...campus.shell,
+    { kind: 'ground', id: 'project-corridor', position: [0, 0.008, 0], size: [2.55, 0.016, 10.85], color: '#746659', trace: 'project corridor spine' },
+    { kind: 'wall', id: 'front-sill', position: [0, 0.25, 5.85], size: [12, 0.5, 0.3], color: campus.wall, trace: 'steel-frame / masonry massing' },
+    { kind: 'wayfinding', id: 'project-wall', position: [2.35, 1.58, -5.43], size: [2.75, 1.3, 0.1], color: '#c6aa83', trace: 'student project walls / wayfinding' },
+  ] : campus.shell;
+  return { floor: campus.floor, wall: campus.wall, shell, fixtures };
+}
+
+/**
+ * @param {import('./types').WorldDefinition} scene
+ * @param {import('./types').Vec3} position
+ * @param {number} radius
+ * @returns {import('./types').Vec3}
+ */
+export function restoreGaryLearningPosition(scene, position, radius) {
+  if (scene.sceneId !== 'gary-learning') return position;
+  const [x, y, z] = position;
+  if (!position.every(Number.isFinite) || y !== 0 || Math.abs(x) > 6 - radius || Math.abs(z) > 6 - radius
+    || scene.collisions.some(({ min, max }) => x >= min[0] - radius && x <= max[0] + radius
+      && z >= min[2] - radius && z <= max[2] + radius && y < max[1])) return scene.spawn;
+  return position;
 }

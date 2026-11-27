@@ -4,7 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CAMPUS_SPECS, WORLD_GRAPH, assertWorldGraph } from '../../apps/mlv-web/src/world/worldGraph.mjs';
-import { CAMPUS_INTERIORS, CAMPUS_INTERIOR_ZONE_KINDS } from '../../apps/mlv-web/src/world/campusInteriors.mjs';
+import { CAMPUS_INTERIORS, CAMPUS_INTERIOR_ZONE_KINDS, restoreGaryLearningPosition } from '../../apps/mlv-web/src/world/campusInteriors.mjs';
+
+import { AVATAR_COLLISION_RADIUS, resolveMovementXZ } from '../../apps/mlv-web/src/world/CollisionWorld.ts';
+import { nearestInteractable } from '../../apps/mlv-web/src/world/ProximitySystem.ts';
+import { appendTrackToWaikeCoursesDestination, createHandoffPlan, preferredWaikeSection } from '../../apps/mlv-web/src/world/handoffRoutes.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ARRAY_FIELDS = [
@@ -112,4 +116,45 @@ test('truth boundaries survive interior enrichment', () => {
   }
   assert.equal(WORLD_GRAPH['gaza-learning'].truth.noPermanentCampusClaim, true);
   assert.equal(WORLD_GRAPH['graham-land-research'].truth.noWaikeOwnedStationClaim, true);
+});
+
+test('Gary project corridor leads to both workstations, the program wall, and the return door', () => {
+  const scene = WORLD_GRAPH['gary-learning'];
+  for (const item of scene.props.filter(({ trace }) => trace)) assert.ok(sourceStrings('gary').has(item.trace), item.trace);
+  assert.ok(!scene.props.some(({ id }) => id === 'gary-learning-feature'));
+  assert.ok(scene.props.some(({ trace }) => trace === 'project corridor spine'));
+  assert.ok(scene.props.some(({ trace }) => trace === 'transparent lab bays'));
+  const station = scene.interactables.find(({ id }) => id === 'gary-waike-digital-confidence');
+  assert.equal(station.accessPolicy, 'AUTHENTICATED');
+  const visits = [scene.spawn], seen = new Set(), reached = new Set();
+  for (let i = 0; i < visits.length; i += 1) {
+    const point = visits[i];
+    const key = [0, 2].map((axis) => Math.round((point[axis] - scene.spawn[axis]) / 0.3)).join(',');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const action = nearestInteractable(point, scene.interactables);
+    if (action) reached.add(action.id);
+    for (const [dx,dz] of [[0.3,0],[-0.3,0],[0,0.3],[0,-0.3]]) {
+      const next = resolveMovementXZ(point, dx, dz, scene.collisions);
+      if (Math.hypot(next[0] - point[0], next[2] - point[2]) > 0.15) visits.push(next);
+    }
+    assert.ok(Math.abs(point[0]) < 5.7 && Math.abs(point[2]) < 5.7);
+  }
+  assert.deepEqual(reached, new Set(scene.interactables.map(({ id }) => id)));
+  const occupied = [4.22, 0, -0.8];
+  assert.deepEqual(restoreGaryLearningPosition(scene, occupied, AVATAR_COLLISION_RADIUS), scene.spawn);
+  assert.equal(restoreGaryLearningPosition(scene, station.position, AVATAR_COLLISION_RADIUS), station.position);
+  assert.equal(restoreGaryLearningPosition(WORLD_GRAPH['gallery-mine'], occupied, AVATAR_COLLISION_RADIUS), occupied);
+  const destination = appendTrackToWaikeCoursesDestination(station.destination, 'IT_SUPPORT_HARDWARE');
+  assert.equal(destination, station.destination);
+  const plan = createHandoffPlan('waike', destination, { returnContext: { zone: scene.sceneId } });
+  assert.equal(plan.url, '#/mlv/academic/courses?campus=gary&track=DIGITAL_CONFIDENCE');
+  assert.equal(plan.returnTo, '#/mlv/scene/gary-learning');
+  const web = createHandoffPlan('waike', destination, { webBaseUrl: 'https://waike.example.test/' });
+  assert.equal(new URL(web.url).searchParams.get('track'), 'DIGITAL_CONFIDENCE');
+  const refurb = { section_id: 'refurb', package: { module_id: 'IT_SUPPORT_HARDWARE' }, published: 1 };
+  const dco = { section_id: 'dco', package: { module_id: 'DIGITAL_CONFIDENCE' }, published: 1 };
+  assert.equal(preferredWaikeSection([refurb, dco], null), 'refurb');
+  assert.equal(preferredWaikeSection([refurb, dco], 'DIGITAL_CONFIDENCE'), 'dco');
+  assert.equal(preferredWaikeSection([refurb, {...dco, published: 0}], 'DIGITAL_CONFIDENCE'), '');
 });

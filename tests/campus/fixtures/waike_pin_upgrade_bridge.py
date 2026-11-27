@@ -8,7 +8,10 @@ from fastapi.testclient import TestClient
 from app.main import HubConfig, create_app
 from app.modules.assessment_lifecycle import ServiceError
 from app.modules.refurb_curriculum import import_refurb_curriculum
-from refurb_test_support import SECTION, build_hub
+from refurb_test_support import LEARNER, NOW, SECTION, TEACHER, build_hub
+
+DCO_SECTION = "digital-confidence-campus-test"
+DCO_PACKAGE = "digital-confidence-campus-package"
 
 
 def main():
@@ -16,8 +19,10 @@ def main():
     db = Path(db_path).resolve()
     if os.environ.get("WAIKE_ENV") != "test" or not db.parent.name.startswith("mlv-waike-compat-"):
         raise RuntimeError("Disposable test DB required")
-    if mode == "bootstrap" and not db.exists():
+    if mode in ("bootstrap", "dco") and not db.exists():
         app, headers, _, _ = build_hub(db)
+        if mode == "dco":
+            provision_digital_confidence(app)
     elif mode == "resume" and db.is_file():
         os.environ["WAIKE_REFURB_CURRICULUM_COMMIT"] = os.environ["WAIKE_REFURB_TEST_SOURCE_COMMIT"]
         os.environ["WAIKE_REFURB_CASE_KEY"] = "disposable-combined-test-key-never-for-deployment"
@@ -26,7 +31,8 @@ def main():
     else:
         raise RuntimeError("Expected fresh bootstrap or existing test DB")
     with TestClient(app) as client:
-        print(json.dumps({"id": 0, "headers": headers, "section": SECTION}), flush=True)
+        print(json.dumps({"id": 0, "headers": headers, "section": SECTION,
+                          **({"dco_section": DCO_SECTION, "dco_package": DCO_PACKAGE} if mode == "dco" else {})}), flush=True)
         for line in sys.stdin:
             message = json.loads(line)
             if message["kind"] == "stop":
@@ -42,6 +48,30 @@ def main():
             except Exception as error:
                 record = {"id": message["id"], "error": str(error)}
             print(json.dumps(record), flush=True)
+
+
+def provision_digital_confidence(app):
+    from app.modules.refurb_curriculum import (
+        ATTACHMENT_ASSIGNMENT, ATTACHMENT_CURRICULUM_REVISION, DIGITAL_CONFIDENCE_TRACK,
+        import_digital_confidence_attachment,
+    )
+    conn = app.state.db
+    conn.execute("""INSERT INTO packages(package_id,module_id,title,source_commit,created_at)
+                    VALUES (?,?,'Digital Confidence',?,?)""",
+                 (DCO_PACKAGE, DIGITAL_CONFIDENCE_TRACK, ATTACHMENT_CURRICULUM_REVISION, NOW))
+    conn.execute("""INSERT INTO sections(section_id,site_id,package_id,code,title,published,created_at)
+                    VALUES (?,'combined-test-site',?,'DCO-W07','Digital Confidence',1,?)""",
+                 (DCO_SECTION, DCO_PACKAGE, NOW))
+    conn.execute("""INSERT INTO enrollments(enrollment_id,section_id,user_id,status,enrolled_at)
+                    VALUES ('digital-confidence-enrollment',?,?,'active',?)""", (DCO_SECTION, LEARNER, NOW))
+    conn.execute("INSERT INTO section_instructors VALUES (?,?,?)", (DCO_SECTION, TEACHER, NOW))
+    imported = import_digital_confidence_attachment(
+        conn, Path(os.environ["WAIKE_DCO_TEST_SOURCE_ROOT"]), ATTACHMENT_CURRICULUM_REVISION,
+        section_id=DCO_SECTION, mastery_threshold=1.0,
+    )
+    if imported["assignment_ids"] != [ATTACHMENT_ASSIGNMENT]:
+        raise RuntimeError("Exact Digital Confidence work order required")
+    conn.commit()
 
 
 def probe_repin(conn, message):

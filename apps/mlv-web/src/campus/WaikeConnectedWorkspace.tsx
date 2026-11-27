@@ -6,6 +6,7 @@ import { renderSanitizedMarkdown } from '@3k-mlv/campus';
 import { createWaikeHubProgress, safeWorkspaceBase } from '../../../../packages/shared/src/campus/waikeHubProgress.js';
 import './waikeConnectedWorkspace.css';
 import { useSurfaceFocus } from '../ui/focusSurface';
+import { preferredWaikeSection } from '../world/handoffRoutes.mjs';
 
 type Item = { id: string; title?: string; source_path?: string; assignment_id?: string; no_ai_required?: boolean };
 type Catalog = { lessons: Item[]; labs: Item[]; assignments: Item[]; package_id: string; source_commit: string };
@@ -13,7 +14,9 @@ type Document = { id: string; markdown: string; source_path: string; source_comm
 type Bookmark = { lesson_id: string; pack_id: string; path: string; scroll_offset: number; revision: number; percent_complete: number; updated_at?: string };
 type View = 'learn' | 'assignment' | 'instructor';
 
-export default function WaikeConnectedWorkspace({ returnHref, surfaceActive }: { returnHref: string; surfaceActive: boolean }) {
+export default function WaikeConnectedWorkspace({ returnHref, surfaceActive, preferredTrack }: {
+  returnHref: string; surfaceActive: boolean; preferredTrack: string | null;
+}) {
   const token = useRef<string | null>(null);
   const generation = useRef(0);
   const reader = useRef<HTMLDivElement>(null);
@@ -123,7 +126,7 @@ export default function WaikeConnectedWorkspace({ returnHref, surfaceActive }: {
       if (epoch !== generation.current) return;
       const rows = verified.roles.includes('learner') ? await bound.learnerHome() : await bound.listSections();
       if (epoch !== generation.current) return;
-      setSessionToken(session.token); setUser(verified); setSections(rows); setSection(rows[0]?.section_id || '');
+      setSessionToken(session.token); setUser(verified); setSections(rows); setSection(preferredWaikeSection(rows, preferredTrack));
       setMessage(rows.length ? 'Signed in. Choose your course to continue.' : 'No enrolled or assigned courses are available for this account.');
     } catch (cause) { if (epoch === generation.current) { clearSession(); setError(`Sign-in failed: ${String(cause)}`); } }
     finally { setPassword(''); setBusy(false); }
@@ -224,7 +227,7 @@ export default function WaikeConnectedWorkspace({ returnHref, surfaceActive }: {
       <p>Signed in as {user.display_name}</p>
       <button type="button" onClick={() => { if (!permitLeave()) return; void hub?.logout().catch(() => {}); clearSession(); setMessage('Signed out. Private learning records cleared from this workspace.'); }}>Sign out of WAIKE</button>
       <label htmlFor="waike-section">Your enrolled or assigned course</label><select id="waike-section" value={section} onChange={event => { if (!permitLeave()) return; generation.current++; setSection(event.target.value); clearCourse(); }}>
-        {!sections.length && <option value="">No available courses</option>}
+        {!section && <option value="">{sections.length ? 'Choose an available course' : 'No available courses'}</option>}
         {sections.map(row => <option key={row.section_id} value={row.section_id}>{row.title}</option>)}
       </select>
       <button type="button" disabled={busy || !section} onClick={() => void openCourse()}>Start or resume learning</button>

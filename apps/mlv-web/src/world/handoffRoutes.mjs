@@ -52,11 +52,22 @@ export function appendTrackToWaikeCoursesDestination(destination, catalogTrackId
     if (url.protocol !== 'waike:') return destination;
     const surface = (url.hostname || url.pathname.replace(/^\//, '')).toLowerCase();
     if (surface !== 'courses') return destination;
+    if (url.searchParams.has('track')) return destination;
     url.searchParams.set('track', catalogTrackId);
     return url.toString();
   } catch {
     return destination;
   }
+}
+
+/**
+ * @param {{ section_id: string, published?: number | boolean, package?: {module_id?: string} | null }[]} sections
+ * @param {string | null} preferredTrack
+ */
+export function preferredWaikeSection(sections, preferredTrack) {
+  if (!preferredTrack) return sections[0]?.section_id ?? '';
+  return sections.find((row) => (row.published === 1 || row.published === true)
+    && row.package?.module_id === preferredTrack)?.section_id ?? '';
 }
 
 export const LOCAL_MLV_CAMPUS_NAV_TRACK_SESSION_KEY = 'mlv.campus.active_room_catalog_track';
@@ -79,6 +90,7 @@ export function createHandoffPlan(kind, destination, options = {}) {
     if (base) {
       base.pathname = `${base.pathname.replace(/\/$/, '')}/${encodeURIComponent(target.surface)}`;
       if (target.campus) base.searchParams.set('campus', target.campus);
+      if (target.catalogTrackId) base.searchParams.set('track', target.catalogTrackId);
       base.searchParams.set('return_to', returnTo);
       return { ok: true, method: 'web', url: base.toString(), returnTo, target: target.surface };
     }

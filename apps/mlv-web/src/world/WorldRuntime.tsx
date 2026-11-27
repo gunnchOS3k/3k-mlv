@@ -5,6 +5,7 @@ import AccessibilityDirectNav from './AccessibilityDirectNav';
 import AvatarController from './AvatarController';
 import { AVATAR_COLLISION_RADIUS } from './CollisionWorld';
 import { restoreGalleryPosition } from './galleryInteriors.mjs';
+import { restoreGaryLearningPosition } from './campusInteriors.mjs';
 import { restoreHomePosition, visibleHomeInteractions } from './homeInteriors.mjs';
 import { nextGamepadFrame, readGamepad } from './GamepadControls';
 import type { PadAxes } from './GamepadControls';
@@ -123,9 +124,12 @@ export default function WorldRuntime({
 
   useEffect(() => {
     const target = requestedDefinition;
-    const restorePosition = (position: [number, number, number]) => restoreHomePosition(
-      target, restoreGalleryPosition(target, position, AVATAR_COLLISION_RADIUS), AVATAR_COLLISION_RADIUS,
-    );
+    const restorePosition = (position: [number, number, number]) => {
+      const homeOrGallery = restoreHomePosition(
+        target, restoreGalleryPosition(target, position, AVATAR_COLLISION_RADIUS), AVATAR_COLLISION_RADIUS,
+      );
+      return restoreGaryLearningPosition(target, homeOrGallery, AVATAR_COLLISION_RADIUS);
+    };
     const fromScene = sceneRef.current;
     const saved = loadWorldState(target.id);
     const returnContext = readReturnContext();

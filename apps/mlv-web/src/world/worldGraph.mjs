@@ -239,8 +239,11 @@ function authoredProps(spec) {
     { id: `${spec.id}-sign`, kind: 'wayfinding', position: [-3.7, 1.35, -5.4], size: [2.4, 0.8, 0.08], color: '#f8fafc', emissive: spec.accent },
   ];
   if (!interior) return props;
+  const furnished = spec.id === 'gary-learning'
+    ? props.filter(({ id }) => id !== 'gary-learning-feature' && id !== 'gary-learning-console')
+    : props;
   return [
-    ...props,
+    ...furnished,
     ...interior.shell.map((item) => ({
       id: `${spec.id}-shell-${item.id}`, kind: item.kind, position: item.position, size: item.size,
       color: item.color, trace: item.trace, ...(item.kind === 'window' ? { opacity: 0.5 } : {}),
@@ -275,6 +278,12 @@ function collisionsFor(spec) {
     { id: `${spec.id}-left-collision`, min: [-6.1, 0, -5.8], max: [-5.7, 3.2, 5.8] },
     { id: `${spec.id}-right-collision`, min: [5.7, 0, -5.8], max: [6.1, 3.2, 5.8] },
     ...(interiorFor(spec)?.fixtures || []).map((item, index) => fixtureCollision(spec.id, item, index)),
+    ...(spec.id === 'gary-learning' ? interiorFor(spec).shell.filter(({ kind }) => kind === 'column' || kind === 'wall')
+      .map(({ id, position, size }) => ({
+        id: `${spec.id}-shell-${id}-collision`,
+        min: position.map((value, axis) => value - size[axis] / 2),
+        max: position.map((value, axis) => value + size[axis] / 2),
+      })) : []),
   ];
 }
 
@@ -343,7 +352,16 @@ function sceneActions(spec, galleryPosition = [0, 0, -1.3]) {
       destination: `waike://courses?campus=${encodeURIComponent(spec.campusSlug)}`, accessPolicy: 'AUTHENTICATED',
       worldReturnAnchor: `${spec.campusSlug.toUpperCase()}_LEARNING`, loadingPolicy: 'EXTERNAL_APP',
       accessibilityAlternative: `Open the WAIKE source-of-record course surface for ${spec.title.split(' — ')[0]}`,
-      position: [0, 0, -1.3], label: 'WAIKE learning console',
+      position: spec.id === 'gary-learning' ? [-2.65, 0, -0.65] : [0, 0, -1.3], label: 'WAIKE learning console',
+    });
+  }
+  if (spec.id === 'gary-learning') {
+    actions.push({
+      id: 'gary-waike-digital-confidence', verb: 'OPEN COURSE', capability: 'WAIKE_LEARNER',
+      destination: 'waike://courses?campus=gary&track=DIGITAL_CONFIDENCE', accessPolicy: 'AUTHENTICATED',
+      worldReturnAnchor: 'GARY_DIGITAL_CONFIDENCE', loadingPolicy: 'EXTERNAL_APP',
+      accessibilityAlternative: 'Open Digital Confidence for an enrolled WAIKE account',
+      position: [2.65, 0, -0.75], label: 'Digital Confidence study desk',
     });
   }
   if (spec.kind === 'campus-research') {
@@ -373,7 +391,7 @@ function sceneActions(spec, galleryPosition = [0, 0, -1.3]) {
       destination: `${spec.campusSlug}.architecture.json`, accessPolicy: 'PUBLIC',
       worldReturnAnchor: `${spec.id.toUpperCase().replace(/-/g, '_')}_PROGRAM`, loadingPolicy: 'INLINE',
       accessibilityAlternative: `${campusTitle} room program (authored planning twin, not a measured plan): ${programList}`,
-      position: [-3.2, 0, 0.4], label: 'Room program',
+      position: spec.id === 'gary-learning' ? [1.4, 0, -2.75] : [-3.2, 0, 0.4], label: 'Room program',
     });
   }
   if (spec.kind === 'campus-gallery' || spec.kind === 'campus-community') {
@@ -425,7 +443,7 @@ function buildScene(spec) {
     sceneKind: spec.kind,
     title: spec.title,
     identity: spec.identity,
-    spawn: authoredInterior?.spawn ?? [0, 0, 5],
+    spawn: authoredInterior?.spawn ?? (spec.id === 'gary-learning' ? [0, 0, 3.2] : [0, 0, 5]),
     props: authoredInterior?.props ?? authoredProps(spec),
     collisions: authoredInterior?.collisions ?? collisionsFor(spec),
     interactables: [...portalActions, ...sceneActions(spec, gallery?.actionPosition)],

@@ -10,9 +10,11 @@ import { fileURLToPath } from 'node:url';
 import { startLocalMlvLearningServer } from '../../packages/shared/src/campus/localMlvLearningServer.js';
 import { createWaikeHubContent } from '../../packages/shared/src/campus/waikeHubContent.js';
 import {
-  WAIKE_DISPLAY_LINK_CURRICULUM_PIN, WAIKE_IMAGING_CURRICULUM_PIN, WAIKE_PARTITION_CURRICULUM_PIN, WAIKE_UPS_CURRICULUM_PIN,
+  WAIKE_DCO_CURRICULUM_PIN, WAIKE_DISPLAY_LINK_CURRICULUM_PIN, WAIKE_IMAGING_CURRICULUM_PIN,
+  WAIKE_PARTITION_CURRICULUM_PIN, WAIKE_UPS_CURRICULUM_PIN,
   waikeSourceBinding,
 } from '../../packages/shared/src/campus/waikeSourceBinding.js';
+import { preferredWaikeSection } from '../../apps/mlv-web/src/world/handoffRoutes.mjs';
 
 const bridgeScript = fileURLToPath(new URL('./fixtures/waike_pin_upgrade_bridge.py', import.meta.url));
 const python = process.env.WAIKE_UPGRADE_TEST_PYTHON;
@@ -38,6 +40,7 @@ async function openHub(pin, mode, db) {
     env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, WAIKE_ENV: 'test',
       WAIKE_HUB_DB: db + '.import.sqlite', WAIKE_ROOT: pin.curriculum,
       PYTHONPATH: [service, join(service, 'tests'), join(pin.curriculum, 'src')].join(delimiter),
+      ...(pin.dco ? { WAIKE_DCO_TEST_SOURCE_ROOT: pin.dco } : {}),
       WAIKE_REFURB_TEST_SOURCE_ROOT: pin.curriculum, WAIKE_REFURB_TEST_SOURCE_COMMIT: pin.revision },
   });
   const exited = once(child, 'exit');
@@ -82,7 +85,13 @@ function attachCampus(host, hub, pin) {
     hubUrl: 'http://127.0.0.1',
     curriculumRoot: pin.curriculum,
     curriculumCommit: pin.revision,
-    sectionBindings: { [hub.section]: { packageId: 'combined-test-package', catalogTrackId: track, courseId: track } },
+    sectionBindings: {
+      [hub.section]: { packageId: 'combined-test-package', catalogTrackId: track, courseId: track },
+      ...(hub.dco_section ? { [hub.dco_section]: {
+        packageId: hub.dco_package, catalogTrackId: 'DIGITAL_CONFIDENCE', courseId: 'DIGITAL_CONFIDENCE',
+        curriculumCommit: WAIKE_DCO_CURRICULUM_PIN, curriculumRoot: pin.dco,
+      } } : {}),
+    },
     async fetchImpl(url, { headers }) {
       const parsed = new URL(url);
       const result = await hub.call(parsed.pathname + parsed.search, headers);
@@ -516,6 +525,110 @@ it('delivers the Week 4 work order, receipts and instructor review in a separate
     if (hub) await hub.stop();
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+const dcoPin = {
+  platform: process.env.WAIKE_DCO_TEST_PLATFORM,
+  curriculum: process.env.WAIKE_DCO_TEST_WEEK4_CURRICULUM,
+  revision: WAIKE_PARTITION_CURRICULUM_PIN,
+  dco: process.env.WAIKE_DCO_TEST_CURRICULUM,
+};
+
+it('opens the exact Digital Confidence course through Campus without repinning the retained cohort', {
+  skip: !python || !dcoPin.platform || !dcoPin.curriculum || !dcoPin.dco, timeout: 30000,
+}, async () => {
+  waikeSourceBinding(dcoPin.platform, WAIKE_DCO_CURRICULUM_PIN);
+  waikeSourceBinding(dcoPin.platform, WAIKE_PARTITION_CURRICULUM_PIN);
+  assert.throws(() => waikeSourceBinding(dcoPin.platform), /pin mismatch/);
+  const scratch = mkdtempSync(join(tmpdir(), 'mlv-waike-compat-'));
+  const host = {};
+  const { server, baseUrl } = await startLocalMlvLearningServer(host, { port: 0 });
+  let hub;
+  try {
+    hub = await openHub(dcoPin, 'dco', join(scratch, 'dco.sqlite'));
+    attachCampus(host, hub, dcoPin);
+    const { dco_section: section, headers, section: retained } = hub;
+    const learner = headers['combined-test-learner'];
+    const peer = headers['combined-test-peer'];
+    const teacher = headers['combined-test-teacher'];
+    const unassigned = headers['combined-test-unassigned-teacher'];
+    const query = '?' + new URLSearchParams({ section_id: section });
+    const read = async (kind, id, headers, sectionId = section) => {
+      const params = new URLSearchParams({ section_id: sectionId, kind, id });
+      const res = await fetch(baseUrl + '/api/v1/mlv/waike/content?' + params, { headers });
+      return { status: res.status, body: await res.json() };
+    };
+    const enrollment = await hub.call('/api/v1/learner/home', learner);
+    assert.equal(preferredWaikeSection(enrollment.body, 'DIGITAL_CONFIDENCE'), section);
+    assert.equal(preferredWaikeSection((await hub.call('/api/v1/learner/home', peer)).body, 'DIGITAL_CONFIDENCE'), '');
+    assert.equal((await read('catalog', '', {})).status, 401);
+    assert.equal((await read('catalog', '', peer)).status, 403);
+    assert.equal((await read('catalog', '', unassigned)).status, 403);
+    const catalog = await read('catalog', '', learner);
+    assert.equal(catalog.status, 200, JSON.stringify(catalog.body));
+    assert.equal(catalog.body.source_commit, WAIKE_DCO_CURRICULUM_PIN);
+    assert.deepEqual(catalog.body.lesson_ids, ['w07']);
+    assert.deepEqual(catalog.body.lab_ids, ['lab_dco_attachment_fit']);
+    assert.deepEqual(catalog.body.assignments.map(({ assignment_id }) => assignment_id), ['DCO-3707']);
+    assert.equal((await read('lesson', 'w06', learner)).status, 404);
+    assert.equal((await read('lesson', 'w08', learner)).status, 404);
+    const lesson = await read('lesson', 'w07', learner);
+    const lab = await read('lab', 'lab_dco_attachment_fit', learner);
+    assert.equal(lesson.status, 200);
+    assert.equal(lab.status, 200);
+    const dcoPrefix = join(dcoPin.dco, 'curriculum/digital_rc/DIGITAL_CONFIDENCE');
+    assert.equal(lesson.body.markdown, readFileSync(join(dcoPrefix, 'weeks/w07/lesson.md'), 'utf8'));
+    assert.equal(lab.body.markdown, readFileSync(join(dcoPrefix, 'labs/lab_dco_attachment_fit/README.md'), 'utf8'));
+    assert.equal(lesson.body.week_instructor_resources, undefined);
+    assert.equal(lesson.body.lesson_completed, null);
+    assert.equal(lesson.body.assessment_policy_checked, true);
+    assert.equal(lab.body.assessment_policy_checked, true);
+    const assignment = '/api/v1/assignments/DCO-3707';
+    const card = await hub.call(assignment + query, learner);
+    assert.equal(card.status, 200);
+    assert.equal(card.body.week_instructor_resources, undefined);
+    assert.ok(card.body.week_resources.practice_markdown.includes('DCO-3707'));
+    assert.equal(card.body.week_resources.quiz_items.length, 6);
+    assert.equal((await hub.call(assignment + query, teacher)).body.week_instructor_resources.answer_key.length, 6);
+    assert.equal((await hub.call(assignment + query, peer)).status, 403);
+    const draft = 'Disposable Campus attachment-work-order notes.';
+    const draftPath = assignment + '/draft';
+    const saved = await hub.call(draftPath, learner, 'PUT', { section_id: section, text_response: draft });
+    assert.equal(saved.status, 200);
+    assert.equal((await hub.call(draftPath + query, learner)).body.text_response, draft);
+    const attempt = { section_id: section, idempotency_key: 'campus-dco-fixture', text_response: draft };
+    const published = await hub.call(assignment + '/submit', learner, 'POST', attempt);
+    assert.equal(published.status, 200);
+    assert.equal(published.body.grade, null);
+    assert.equal(published.body.assignment_version, 1);
+    assert.deepEqual((await hub.call(assignment + '/submit', learner, 'POST', attempt)).body.receipt, published.body.receipt);
+    const submission = '/api/v1/submissions/' + published.body.submission_id;
+    assert.equal((await hub.call(submission, peer)).status, 403);
+    const review = '/api/v1/instructor/submissions/' + published.body.submission_id + '/grade';
+    const feedback = {
+      criterion_scores: card.body.rubric.criteria.map(({ criterion_id }) => ({ criterion_id, points: 0 })),
+      feedback_body: 'Disposable review: record who can open a forwarded link.',
+      return_to_learner: true,
+    };
+    assert.equal((await hub.call(review, unassigned, 'POST', feedback)).status, 403);
+    assert.equal((await hub.call(review, teacher, 'POST', feedback)).status, 200);
+    assert.equal((await hub.call(submission, learner)).body.feedback[0].body, feedback.feedback_body);
+    const retainedLesson = await read('lesson', 'w04', learner, retained);
+    assert.equal(retainedLesson.status, 200);
+    assert.equal(retainedLesson.body.source_commit, WAIKE_PARTITION_CURRICULUM_PIN);
+    assert.equal(retainedLesson.body.assignment_id, 'ISH-4404');
+    assert.equal((await hub.call('/api/v1/assignments/ISH-4909/refurb-case?section_id=' + retained, learner)).status, 200);
+    const blocked = await hub.call('/api/v1/ai/learner/assist', learner, 'POST', {
+      section_id: section, assessment_id: 'DCO-3707', query: 'fixture', capability: 'hint',
+    });
+    assert.equal(blocked.body.detail, 'NO_AI_ASSESSMENT_SESSION_ACTIVE');
+    assert.equal(blocked.status, 403);
+  } finally {
+    if (hub) await hub.stop();
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
     rmSync(scratch, { recursive: true, force: true });
   }
 });

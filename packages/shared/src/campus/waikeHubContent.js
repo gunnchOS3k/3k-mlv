@@ -1,7 +1,7 @@
 /**
  * MLV-01 read-only curriculum seam. Hub owns identity, current section access,
  * enrollment and assessments; this adapter owns none of those records.
- * Only the explicitly configured emitted Refurb source is read. Course/package
+ * Only the explicitly configured, approved course sources are read. Course/package
  * mapping is server configuration verified against Hub metadata, never a title.
  */
 import { createHash } from 'node:crypto';
@@ -11,7 +11,7 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { listWaikeAssignments, listWaikeLessons } from './localMlvLearningHost.js';
 
-import { isApprovedWaikeCurriculumPin } from './waikeSourceBinding.js';
+import { isApprovedWaikeCurriculumPin, WAIKE_DCO_CURRICULUM_PIN } from './waikeSourceBinding.js';
 
 export { WAIKE_LEGACY_CURRICULUM_PIN as WAIKE_HUB_CONTENT_COMMIT } from './waikeSourceBinding.js';
 const SOURCE_LIMIT = 1024 * 1024;
@@ -87,6 +87,8 @@ function title(markdown) {
   return markdown.split(/\r?\n/).find((line) => /^#\s+\S/.test(line))?.replace(/^#\s+/, '') ?? '';
 }
 function sourceCatalog(root, commit, binding) {
+  const digitalConfidence = commit === WAIKE_DCO_CURRICULUM_PIN;
+  if (digitalConfidence && binding.courseId !== 'DIGITAL_CONFIDENCE') fail(503, 'course_binding_invalid');
   const read = sourceReader(root, commit, binding.courseId);
   const prefix = 'curriculum/digital_rc/' + binding.courseId;
   const course = parseJson(read(prefix + '/course.json'));
@@ -114,13 +116,18 @@ function sourceCatalog(root, commit, binding) {
       || typeof week.lab_id !== 'string' || !/^lab_[a-z0-9_]+$/.test(week.lab_id) || !course.labs.includes(week.lab_id)) {
       fail(503, 'curriculum_metadata_invalid');
     }
+    // The Hub currently provisions exactly DCO-3707 for this package.
+    if (digitalConfidence && id !== 'w07') continue;
     const lesson = read(prefix + '/weeks/' + id + '/lesson.md');
     const assignment = read(prefix + '/assignments/' + assignmentId + '.md');
     const lab = read(prefix + '/labs/' + week.lab_id + '/README.md');
-    // These work-order identities are present in the exact Refurb source.
-    // No generic assignment or rubric resolver is introduced here.
-    const workOrders = [...new Set(assignment.markdown.match(/\bISH-[0-9A-F]{4}\b/g) ?? [])];
+    const workOrderPattern = digitalConfidence ? /\bDCO-[0-9A-F]{4}\b/g : /\bISH-[0-9A-F]{4}\b/g;
+    const workOrders = [...new Set(assignment.markdown.match(workOrderPattern) ?? [])];
     const canonicalAssignment = workOrders.length === 1 ? workOrders[0] : null;
+    if (digitalConfidence && (canonicalAssignment !== 'DCO-3707' || assignmentId !== 'a07'
+      || week.lab_id !== 'lab_dco_attachment_fit' || week.lesson?.lesson_id !== 'DIGITAL_CONFIDENCE-w07')) {
+      fail(503, 'curriculum_metadata_invalid');
+    }
     const common = { package_id: binding.packageId, source_commit: commit, week: week.week, no_ai_required: policy.no_ai_weeks.includes(week.week),
       assignment_id: canonicalAssignment, assignment_path: assignment.path, lab_id: week.lab_id };
     lessonRows.push({ ...common, id, lesson_id: week.lesson?.lesson_id ?? null, title: title(lesson.markdown),
@@ -129,6 +136,7 @@ function sourceCatalog(root, commit, binding) {
       path: assignment.path, sha256: assignment.sha256 });
     labRows.push({ ...common, id: week.lab_id, title: title(lab.markdown), path: lab.path, sha256: lab.sha256 });
   }
+  if (digitalConfidence && lessonRows.length !== 1) fail(503, 'curriculum_metadata_invalid');
   return { read, course, policy, lessons: lessonRows, assignments: assignmentRows, labs: labRows };
 }
 
@@ -173,49 +181,62 @@ export function createWaikeHubContent(options) {
         if (!listed) fail(403, 'hub_section_forbidden');
         const section = await hubGet('/api/v1/sections/' + encodeURIComponent(sectionId), authorization);
         const binding = bindings.get(sectionId);
+        // A new cohort can select a reviewed source without repinning the server's default cohort.
+        const source = own(binding, 'curriculumCommit') || own(binding, 'curriculumRoot') ? binding : options;
+        const { curriculumCommit, curriculumRoot } = source;
         const staff = (actor.roles.includes('instructor') && Array.isArray(section.instructors) && section.instructors.includes(actor.user_id))
           || (actor.roles.includes('grader') && Array.isArray(section.graders) && section.graders.includes(actor.user_id));
         if (section.section_id !== sectionId || section.site_id !== actor.site_id
           || !(actor.roles.includes('learner') || actor.roles.includes('site_admin') || staff)) fail(403, 'hub_section_forbidden');
         if (!(section.published === true || section.published === 1)
           || section.package_id !== binding.packageId || section.package?.package_id !== binding.packageId
-          || section.package?.module_id !== binding.catalogTrackId || section.package?.source_commit !== options.curriculumCommit) {
+          || section.package?.module_id !== binding.catalogTrackId || section.package?.source_commit !== curriculumCommit) {
           fail(409, 'section_source_binding_mismatch');
         }
         if (!['catalog', 'lesson', 'lab'].includes(kind)) fail(400, 'invalid_content_kind');
         if (kind !== 'catalog' && (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(id))) fail(400, 'invalid_content_id');
-        const root = selectedRoot(options);
-        const catalog = sourceCatalog(root, options.curriculumCommit, binding);
+        const sourceOptions = { curriculumCommit, curriculumRoot };
+        const root = selectedRoot(sourceOptions);
+        const catalog = sourceCatalog(root, curriculumCommit, binding);
         const common = {
           ok: true, kind, section_id: sectionId, package_id: binding.packageId,
           catalog_track_id: binding.catalogTrackId, digital_rc_course_id: binding.courseId,
-          source_commit: options.curriculumCommit, waike_source_tip: options.curriculumCommit,
+          source_commit: curriculumCommit, waike_source_tip: curriculumCommit,
           hub_actor: { user_id: actor.user_id, site_id: actor.site_id, roles: actor.roles },
           hub_endpoint_called: true, live_endpoint_called: false, public_live_service_accepted: false,
           consumer_summary_endpoint: null, content_only: true,
           grades: null, progress_pct: null, lesson_completed: null, full_18_accepted: false,
           HUMAN: false, RC2: false, V1: false,
         };
-        if (kind === 'catalog') return { status: 200, body: { ...common,
-          lesson_ids: catalog.lessons.map((row) => row.id), assignment_ids: catalog.assignments.map((row) => row.id),
-          lab_ids: catalog.labs.map((row) => row.id), lessons: catalog.lessons,
-          assignments: catalog.assignments, labs: catalog.labs } };
-        const entry = (kind === 'lesson' ? catalog.lessons : catalog.labs).find((row) => row.id === id);
-        if (!entry) fail(404, 'unknown_content_id');
-        let assessmentPolicyChecked = false;
-        if (entry.no_ai_required) {
+        const verifyAssignment = async (entry) => {
           const fallback = { assignment_id: entry.assignment_id, section_id: sectionId };
           if (!entry.assignment_id) fail(409, 'open_authoritative_assignment', fallback);
           const detail = await hubGet('/api/v1/assignments/' + encodeURIComponent(entry.assignment_id)
             + '?section_id=' + encodeURIComponent(sectionId), authorization);
           if (detail.assignment_id !== entry.assignment_id || detail.module_id !== binding.catalogTrackId
-            || detail.source_commit !== options.curriculumCommit || detail.source_path !== entry.assignment_path
-            || detail.week !== entry.week || detail.no_ai_required !== true) fail(409, 'open_authoritative_assignment', fallback);
-          assessmentPolicyChecked = true;
+            || detail.source_commit !== curriculumCommit || detail.source_path !== entry.assignment_path
+            || detail.week !== entry.week || detail.no_ai_required !== entry.no_ai_required) {
+            fail(409, 'open_authoritative_assignment', fallback);
+          }
+        };
+        const requiresProvisionedAssignment = curriculumCommit === WAIKE_DCO_CURRICULUM_PIN;
+        if (kind === 'catalog') {
+          if (requiresProvisionedAssignment) {
+            await verifyAssignment(catalog.assignments[0]);
+            selectedRoot(sourceOptions);
+          }
+          return { status: 200, body: { ...common,
+            lesson_ids: catalog.lessons.map((row) => row.id), assignment_ids: catalog.assignments.map((row) => row.id),
+            lab_ids: catalog.labs.map((row) => row.id), lessons: catalog.lessons,
+            assignments: catalog.assignments, labs: catalog.labs } };
         }
+        const entry = (kind === 'lesson' ? catalog.lessons : catalog.labs).find((row) => row.id === id);
+        if (!entry) fail(404, 'unknown_content_id');
+        const assessmentPolicyChecked = requiresProvisionedAssignment || entry.no_ai_required;
+        if (assessmentPolicyChecked) await verifyAssignment(entry);
+        // Recheck the exact root after asynchronous canonical assignment authorization.
+        selectedRoot(sourceOptions);
         const content = catalog.read(entry.path);
-        // Recheck the exact root after asynchronous canonical NO_AI authorization.
-        selectedRoot(options);
         return { status: 200, body: { ...common, ...entry, source_path: content.path, markdown: content.markdown,
           sha256: content.sha256, assessment_policy_checked: assessmentPolicyChecked } };
       } catch (error) {

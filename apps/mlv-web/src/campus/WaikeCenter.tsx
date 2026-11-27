@@ -106,7 +106,8 @@ export default function WaikeCenter({ suggestedLearnerId = '', campusSlug, onPro
           </button>
         ))}
       </div>
-      {connected ? <WaikeConnectedWorkspace returnHref={returnHref} surfaceActive={Boolean(surfaceId)} /> : <WaikeLearningPanel
+      {connected ? <WaikeConnectedWorkspace returnHref={returnHref} surfaceActive={Boolean(surfaceId)}
+        preferredTrack={surfaceId ? parseCatalogTrackIdFromHash(window.location.hash) : null} /> : <WaikeLearningPanel
         campusSlug={resolvedCampus}
         catalogTrackId={catalogTrackId}
         suggestedLearnerId={suggestedLearnerId}
