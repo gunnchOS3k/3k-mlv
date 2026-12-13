@@ -52,8 +52,39 @@ for(const mobile of [false,true]){
   const reading=panel().getByLabel('WAIKE lesson or lab',{exact:true});assert.ok((await reading.innerText()).length>300);await reading.evaluate(el=>{el.scrollTop=150;});
   await activate(panel().getByRole('button',{name:'Save reading position',exact:true}));await panel().getByRole('status').filter({hasText:'school Hub receipt confirmed'}).waitFor();
   const saved=await call('GET',`/sync/pull?section_id=${cfg.section}&since_revision=0`,ownToken);assert.equal(saved.status,200);assert.ok(saved.body.lesson_progress.some(row=>row.lesson_id===catalog.lessons[0].id&&row.scroll_offset>0));mark('Actual source lesson and durable Hub bookmark',{lessons:10,labs:10,assignments:10});
-  await activate(panel().getByRole('button',{name:catalog.labs[0].title,exact:true}));assert.ok((await reading.innerText()).length>200);mark('Genuine lab instructions available');
-  await activate(panel().getByRole('button',{name:'Assignments',exact:true}));await panel().getByLabel('Available assignment',{exact:true}).selectOption('ISH-4505');await panel().getByLabel('Your case response (JSON)',{exact:true}).waitFor();
+  // Delay a real lab request until the learner has opened an assignment.
+  // Never fulfill the request with fixture content.
+  const previousReading = await reading.innerText();
+  const lab = catalog.labs[0];
+  const labRequest = url => url.pathname === '/api/v1/mlv/waike/content'
+    && url.searchParams.get('kind') === 'lab' && url.searchParams.get('id') === lab.id;
+  let releaseLab;
+  const paused = new Promise(resolve => { releaseLab = resolve; });
+  const delay = async route => { await paused; await route.continue(); };
+  await page.route(labRequest, delay, {times: 1});
+  const assignments = panel().getByRole('button',{name:'Assignments',exact:true});
+  const choice = panel().getByLabel('Available assignment');
+  const draftField = panel().getByLabel('Your case response (JSON)',{exact:true});
+  try {
+    await Promise.all([
+      page.waitForRequest(request => labRequest(new URL(request.url()))),
+      activate(panel().getByRole('button',{name:lab.title,exact:true})),
+    ]);
+    await activate(assignments);
+    await choice.selectOption('ISH-4505');
+    await draftField.waitFor();
+  } finally { releaseLab(); }
+  await panel().getByRole('status').filter({hasText:'Opened ' + lab.title}).waitFor();
+  assert.equal(await choice.inputValue(),'ISH-4505');
+  assert.ok(await draftField.isVisible());
+  await activate(panel().getByRole('button',{name:'Lessons and labs',exact:true}));
+  await reading.waitFor();
+  assert.ok((await reading.innerText()).length>200);
+  assert.notEqual(await reading.innerText(), previousReading);
+  mark('Late lab response preserves the assignment and returns to actual lab content');
+  await activate(assignments);
+  await choice.selectOption('ISH-4505');
+  await draftField.waitFor();
   const card=await call('GET',`/assignments/ISH-4505/refurb-case?section_id=${cfg.section}`,ownToken);assert.equal(card.status,200);const responseText=JSON.stringify(packet('ISH-4505',card.body));
   const responseInput=panel().getByLabel('Your case response (JSON)',{exact:true});
   await fillDraft(responseInput,responseText);

@@ -175,7 +175,9 @@ export default function WaikeConnectedWorkspace({ returnHref, surfaceActive, pre
     const epoch = generation.current; setBusy(true); setError('');
     try {
       const result = await content(section, kind, item.id);
-      if (epoch === generation.current) { setDocument(result); setView('learn'); pending.current = null; setMessage(`Opened ${item.title || item.id}.`); }
+      // A learner may already be editing an assignment while the lab loads.
+      // Cache the reading for their return without unmounting the active tool.
+      if (epoch === generation.current) { setDocument(result); pending.current = null; setMessage(`Opened ${item.title || item.id}.`); }
     } catch (cause) { if (epoch === generation.current) setError(String(cause)); }
     finally { setBusy(false); }
   }

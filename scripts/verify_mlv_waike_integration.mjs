@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync, readFileSync, createWriteStream } from 'nod
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { waikeSourceBinding } from '../packages/shared/src/campus/waikeSourceBinding.js';
+import { waikeSourceBinding, WAIKE_LEGACY_CURRICULUM_PIN, WAIKE_PARTITION_CURRICULUM_PIN } from '../packages/shared/src/campus/waikeSourceBinding.js';
 const root=process.cwd();
 const browserScript=process.env.MLV_WAIKE_CHECK==='world-input'
   ? 'scripts/run_mlv_waike_world_input_chrome.mjs' : 'scripts/run_mlv_waike_integration_chrome.mjs';
@@ -13,11 +13,12 @@ const hubFixture=resolve('artifacts/mlv-waike-integration-20261116/local_hub.py'
 const platform=process.env.MLV_WAIKE_PLATFORM_ROOT,curriculum=process.env.MLV_WAIKE_CURRICULUM_ROOT,python=process.env.MLV_WAIKE_PYTHON;
 if(!platform||!curriculum||!python)throw Error('Explicit preserved WAIKE source, curriculum and existing Python paths required');
 const pin=(p)=>execFileSync('git',['-C',p,'rev-parse','HEAD'],{encoding:'utf8'}).trim();
-waikeSourceBinding(platform);
-if(pin(curriculum)!=='277b2e8defd445a9cf768b9f1b9bb2b73101a440')throw Error('Curriculum pin mismatch');
+const coursePin=pin(curriculum);
+waikeSourceBinding(platform,coursePin);
+if(![WAIKE_LEGACY_CURRICULUM_PIN,WAIKE_PARTITION_CURRICULUM_PIN].includes(coursePin))throw Error('Curriculum pin mismatch');
 const out=mkdtempSync(resolve('artifacts/mlv-waike-pinned-'));
 const scratch=mkdtempSync(join(tmpdir(),'mlv-waike-local-'));const configPath=join(scratch,'private-config.json');
-const configuration={site:'mlv-local-integration',password:randomBytes(24).toString('hex'),adminPassword:randomBytes(24).toString('hex'),caseKey:randomBytes(48).toString('hex'),hubPort:3941,hostPort:3942,webPort:3943,curriculumRoot:curriculum,curriculumCommit:pin(curriculum),bindingsPath:join(scratch,'bindings.json')};
+const configuration={site:'mlv-local-integration',password:randomBytes(24).toString('hex'),adminPassword:randomBytes(24).toString('hex'),caseKey:randomBytes(48).toString('hex'),hubPort:3941,hostPort:3942,webPort:3943,curriculumRoot:curriculum,curriculumCommit:coursePin,bindingsPath:join(scratch,'bindings.json')};
 writeFileSync(configPath,JSON.stringify(configuration),{mode:0o600});
 const env={...process.env,MLV_INTEGRATION_CONFIG:configPath,MLV_WAIKE_EVIDENCE_DIR:out,WAIKE_HUB_DB:join(scratch,'hub.sqlite3'),WAIKE_ROOT:curriculum,WAIKE_REFURB_CURRICULUM_COMMIT:configuration.curriculumCommit,WAIKE_REFURB_CASE_KEY:configuration.caseKey,WAIKE_ENV:'local',GUNNCHAI_ROOT:join(scratch,'unconfigured-ai'),PYTHONDONTWRITEBYTECODE:'1',PYTHONPATH:`${platform}/services/hub:${curriculum}/src`,WAIKE_PIXEL_WEB_CLIENT:'true',WAIKE_PIXEL_PILOT_ORIGINS:'http://127.0.0.1:3943',MLV_LOCAL_LEARNING_STORE_DIR:join(scratch,'mlv-legacy-store'),MLV_LOCAL_LEARNING_PORT:'3942',MLV_WAIKE_OPS_ROOT:curriculum,MLV_WAIKE_HUB_URL:'http://127.0.0.1:3941',MLV_WAIKE_CURRICULUM_ROOT:curriculum,MLV_WAIKE_CURRICULUM_COMMIT:configuration.curriculumCommit,MLV_WAIKE_SECTION_BINDINGS:configuration.bindingsPath,MLV_WAIKE_WORKSPACE_ORIGINS:'http://127.0.0.1:3943',VITE_WAIKE_HUB_URL:'http://127.0.0.1:3941',VITE_LOCAL_MLV_LEARNING_URL:'http://127.0.0.1:3942',VITE_MLV_WEB_PORT:'3943',VITE_SUPABASE_URL:'',VITE_SUPABASE_ANON_KEY:''};
 for(const key of ['WAIKE_FIXTURE_AUTH','WAIKE_SEED_TEST_FIXTURES','WAIKE_PIXEL_PILOT','WAIKE_ALLOW_FAKE_AI','GUNNCHAI_PROVIDER','OPENAI_API_KEY','ANTHROPIC_API_KEY','GUNNCHAI_API_KEY','VITE_WAIKE_MOCK_HUB'])delete env[key];
