@@ -6,6 +6,10 @@ import {
   evaluateSharedItemEquip,
   parseVersionedItemId,
 } from '../../packages/shared/src/wardrobe/sharedItemIdentity.js';
+import {
+  createCatalogBackedEquipConsumer,
+  wardrobeCatalogFromRecords,
+} from '../../packages/shared/src/wardrobe/catalogBackedEquipConsumer.js';
 
 const REEDLINE = 'item:pedestrian:reedline_circlers@v1';
 
@@ -67,5 +71,41 @@ describe('shared item identity', () => {
       entitlement: { earned: true },
     });
     assert.equal(advantage.reason, 'cosmetic_must_not_grant_scoring_advantage');
+  });
+
+  it('equips through a catalog-backed consumer on MLV and Pedestrian without inventing a model', () => {
+    const reedline = {
+      id: REEDLINE,
+      kind: 'footwear',
+      cosmetic_equip: true,
+      gameplay_entitlement: false,
+    };
+    const catalogById = wardrobeCatalogFromRecords([reedline]);
+    const consumer = createCatalogBackedEquipConsumer({
+      catalogById,
+      resolveEntitlement: ({ itemId, subjectId }) => ({
+        earned: itemId === REEDLINE && subjectId === 'learner-1',
+      }),
+    });
+    const mlvEquipped = consumer.equip({
+      surface: 'mlv',
+      itemId: REEDLINE,
+      subjectId: 'learner-1',
+    });
+    assert.equal(mlvEquipped.ok, true);
+    assert.equal(mlvEquipped.model, null);
+    assert.equal(mlvEquipped.grants_racing_advantage, false);
+    const pedestrianRace = consumer.equip({
+      surface: 'pedestrian',
+      itemId: REEDLINE,
+      subjectId: 'learner-1',
+    });
+    assert.equal(pedestrianRace.ok, true);
+    assert.equal(pedestrianRace.cosmetic_equip, true);
+    assert.equal(pedestrianRace.grants_scoring_advantage, false);
+    const missing = consumer.equip({ surface: 'mlv', itemId: 'item:pedestrian:unknown_shoe@v1' });
+    assert.equal(missing.reason, 'missing_item');
+    const unearned = consumer.equip({ surface: 'mlv', itemId: REEDLINE, subjectId: 'guest' });
+    assert.equal(unearned.reason, 'unearned_pedestrian_shoe');
   });
 });

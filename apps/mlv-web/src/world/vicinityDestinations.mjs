@@ -4,7 +4,10 @@
  * This does not replace the capsule avatar or invent a finished museum.
  */
 
-import { evaluateSharedItemEquip } from '../../../../packages/shared/src/wardrobe/sharedItemIdentity.js';
+import {
+  createCatalogBackedEquipConsumer,
+  wardrobeCatalogFromRecords,
+} from '../../../../packages/shared/src/wardrobe/catalogBackedEquipConsumer.js';
 
 export const VICINITY_NAV_ID = 'mlv.home_campus_gallery_nav';
 
@@ -222,12 +225,18 @@ export function labelGalleryStop(stop) {
   };
 }
 
+const MLV_HOME_WARDROBE_CATALOG = wardrobeCatalogFromRecords([PRIVATE_HOME_WARDROBE_ITEM]);
+
+const mlvHomeWardrobeConsumer = createCatalogBackedEquipConsumer({
+  catalogById: MLV_HOME_WARDROBE_CATALOG,
+  resolveEntitlement: () => ({ earned: false }),
+});
+
 /** @returns {{ item_id: string | null, model: null, equipped: false, finished_wardrobe: false, capsule_avatar_replaced: false, label: string }} */
 export function ownWardrobeDisclosure() {
-  const decision = evaluateSharedItemEquip({
-    item: PRIVATE_HOME_WARDROBE_ITEM,
-    entitlement: { earned: false },
+  const decision = mlvHomeWardrobeConsumer.equip({
     surface: 'mlv',
+    itemId: PRIVATE_HOME_WARDROBE_ITEM.id,
   });
   return {
     item_id: decision.ok ? decision.item_id : null,
