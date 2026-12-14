@@ -1,3 +1,4 @@
+import { openNotebook } from './campusNotebook.mjs';
 import { useMemo, useState } from 'react';
 import {
   loadLocationRecord,
@@ -7,15 +8,26 @@ import {
 } from '@3k-mlv/campus';
 
 export default function NubukeHeritageExperience({
-  learnerId = 'local-learner',
+  learnerId,
   embed = 'campus',
 }: {
-  learnerId?: string;
+  learnerId: string;
   embed?: 'campus' | 'gallery';
 }) {
   const record = useMemo(() => loadLocationRecord('loc.heritage.nubuke'), []);
   const label = sceneStateLabel(record as never);
+  const [notebook] = useState(() => openNotebook(learnerId, 'nubuke.heritage'));
   const [observation, setObservation] = useState('');
+  function reopen() {
+    const saved = notebook.read();
+    if (!saved) return;
+    if (typeof saved.observation === 'string' && runNubukePlayableAcceptance({learnerId, observation:saved.observation}).ok)
+      setObservation(saved.observation);
+    else {
+      notebook.reject();
+      setResult({ok:false,reason:notebook.error()});
+    }
+  }
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
 
   if (!record || !label) {
@@ -29,24 +41,10 @@ export default function NubukeHeritageExperience({
 
   function savePlayable() {
     const out = runNubukePlayableAcceptance({ learnerId, observation }) as Record<string, unknown>;
-    setResult(out);
-    if (out.ok) {
-      try {
-        localStorage.setItem(
-          'mlv.nubuke.learning_artifact.v1',
-          JSON.stringify({
-            location_id: loc.location_id,
-            representation_state: scene.representation_state,
-            observation,
-            private_node_id: (out.private_node as { id?: string } | undefined)?.id,
-            saved_at: new Date().toISOString(),
-            embed,
-          }),
-        );
-      } catch {
-        /* ignore */
-      }
-    }
+    if (!out.ok || !out.private_visibility) { setResult(out.ok ? {ok:false,reason:'Private save unavailable.'} : out); return; }
+    const reason = notebook.save({observation, saved_at:new Date().toISOString(), embed,
+      private_node_id:(out.private_node as {id:string}).id});
+    setResult(reason ? {ok:false,reason} : out);
   }
 
   return (
@@ -98,22 +96,25 @@ export default function NubukeHeritageExperience({
         Keyboard/list route carries the same orientation, observation task, and evidence drawer. No invented physical ramp is claimed as part of the real building.
       </p>
 
+      {notebook.read() && !observation && <button type="button" style={{display:"block", minHeight:44, marginBottom:12}} onClick={reopen}>Open my saved observation</button>}
       <label>
         Meaningful cultural observation
         <textarea
           value={observation}
-          onChange={(e) => setObservation(e.target.value)}
+          onChange={(e) => {setObservation(e.target.value);setResult(null);}}
           rows={3}
           aria-label="Nubuke cultural observation"
           data-testid="nubuke-observation"
         />
       </label>
       <button type="button" onClick={savePlayable} disabled={observation.trim().length < 20}>
-        Complete heritage task + save private artifact
+        Save private observation on this browser
       </button>
+      {notebook.error() && <p role="alert">{notebook.error()}</p>}
+      <p className="mlv-kicker">Use fictional examples on shared equipment. The same account can reopen this observation at the Ghana stop or in Gallery. Test identities use this tab only.</p>
       {result?.ok === true && (
         <p role="status" data-testid="nubuke-private-artifact">
-          Saved private learning artifact {(result.private_node as { id?: string })?.id} (unpublished).
+          Saved local private learning artifact {(result.private_node as { id?: string })?.id} (unpublished).
         </p>
       )}
       {result && result.ok === false && (

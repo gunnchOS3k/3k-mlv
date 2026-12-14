@@ -45,7 +45,7 @@ function phaseIdFromHint(campus: { phases: Array<{ id: string; token: string }> 
   return null;
 }
 
-export default function DigitalCampus({ slug }: { slug: string }) {
+export default function DigitalCampus({ slug, learnerId }: { slug: string; learnerId: string }) {
   const campus = campusBySlug(slug);
   const [phaseId, setPhaseId] = useState(campus?.phases[0]?.id || '');
   const [mode, setMode] = useState<'list' | 'map'>('list');
@@ -221,15 +221,15 @@ export default function DigitalCampus({ slug }: { slug: string }) {
       )}
       {slug === 'gary' && (
         <GaryPilotJourney
-          learnerId="local-learner"
+          learnerId={learnerId}
           onRoomFocus={(key) => { if (key) focusRoom(key); }}
         />
       )}
-      {slug === 'ghana' && <NubukeHeritageExperience learnerId="local-learner" embed="campus" />}
+      {slug === 'ghana' && <NubukeHeritageExperience learnerId={learnerId} embed="campus" />}
       {slug === 'geelong' && <GeelongTemporalCompare />}
       {slug === 'geelong' && (
         <GeelongDesignBuildJourney
-          learnerId="local-learner"
+          learnerId={learnerId}
           onRoomFocus={(key) => { if (key) focusRoom(key); }}
           onPhaseHint={(hint) => {
             const id = phaseIdFromHint(campus, hint);
@@ -245,7 +245,7 @@ export default function DigitalCampus({ slug }: { slug: string }) {
       {(slug === 'germany' || slug === 'guyana' || slug === 'graham-land' || slug === 'ghana' || slug === 'gaza') && (
         <RoomBoundSpecialtyJourney
           slug={slug}
-          learnerId="local-learner"
+          learnerId={learnerId}
           onRoomFocus={(key) => { if (key) focusRoom(key); }}
           onPhaseHint={(hint) => {
             const id = phaseIdFromHint(campus, hint);
@@ -253,7 +253,7 @@ export default function DigitalCampus({ slug }: { slug: string }) {
           }}
         />
       )}
-      <CampusSpecialtyPanels slug={slug} learnerId="local-learner" />
+      <CampusSpecialtyPanels slug={slug} learnerId={learnerId} />
       <EvidencePanel
         source={selectedReq?.id || `${campus.id} ${phase?.id || ''}`}
         implementation={selected?.name || campus.layout}

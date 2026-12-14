@@ -1,3 +1,4 @@
+import { openJourney } from './campusNotebook.mjs';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
   PLAYABLE_ACCEPTANCE_NOTE,
@@ -129,49 +130,23 @@ export default function RoomBoundSpecialtyJourney({
   onPhaseHint?: (phaseToken: PhaseHint | null) => void;
 }) {
   const cfg = CFGS[slug];
-  const [journey, setJourney] = useState(() => {
-    try {
-      const raw = localStorage.getItem(cfg.storageKey);
-      if (raw) return JSON.parse(raw);
-    } catch {
-      /* ignore */
-    }
-    return cfg.create({ learnerId }).journey;
-  });
-  const [learnerInput, setLearnerInput] = useState('');
-  const [message, setMessage] = useState('');
+  const [notebook] = useState(() => openJourney(learnerId, cfg.storageKey, cfg.create, cfg.advance));
+  const [journey, setJourney] = useState(notebook.current);
+  const [message, setMessage] = useState(notebook.error);
+  const [learnerInput, setLearnerInput] = useState(notebook.draft);
   const progress = useMemo(() => cfg.progress(journey), [cfg, journey]);
   const next = progress.next_step as
     | { id: string; title: string; room_key: string; phase_hint: string; min_chars: number }
     | null;
 
-  function persist(nextJourney: typeof journey) {
-    setJourney(nextJourney);
-    try {
-      localStorage.setItem(cfg.storageKey, JSON.stringify(nextJourney));
-    } catch {
-      /* ignore */
-    }
-  }
-
   function runNext() {
     if (!next) return;
-    const result = cfg.advance(journey, next.id, {
-      learnerInput,
-      actorId: learnerId,
-    }) as {
-      ok: boolean;
-      reason?: string;
-      journey?: typeof journey;
-      complete?: boolean;
-      active_room_key?: string;
-      active_phase_hint?: PhaseHint;
-    };
+    const result = notebook.record(next.id, learnerInput);
     if (!result.ok || !result.journey) {
       setMessage(result.reason || 'step_failed');
       return;
     }
-    persist(result.journey);
+    setJourney(result.journey);
     onRoomFocus?.(result.active_room_key || next.room_key);
     onPhaseHint?.(result.active_phase_hint || (next.phase_hint as PhaseHint));
     setLearnerInput('');
@@ -183,13 +158,13 @@ export default function RoomBoundSpecialtyJourney({
   }
 
   function reset() {
-    const created = cfg.create({ learnerId });
-    if (created.ok && created.journey) {
-      persist(created.journey);
-      onRoomFocus?.(null);
-      onPhaseHint?.(null);
-      setMessage(`${cfg.title} reset (planning concept).`);
-    }
+    const reason = notebook.reset();
+    if (reason) { setMessage(reason); return; }
+    setJourney(notebook.current());
+    setLearnerInput('');
+    onRoomFocus?.(null);
+    onPhaseHint?.(null);
+    setMessage('Local practice reset.');
   }
 
   return (
@@ -224,13 +199,15 @@ export default function RoomBoundSpecialtyJourney({
           Learner work for {next.title}
           <textarea
             value={learnerInput}
-            onChange={(e) => setLearnerInput(e.target.value)}
+            onChange={(e) => { setLearnerInput(e.target.value); setMessage(''); }}
             rows={3}
             aria-label={`${slug} specialty input for ${next.id}`}
             data-testid={`${slug}-specialty-input`}
           />
         </label>
       )}
+      <p className="mlv-kicker">Practice is stored on this browser, in this tab only for a test identity. Use fictional details on a shared device. WAIKE enrollment and grades are separate.</p>
+      {next && <button type="button" onClick={()=>setMessage(notebook.saveDraft(learnerInput) || 'Draft saved on this browser.')}>Save practice draft</button>}
       <div className="mlv-toolbar" role="group" aria-label={`${slug} specialty actions`}>
         <button type="button" onClick={runNext} disabled={progress.complete || !next}>
           Complete specialty task

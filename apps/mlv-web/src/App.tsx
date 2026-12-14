@@ -1,3 +1,4 @@
+import { freshPracticeSession } from './campus/campusNotebook.mjs';
 import { retainOwner } from './world/avatarLook.mjs';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -101,6 +102,7 @@ function siteFromRoute(kind: string | null, sceneId: string | null): Site {
 
 type SessionUser = { id: string; email?: string; user_metadata?: { full_name?: string } };
 
+const PRACTICE_STORAGE_ERROR = 'Allow tab storage to start an isolated practice session.';
 const LOCAL_TEST_SESSION_KEY = 'mlv.local_test_identity.active';
 const LOCAL_TEST_USER: SessionUser = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -433,6 +435,7 @@ export default function App() {
         <PortalReturn href={portalHref} />
         <h1>3k MLV</h1>
         <h2>My Little Vicinity</h2>
+        {status === PRACTICE_STORAGE_ERROR && <p role="alert">{PRACTICE_STORAGE_ERROR}</p>}
         <p>A private-by-default gunnchOS world workspace. New files start PRIVATE.</p>
         {!isSupabaseConfigured && (
           <p className="mlv-warning">
@@ -445,7 +448,13 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
-              sessionStorage.setItem(LOCAL_TEST_SESSION_KEY, 'true');
+              try {
+                if (!freshPracticeSession()) throw new Error();
+                sessionStorage.setItem(LOCAL_TEST_SESSION_KEY, 'true');
+              } catch {
+                setStatus(PRACTICE_STORAGE_ERROR);
+                return;
+              }
               switchWorkspace(LOCAL_TEST_USER);
               setStatus('Local test identity only. Not production GitHub OAuth.');
             }}
@@ -493,7 +502,7 @@ export default function App() {
         })}
       </p>
       <p className="mlv-kicker">Home theme: {homeTheme} · visible placements: {placements.length}</p>
-      <div key={user.id} className={`mlv-stage${route.kind === 'academic' ? ' mlv-stage--learning' : ''}`}>
+      <div key={user.id} className={`mlv-stage${route.kind === 'academic' || site === 'CAMPUS' || site === 'GALLERY' ? ' mlv-stage--learning' : ''}`}>
         <Suspense fallback={<p className="mlv-campus">Loading world…</p>}>
           <WorldRuntime
             avatarOwner={user.id}
@@ -626,8 +635,8 @@ export default function App() {
             {site === 'CAMPUS' && route.kind === 'media' && <MediaCenter />}
             {site === 'CAMPUS' && route.kind === 'research' && route.research_id && <ResearchSurface projectId={route.research_id} />}
             {site === 'CAMPUS' && networkTwinOpen && <NetworkTwinLab slug={campusSlug} />}
-            {site === 'CAMPUS' && route.kind === 'campus' && campusSlug && !networkTwinOpen && <DigitalCampus slug={campusSlug} />}
-            {site === 'CAMPUS' && route.kind === 'scene' && campusSlug && <DigitalCampus slug={campusSlug} />}
+            {site === 'CAMPUS' && route.kind === 'campus' && campusSlug && !networkTwinOpen && <DigitalCampus key={JSON.stringify([user.id,campusSlug])} learnerId={user.id} slug={campusSlug} />}
+            {site === 'CAMPUS' && route.kind === 'scene' && campusSlug && <DigitalCampus key={JSON.stringify([user.id,campusSlug])} learnerId={user.id} slug={campusSlug} />}
             {site === 'CAMPUS' && route.kind === 'campus' && !campusSlug && !networkTwinOpen && <CampusLanding />}
         </Suspense>
       </div>

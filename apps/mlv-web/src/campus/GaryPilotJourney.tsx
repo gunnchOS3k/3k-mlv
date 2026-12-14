@@ -1,3 +1,4 @@
+import { openJourney } from './campusNotebook.mjs';
 import { useMemo, useState } from 'react';
 import {
   GARY_PILOT_STEPS,
@@ -10,7 +11,6 @@ import {
 } from '@3k-mlv/campus';
 
 const STORAGE_KEY = 'mlv.gary.pilot.journey.v1';
-const ARTIFACT_KEY = 'mlv.gary.pilot.private_artifact.v1';
 
 export default function GaryPilotJourney({
   learnerId,
@@ -19,66 +19,24 @@ export default function GaryPilotJourney({
   learnerId: string;
   onRoomFocus?: (roomKey: string | null) => void;
 }) {
-  const [journey, setJourney] = useState(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch {
-      /* ignore */
-    }
-    const created = createGaryPilotJourney({ learnerId });
-    return created.ok ? created.journey : { learnerId, steps_done: [] };
-  });
-  const [message, setMessage] = useState('');
-  const [learnerInput, setLearnerInput] = useState('');
-  const [privateArtifactId, setPrivateArtifactId] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem(ARTIFACT_KEY);
-    } catch {
-      return null;
-    }
-  });
+  const [notebook] = useState(() => openJourney(learnerId, STORAGE_KEY, createGaryPilotJourney, playGaryPilotStep, resumeGaryPilotJourney));
+  const [journey, setJourney] = useState(notebook.current);
+  const [message, setMessage] = useState(notebook.error);
+  const [learnerInput, setLearnerInput] = useState(notebook.draft);
+  const privateArtifactId = notebook.artifact();
   const progress = useMemo(() => garyPilotJourneyProgress(journey), [journey]);
   const next = progress.next_step as { id: string; title: string; room_key: string } | null;
   const prompt = next ? garyTaskPrompt(next.id) : null;
 
-  function persist(nextJourney: typeof journey) {
-    setJourney(nextJourney);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextJourney));
-    } catch {
-      /* ignore */
-    }
-  }
-
   function runNext() {
     if (!next) return;
-    const result = playGaryPilotStep(journey, next.id, {
-      learnerInput,
-      actorId: learnerId,
-    }) as {
-      ok: boolean;
-      reason?: string;
-      journey?: typeof journey;
-      complete?: boolean;
-      active_room_key?: string;
-      private_node?: { id: string; visibility: string };
-      waike_surface?: string;
-    };
+    const result = notebook.record(next.id, learnerInput);
     if (!result.ok || !result.journey) {
       setMessage(result.reason || 'step_failed');
       return;
     }
-    persist(result.journey);
+    setJourney(result.journey);
     onRoomFocus?.(result.active_room_key || next.room_key);
-    if (result.private_node) {
-      setPrivateArtifactId(result.private_node.id);
-      try {
-        localStorage.setItem(ARTIFACT_KEY, result.private_node.id);
-      } catch {
-        /* ignore */
-      }
-    }
     setLearnerInput('');
     const waike = result.waike_surface ? ` · WAIKE #/mlv/academic/${result.waike_surface}` : '';
     setMessage(
@@ -89,28 +47,22 @@ export default function GaryPilotJourney({
   }
 
   function resume() {
-    const result = resumeGaryPilotJourney(journey);
+    const result = notebook.record('@resume', learnerInput);
     if (!result.ok || !result.journey) {
       setMessage(result.reason || 'resume_failed');
       return;
     }
-    persist(result.journey);
+    setJourney(result.journey);
     setMessage('Resumed saved Gary pilot journey (offline-capable).');
   }
 
   function reset() {
-    const created = createGaryPilotJourney({ learnerId });
-    if (created.ok) {
-      persist(created.journey);
-      setPrivateArtifactId(null);
-      onRoomFocus?.(null);
-      try {
-        localStorage.removeItem(ARTIFACT_KEY);
-      } catch {
-        /* ignore */
-      }
-      setMessage('Journey reset (planning concept).');
-    }
+    const reason = notebook.reset();
+    if (reason) { setMessage(reason); return; }
+    setJourney(notebook.current());
+    setLearnerInput('');
+    onRoomFocus?.(null);
+    setMessage('Local practice reset.');
   }
 
   return (
@@ -142,13 +94,15 @@ export default function GaryPilotJourney({
           {prompt.prompt}
           <textarea
             value={learnerInput}
-            onChange={(e) => setLearnerInput(e.target.value)}
+            onChange={(e) => { setLearnerInput(e.target.value); setMessage(''); }}
             rows={3}
             aria-label={`Gary task input for ${next.id}`}
             data-testid="gary-learner-input"
           />
         </label>
       )}
+      <p className="mlv-kicker">Practice is stored on this browser, in this tab only for a test identity. Use fictional details on a shared device. WAIKE enrollment and grades are separate.</p>
+      {next && <button type="button" onClick={()=>setMessage(notebook.saveDraft(learnerInput) || 'Draft saved on this browser.')}>Save practice draft</button>}
       <div className="mlv-toolbar" role="group" aria-label="Gary journey actions">
         <button type="button" onClick={runNext} disabled={progress.complete || !prompt}>
           Complete room task
