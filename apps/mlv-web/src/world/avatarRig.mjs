@@ -67,8 +67,13 @@ export function createAvatar(input) {
   // Curved facial strokes, spectacle rims and temples follow their own paths.
   function stroke(b,color,path,r) {
     const c=new Color(color), start=xyz.length/3;
-    for(let i=0;i<path.length;i++) {
-      const [x,y,z]=path[i], a=path[Math.max(0,i-1)], d=path[Math.min(path.length-1,i+1)];
+    // Reuse the first profile at closed spectacle rims. Smooth its tangent
+    // across the join. Open strokes terminate in two oriented end caps.
+    const loop=path[0].every((v,k)=>Math.abs(v-path.at(-1)[k])<1e-8);
+    const count=path.length-(loop?1:0);
+    for(let i=0;i<count;i++) {
+      const [x,y,z]=path[i], a=path[loop?(i+count-1)%count:Math.max(0,i-1)];
+      const d=path[loop?(i+1)%count:Math.min(count-1,i+1)];
       const dx=d[0]-a[0],dy=d[1]-a[1],dz=d[2]-a[2];
       const yaw=Math.atan2(dy,dx), pitch=Math.atan2(dz,Math.hypot(dx,dy));
       for(let j=0;j<8;j++) {
@@ -79,6 +84,15 @@ export function createAvatar(input) {
         const k=start+8*i+j,l=start+8*i+(j+1)%8;
         if(i) indices.push(k-8,l-8,k,l-8,l,k);
       }
+    }
+    const end=start+8*(count-1);
+    if(loop) {
+      for(let j=0;j<8;j++) {
+        const k=(j+1)%8;
+        indices.push(end+j,end+k,start+j,end+k,start+k,start+j);
+      }
+    } else {
+      for(let j=1;j<7;j++) indices.push(start,start+j+1,start+j,end,end+j,end+j+1);
     }
   }
   const root = joint('pelvis',null,0,.845);
@@ -155,7 +169,17 @@ export function createAvatar(input) {
     oval(eyes,0xfffaff,s*.064-.005,1.592,.169,.006,.007,.003,6);
     stroke(head,ink,arc(.034,surprise?1.653:smiling?1.64:1.637,surprise?-.014:-.006,.151)
       .map(([x,y,z])=>[x+s*.066,y,z-s*x*.36]),.006);
-    if(gear.accessory==='Headphones') {
+    if(gear.accessory==='Headphones' && look.hearing!=='None') {
+      // Rest the headset on the collar so neither side obscures hearing aids.
+      // Parent the pads to the jacket instead of rotating them with the head.
+      oval(torso,trim,s*.124,1.271,depth*.84,.047,.063,.042);
+      oval(torso,signal,s*.124,1.271,depth*.84+.027,.04,.052,.026);
+      oval(torso,cloth,s*.124,1.271,depth*.84+.042,.031,.04,.019);
+      stroke(torso,trim,Array.from({length:18},(_,i)=>{
+        const a=i*Math.PI/17;
+        return [s*.129*Math.cos(a*.5),1.282+.065*Math.sin(a*.5),depth*.72-.22*Math.sin(a*.5)];
+      }),.013);
+    } else if(gear.accessory==='Headphones') {
       oval(head,trim,s*.196,1.558,-.013,.038,.078,.07);
       oval(head,signal,s*.226,1.558,-.013,.02,.061,.052);
       oval(head,cloth,s*.24,1.558,-.013,.012,.043,.035);
@@ -248,7 +272,7 @@ export function createAvatar(input) {
     joints.spine.rotation.set(fast?.19:breath,-stride*.22,wave?-.064:0);
     joints.head.scale.setScalar(headSize);
     joints.head.rotation.set(-breath-(fast?.1:0),walk?0:breath*3,wave?.1:0);
-    joints.lids.scale.y=still?1:Math.max(.08,1-Math.pow(Math.max(0,Math.cos(time*2.04-3.1)),140));
+    joints.lids.scale.y=still?1:Math.max(.08,1-Math.pow(Math.max(0,Math.cos(t-Math.PI*.62)),140));
     for (const [s,side] of [[1,'L'],[-1,'R']]) {
       const swing=stride*s;
       joints['hip'+side].rotation.x=sit?-1.54:-swing;
@@ -260,9 +284,10 @@ export function createAvatar(input) {
         -.126*Math.cos(angle)-.047*Math.sin(angle)-.144*Math.abs(Math.sin(angle));
       sole=Math.min(sole,y);
       const greet=wave&&s<0, point=reach&&s<0;
-      joints['shoulder'+side].rotation.set(point?-1.32:sit?-.82:swing*.72,0,
+      const extend=point?(1-Math.cos(t))*.5:0;
+      joints['shoulder'+side].rotation.set(point?-1.32*extend:sit?-.82:swing*.72,0,
         s*(cheer?2.64:greet?2.09+Math.sin(t)*.17:.105));
-      joints['elbow'+side].rotation.set(point?-.14:greet?-.63:sit?-.69:fast?-1.04:-.14-Math.abs(swing)*.29,0,greet?-.64:0);
+      joints['elbow'+side].rotation.set(point?-.14-.55*Math.sin(Math.PI*extend):greet?-.63:sit?-.69:fast?-1.04:-.14-Math.abs(swing)*.29,0,greet?-.64:0);
       joints['hand'+side].rotation.z=greet?.22*Math.sin(2*t):0;
     }
     // Place the supporting sole on the floor. A run has a short flight phase.

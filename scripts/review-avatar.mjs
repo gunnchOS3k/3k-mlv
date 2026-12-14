@@ -48,6 +48,7 @@ try {
       assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
       await dialog.locator('summary').click();
       await dialog.getByLabel('Hearing aids').selectOption('Both');
+      await activate('Store outfit 1');
       await activate('Wear this look');
       await p.getByText('Look saved in this tab.').waitFor();
       await p.reload();
@@ -55,6 +56,14 @@ try {
       await dialog.locator('summary').click();
       assert.equal(await dialog.getByLabel('Hearing aids').inputValue(),'Both');
       assert.equal(await dialog.getByLabel('Proportions').inputValue(),'Folio');
+      await activate('Weekend');
+      await p.getByText(/Headphones rest on your collar/).waitFor();
+      await dialog.getByLabel('Pose').selectOption('reach');
+      await capture(dialog,'collar');
+      await activate('Load outfit 1 · Iris Blazer');
+      assert.equal(await dialog.getByLabel('Footwear').inputValue(),'Loafers');
+      assert.equal(await dialog.getByLabel('Hearing aids').inputValue(),'Both');
+      await activate('Clear outfit 1');
       await activate('Pulse');
       await p.keyboard.press('Escape');
       await dialog.waitFor({state:'hidden'});
@@ -63,6 +72,7 @@ try {
       await activate('My avatar');
       await dialog.locator('summary').click();
       assert.equal(await dialog.getByLabel('Proportions').inputValue(),'Folio');
+      await dialog.getByRole('button',{name:'Load outfit 1 · Iris Blazer'}).waitFor();
       await activate('Scout');
       await activate('Wear this look');
       await activate('Go to Home');

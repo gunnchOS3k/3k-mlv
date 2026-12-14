@@ -50,12 +50,16 @@ export function retainOwner(owner, storage) {
     store.removeItem(lookKey);
   } catch { /* no accessible store */ }
 }
-export function rememberLook(owner, value, storage) {
+export function rememberLook(owner, value, storage, wardrobe) {
   const look = checkedLook(value);
   if (!owner || !look) return false;
   try {
-    (storage ?? window.sessionStorage).setItem(lookKey, JSON.stringify({ owner, look }));
-    return true;
+    const store=storage ?? window.sessionStorage;
+    const outfits=wardrobe ?? restoreWardrobe(owner,store);
+    if(!Array.isArray(outfits)||outfits.length!==3||outfits.some(set=>set!==null&&!readOutfit(set))) return false;
+    const raw=JSON.stringify({owner,look,wardrobe:outfits.map(set=>set && saveOutfit({...defaultLook,...readOutfit(set)}))});
+    store.setItem(lookKey,raw);
+    return store.getItem(lookKey)===raw;
   } catch { return false; }
 }
 
@@ -91,4 +95,34 @@ export function equippedItems(input) {
     if (!decision.ok || !decision.cosmetic_equip || decision.gameplay_entitlement) throw Error('invalid built-in');
     return {slot:item.slot, id:decision.item_id, label:item.slug};
   });
+}
+
+
+// User presets store only cosmetic IDs and palette. Resolve on every restore.
+// A stale or foreign ID invalidates just its outfit, never the account's other slots.
+export function saveOutfit(look) {
+  if (!checkedLook(look)) return null;
+  return {palette:look.jacket,ids:equippedItems(look).map(item=>item.id)};
+}
+export function readOutfit(set) {
+  if(!set || Object.keys(set).length!==2 || !choices.jacket.includes(set.palette)
+    || !Array.isArray(set.ids) || set.ids.length<2 || set.ids.length>3) return null;
+  const slots=new Map();
+  for(const id of set.ids) {
+    const item=items.find(row=>row.id===id);
+    if(!item || slots.has(item.slot)) return null;
+    const decision=catalog.equip({surface:'mlv',itemId:id});
+    if(!decision.ok || decision.item_id!==id || !decision.cosmetic_equip || decision.gameplay_entitlement) return null;
+    slots.set(item.slot,item.slug);
+  }
+  if(!slots.has('cut')||!slots.has('footwear')) return null;
+  return {cut:slots.get('cut'),footwear:slots.get('footwear'),accessory:slots.get('accessory')??'None',jacket:set.palette};
+}
+export function restoreWardrobe(owner,storage) {
+  try {
+    const record=JSON.parse((storage ?? window.sessionStorage).getItem(lookKey) || 'null');
+    if(owner && record?.owner===owner && checkedLook(record.look) && Array.isArray(record.wardrobe) && record.wardrobe.length===3)
+      return record.wardrobe.map(entry=>readOutfit(entry)?entry:null);
+  } catch { /* blocked or malformed */ }
+  return [null,null,null];
 }

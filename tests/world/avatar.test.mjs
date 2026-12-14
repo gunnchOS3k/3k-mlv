@@ -72,3 +72,45 @@ test('exported channels target live bones, reduced motion holds, expressions and
   }
   rig.dispose();
 });
+
+import {saveOutfit, readOutfit, restoreWardrobe} from '../../apps/mlv-web/src/world/avatarLook.mjs';
+test('outfit slots only resolve available cosmetics, preserve identity and isolate corrupt entries',()=>{
+  const storage=new Map();
+  const tab={setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k),removeItem:k=>storage.delete(k)};
+  const saved=saveOutfit(directions.Pulse);
+  const personal={...defaultLook,hearing:'Both',hair:'Sweep',...readOutfit(saved)};
+  assert.equal(personal.footwear,'Boots');
+  assert.equal(personal.hearing,'Both');
+  assert.equal(personal.hair,'Sweep');
+  assert.ok(rememberLook('A',personal,tab,[saved,null,saveOutfit(directions.Folio)]));
+  assert.deepEqual(restoreWardrobe('B',tab),[null,null,null]);
+  const record=JSON.parse(storage.get(lookKey));
+  record.wardrobe[0].ids[1]='item:pedestrian:reedline_circlers@v1';
+  tab.setItem(lookKey,JSON.stringify(record));
+  const slots=restoreWardrobe('A',tab);
+  assert.equal(slots[0],null);
+  assert.equal(readOutfit(slots[2]).footwear,'Loafers');
+  assert.equal(readOutfit({...saved,earned:true}),null);
+  assert.equal(readOutfit({...saved,ids:[saved.ids[0],saved.ids[0]]}),null);
+  assert.equal(readOutfit({...saved,ids:saved.ids.map(x=>x.replace('@v1','@v2'))}),null);
+  retainOwner(null,tab);
+  assert.equal(storage.size,0);
+});
+test('accessory strokes have closed oppositely paired edges on every outfit and reach retracts',()=>{
+  for(const base of Object.values(directions)) for(const outfit of Object.values(outfits)) {
+    const rig=createAvatar({...base,...outfit,hearing:'Both'});
+    const edges=new Map(),g=rig.mesh.geometry,ix=g.index.array;
+    for(let i=0;i<ix.length;i+=3)for(let j=0;j<3;j++) {
+      const a=ix[i+j],b=ix[i+(j+1)%3],key=Math.min(a,b)*g.attributes.position.count+Math.max(a,b);
+      const info=edges.get(key)||[0,0];info[0]++;info[1]+=a<b?1:-1;edges.set(key,info);
+    }
+    assert.ok([...edges.values()].every(([count,direction])=>count===2&&direction===0));
+    rig.pose('reach',0);
+    const start=rig.joints.handR.matrixWorld.elements[14];
+    rig.pose('reach',1);
+    assert.ok(rig.joints.handR.matrixWorld.elements[14]>start+.2);
+    rig.pose('reach',2);
+    assert.ok(Math.abs(rig.joints.handR.matrixWorld.elements[14]-start)<1e-5);
+    rig.dispose();
+  }
+});

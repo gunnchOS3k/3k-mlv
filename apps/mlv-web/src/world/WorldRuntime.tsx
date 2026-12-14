@@ -2,7 +2,7 @@ import { Canvas } from '@react-three/fiber';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import AvatarStudio from './AvatarStudio';
-import { rememberLook, restoreLook } from './avatarLook.mjs';
+import { rememberLook, restoreLook, restoreWardrobe } from './avatarLook.mjs';
 import AccessibilityDirectNav from './AccessibilityDirectNav';
 import AvatarController from './AvatarController';
 import { AVATAR_COLLISION_RADIUS } from './CollisionWorld';
@@ -106,6 +106,7 @@ export default function WorldRuntime({
   const [reducedMotion, setReducedMotion] = useState(false);
   const [gamepadConnected, setGamepadConnected] = useState(false);
   const movementKeys = useRef(new Set<string>());
+  const [wardrobe, setWardrobe] = useState(() => restoreWardrobe(avatarOwner));
   const [avatarLook, setAvatarLook] = useState(() => restoreLook(avatarOwner));
   const [editing, setEditing] = useState(false);
   const [gesture,setGesture] = useState('idle');
@@ -415,10 +416,11 @@ export default function WorldRuntime({
         <span className="mlv-kicker">Scene: {worldDef.sceneId}</span>
       </div>
 
-      {editing && <AvatarStudio initial={avatarLook} reduced={reducedMotion} close={next=>{
+      {editing && <AvatarStudio initial={avatarLook} wardrobe={wardrobe} reduced={reducedMotion} close={(next,slots)=>{
         if(next) {
           setAvatarLook(next);
-          setLookNotice(rememberLook(avatarOwner,next) ? 'Look saved in this tab.' : 'Storage unavailable. Look applied in memory only.');
+          if (slots) setWardrobe(slots);
+          setLookNotice(rememberLook(avatarOwner,next,undefined,slots) ? 'Look saved in this tab.' : 'Storage unavailable. Look applied in memory only.');
         }
         setEditing(false);
       }} />}

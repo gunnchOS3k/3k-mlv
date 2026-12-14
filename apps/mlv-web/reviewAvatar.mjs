@@ -64,15 +64,15 @@ export async function prepare() {
     studio.style.cssText='background:#fcfaf5;padding:32px 38px;color:#152d40;font:17px Arial,sans-serif';
     studio.innerHTML='<div style="letter-spacing:3px;font-weight:700;font-size:14px;color:#10615f">3K   /   MY LITTLE VICINITY &nbsp; + &nbsp; ART REVIEW</div><h1 style="font-size:34px;margin:12px 0 24px">'+title+'</h1>';
     const grid=document.createElement('div');
-    grid.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:14px';
+    grid.style.cssText='display:grid;grid-template-columns:repeat('+ (turn?4:3) +',minmax(0,1fr));gap:14px';
     studio.append(grid);
     const list=face?names.flatMap(n=>choices.expression.map(expression=>[n,expression,{expression},0,'idle'])):
       fit?Object.entries(outfits).map(([label,wear],i)=>[names[i%3],label,wear,.32,'idle']):
       moving?actions.slice(1).map((pose,i)=>[names[i%3],pose,{},[.92,.92,1.1,.22,-.22,-.94][i],pose]):
-      turn?['Front','Side','Back'].map((label,i)=>[mode,label,{},i*Math.PI/2,'idle']):
+      turn?['Front','Three-quarter','Side','Back'].map((label,i)=>[mode,label,{},[0,Math.PI/4,Math.PI/2,Math.PI][i],'idle']):
       names.map((n,i)=>[n,n,{},[.26,-.28,.22][i],skeleton?'walk':['wave','idle','idle'][i]]);
     for(const [name,label,patch,yaw,pose] of list) {
-      const width=356,height=face?254:fit||moving?370:555;
+      const width=turn?266:356,height=face?254:fit||moving?370:555;
       renderer.setSize(width,height);
       const scene=new T.Scene();
       const look={...directions[name],...patch};
@@ -80,7 +80,7 @@ export async function prepare() {
       rig.pose(pose,.29);
       rig.mesh.rotation.y=yaw;
       scene.add(rig.mesh);
-      const frame=face?.729:moving?2.29:2.13;
+      const frame=face?.729:moving?2.29:turn?2.24:2.13;
       const k=frame/2,ratio=width/height;
       const cam=new T.OrthographicCamera(-k*ratio,k*ratio,k,-k,.01,10);
       const eye=face?rig.joints.lids.getWorldPosition(new T.Vector3()).y+.043:.969;
