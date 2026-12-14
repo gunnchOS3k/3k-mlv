@@ -37,6 +37,7 @@ export default function CampusArchitecture({
 
   return (
     <group scale={massing.scale}>
+      <color attach="background" args={[scene.background]} />
       {modules.map((m) => renderModule(m))}
       {zones.map((z) => (
         <ProgramZoneMarker
@@ -62,6 +63,9 @@ export default function CampusArchitecture({
       <Text position={[0, 3.08, 0]} fontSize={0.085} color="#fca5a5" anchorX="center" maxWidth={12}>
         PIXEL_7GC_CAMPUS_PASS=false · HUMAN_7GC_SPATIAL_FIDELITY_PASS=false · not surveyed
       </Text>
+      <Text position={[0, 2.64, 0]} fontSize={0.075} color="#e7e5e4" anchorX="center" maxWidth={12}>
+        {SOURCE_LINE[slug] || 'Planning interpretation. Exact geometry is not in the brief.'}
+      </Text>
       {focusLabel && (
         <Text position={[0, 2.86, 0]} fontSize={0.12} color="#a7f3d0" anchorX="center" maxWidth={10}>
           Focused program: {focusLabel} (specialty room bind · schematic)
@@ -70,6 +74,16 @@ export default function CampusArchitecture({
     </group>
   );
 }
+
+const SOURCE_LINE: Record<string, string> = {
+  gary: 'Provenance: B-GARY brief program. Civic hall is authored massing. IUNW tour identifies a building and does not measure this campus.',
+  ghana: 'Provenance: B-GHANA brief program. Courtyard pavilions are authored. Nubuke is a labeled qualitative study, not this campus.',
+  guyana: 'Provenance: B-GUYANA brief program. Raised river spine is authored. No surveyed flood geometry.',
+  geelong: 'Provenance: B-GEELONG brief program. Workshop sheds are authored. JWA and RONE stay separate unrealized or historical layers.',
+  germany: 'Provenance: B-GERMANY brief program. Ruhr hall grid is authored. Folkwang and Zollverein are references, not this building. Ruhr Museum page was not inspected.',
+  gaza: 'Provenance: B-GAZA brief. Recovery modules only. No site coordinates. Palestinian Museum at Birzeit is not a Gaza floor plan.',
+  'graham-land': 'Provenance: B-GRAHAM brief. Remote twin only. No WAIKE Antarctic station. Port Lockroy is a partner reference, not this module.',
+};
 
 function tierLabel(tier: PhaseTier, slug: string): string {
   if (slug === 'gaza') {

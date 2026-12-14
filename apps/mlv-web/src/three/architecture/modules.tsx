@@ -1,4 +1,5 @@
 import { Text } from '@react-three/drei';
+import { EntryDoor, ExhibitFrame, Pendant, PlantCluster, WindowBay, motifForId } from './facades';
 import type { ModulePlacement, Vec3 } from './types';
 
 const MAT = {
@@ -74,14 +75,22 @@ export function WaterEdge({ position, size }: { position: Vec3; size: Vec3 }) {
 }
 
 export function LandscapeZone({ position, size, color }: { position: Vec3; size: Vec3; color?: string }) {
-  return <BoxMesh args={[size[0], 0.12, size[2]]} position={[position[0], 0.06, position[2]]} color={color || MAT.landscape} />;
+  return (
+    <group position={position}>
+      <BoxMesh args={[size[0], 0.08, size[2]]} position={[0, 0.04, 0]} color={color || '#3f4a32'} />
+      <PlantCluster position={[0, 0.08, 0]} spread={Math.min(size[0], size[2]) * 0.35} />
+    </group>
+  );
 }
 
 export function PublicPlaza({ position, size }: { position: Vec3; size: Vec3 }) {
   return (
     <group position={position}>
       <BoxMesh args={[size[0], 0.1, size[2]]} position={[0, 0.05, 0]} color={MAT.plaza} />
-      <BoxMesh args={[0.35, 0.9, 0.35]} position={[-size[0] * 0.35, 0.45, -size[2] * 0.3]} color="#57534e" />
+      {[-0.33, 0, 0.33].map((t) => (
+        <BoxMesh key={t} args={[0.04, 0.12, size[2] * 0.92]} position={[t * size[0], 0.08, 0]} color="#78716c" />
+      ))}
+      <PlantCluster position={[-size[0] * 0.32, 0.1, -size[2] * 0.2]} spread={0.8} />
     </group>
   );
 }
@@ -89,8 +98,9 @@ export function PublicPlaza({ position, size }: { position: Vec3; size: Vec3 }) 
 export function Courtyard({ position, size, color }: { position: Vec3; size: Vec3; color?: string }) {
   return (
     <group position={position}>
-      <BoxMesh args={[size[0], 0.08, size[2]]} position={[0, 0.04, 0]} color={color || '#a3e635'} />
-      <BoxMesh args={[size[0] * 0.35, 0.35, size[2] * 0.35]} position={[0, 0.2, 0]} color="#65a30d" />
+      <BoxMesh args={[size[0], 0.08, size[2]]} position={[0, 0.04, 0]} color={color || '#c4a574'} />
+      <PlantCluster position={[0, 0.08, 0]} spread={Math.min(size[0], size[2]) * 0.28} />
+      <BoxMesh args={[size[0] * 0.55, 0.08, 0.35]} position={[0, 0.1, 0]} color="#a8a29e" />
     </group>
   );
 }
@@ -143,7 +153,9 @@ export function WorkshopShed({
   const c = color || MAT.steel;
   return (
     <group position={position}>
-      <BoxMesh args={[size[0], size[1] * 0.7, size[2]]} position={[0, size[1] * 0.35, 0]} color={c} />
+      <BoxMesh args={[size[0], size[1] * 0.62, size[2]]} position={[0, size[1] * 0.31, 0]} color={c} />
+      <EntryDoor width={Math.min(0.9, size[0] * 0.16)} height={size[1] * 0.28} position={[0, size[1] * 0.16, size[2] * 0.52]} />
+      <WindowBay width={size[0] * 0.7} height={0.16} position={[0, size[1] * 0.58, size[2] * 0.5]} glass="#e2e8f0" />
       {sawtooth
         ? [-0.3, 0, 0.3].map((t, i) => (
             <mesh key={i} position={[t * size[0], size[1] * 0.85, 0]} rotation={[0, 0, 0.35]}>
@@ -170,6 +182,8 @@ export function LearningHall({ position, size, color, language }: { position: Ve
         <BoxMesh args={[0.14, h * 0.55, 0.14]} position={[size[0] * 0.42, h * 0.28, size[2] * 0.42]} color={MAT.timber} />
         <BoxMesh args={[0.14, h * 0.55, 0.14]} position={[-size[0] * 0.42, h * 0.28, size[2] * 0.42]} color={MAT.timber} />
         <BoxMesh args={[0.14, h * 0.55, 0.14]} position={[size[0] * 0.42, h * 0.28, -size[2] * 0.42]} color={MAT.timber} />
+        <EntryDoor width={0.7} height={h * 0.4} position={[0, h * 0.2, size[2] * 0.22]} />
+        <Pendant position={[0, h * 0.62, 0]} />
       </group>
     );
   }
@@ -182,6 +196,9 @@ export function LearningHall({ position, size, color, language }: { position: Ve
         <BoxMesh args={[0.18, h * 0.48, 0.18]} position={[size[0] * 0.38, h * 0.22, -size[2] * 0.32]} color="#78716c" />
         <BoxMesh args={[size[0], h * 0.46, size[2]]} position={[0, h * 0.7, 0]} color={body} />
         <BoxMesh args={[size[0] * 1.12, 0.12, size[2] * 1.2]} position={[0, h * 0.98, 0]} color="#57534e" />
+        <WindowBay width={size[0] * 0.28} height={h * 0.16} position={[-size[0] * 0.22, h * 0.72, size[2] * 0.52]} />
+        <WindowBay width={size[0] * 0.28} height={h * 0.16} position={[size[0] * 0.22, h * 0.72, size[2] * 0.52]} />
+        <BoxMesh args={[size[0] * 0.9, 0.06, 0.04]} position={[0, h * 0.5, size[2] * 0.52]} color="#e7e5e4" />
       </group>
     );
   }
@@ -193,15 +210,22 @@ export function LearningHall({ position, size, color, language }: { position: Ve
           <BoxMesh key={i} args={[0.14, h * 0.92, size[2] * 1.02]} position={[t * size[0], h * 0.46, 0]} color="#44403c" />
         ))}
         <BoxMesh args={[size[0] * 1.04, 0.16, size[2] * 1.04]} position={[0, h + 0.05, 0]} color="#292524" />
+        <WindowBay width={size[0] * 0.18} height={h * 0.32} position={[-size[0] * 0.18, h * 0.48, size[2] * 0.52]} />
+        <WindowBay width={size[0] * 0.18} height={h * 0.32} position={[size[0] * 0.18, h * 0.48, size[2] * 0.52]} />
+        <EntryDoor width={size[0] * 0.22} height={h * 0.42} position={[0, h * 0.22, size[2] * 0.52]} />
       </group>
     );
   }
   return (
     <group position={position}>
       <BoxMesh args={[size[0], h * 0.78, size[2]]} position={[0, h * 0.39, 0]} color={body} />
-      <BoxMesh args={[size[0] * 0.5, h * 0.28, size[2] * 0.62]} position={[0, h * 0.88, 0]} color="#57534e" />
-      <BoxMesh args={[size[0] * 0.32, h * 0.16, 0.06]} position={[0, h * 0.92, size[2] * 0.32]} color={MAT.glass} />
-      <BoxMesh args={[size[0] * 0.18, h * 0.32, 0.08]} position={[0, h * 0.18, size[2] * 0.52]} color="#3f2a1d" />
+      <BoxMesh args={[size[0] * 1.06, 0.12, size[2] * 1.08]} position={[0, h * 0.84, 0]} color="#44403c" />
+      <BoxMesh args={[size[0] * 0.55, 0.18, size[2] * 0.5]} position={[0, h * 0.98, 0]} color="#57534e" />
+      <WindowBay width={size[0] * 0.7} height={h * 0.1} position={[0, h * 0.7, size[2] * 0.52]} glass="#dbeafe" />
+      <WindowBay width={size[0] * 0.18} height={h * 0.22} position={[-size[0] * 0.28, h * 0.42, size[2] * 0.52]} />
+      <WindowBay width={size[0] * 0.18} height={h * 0.22} position={[size[0] * 0.28, h * 0.42, size[2] * 0.52]} />
+      <EntryDoor width={size[0] * 0.16} height={h * 0.36} position={[0, h * 0.2, size[2] * 0.52]} />
+      <Pendant position={[0, h * 0.7, 0]} />
     </group>
   );
 }
@@ -210,10 +234,13 @@ export function LabBlock({ position, size, color, accent }: { position: Vec3; si
   const glass = accent || MAT.glass;
   return (
     <group position={position}>
-      <BoxMesh args={size} position={[0, size[1] * 0.5, 0]} color={color || MAT.steel} />
-      {[-0.28, 0, 0.28].map((t, i) => (
-        <BoxMesh key={i} args={[size[0] * 0.18, size[1] * 0.42, 0.06]} position={[t * size[0], size[1] * 0.55, size[2] * 0.51]} color={glass} />
+      <BoxMesh args={[size[0], size[1] * 0.86, size[2]]} position={[0, size[1] * 0.43, 0]} color={color || MAT.steel} />
+      <BoxMesh args={[size[0] * 1.04, 0.1, size[2] * 1.04]} position={[0, size[1] * 0.9, 0]} color="#334155" />
+      {[-0.28, 0.28].map((t) => (
+        <WindowBay key={t} width={size[0] * 0.22} height={size[1] * 0.28} position={[t * size[0], size[1] * 0.55, size[2] * 0.52]} glass={glass} />
       ))}
+      <EntryDoor width={size[0] * 0.2} height={size[1] * 0.4} position={[0, size[1] * 0.22, size[2] * 0.52]} />
+      <Pendant position={[0, size[1] * 0.78, 0]} />
     </group>
   );
 }
@@ -225,37 +252,54 @@ export function CommunityHall({ position, size, color, language }: { position: V
       <group position={position}>
         <BoxMesh args={[size[0], size[1] * 0.72, size[2]]} position={[0, size[1] * 0.36, 0]} color={body} />
         <BoxMesh args={[size[0] * 1.08, 0.16, size[2] * 0.45]} position={[0, size[1] * 0.82, size[2] * 0.15]} color="#64748b" rotationY={0} />
-        <BoxMesh args={[size[0] * 0.7, size[1] * 0.4, 0.06]} position={[0, size[1] * 0.4, size[2] * 0.52]} color={MAT.glass} />
-      </group>
-    );
-  }
-  return (
-    <group position={position}>
-      <BoxMesh args={size} position={[0, size[1] * 0.5, 0]} color={body} />
-      <BoxMesh args={[size[0] * 0.55, size[1] * 0.22, size[2] * 0.55]} position={[0, size[1] * 1.02, 0]} color="#92400e" />
-      <BoxMesh args={[size[0] * 0.28, size[1] * 0.4, 0.08]} position={[0, size[1] * 0.35, size[2] * 0.52]} color="#3f2a1d" />
-    </group>
-  );
-}
-
-export function GalleryHall({ position, size, color, language }: { position: Vec3; size: Vec3; color?: string; language?: string }) {
-  const body = color || '#78716c';
-  if (language === 'standards') {
-    return (
-      <group position={position}>
-        <BoxMesh args={size} position={[0, size[1] * 0.5, 0]} color={body} />
-        <BoxMesh args={[0.16, size[1] * 0.9, size[2] * 1.02]} position={[-size[0] * 0.38, size[1] * 0.45, 0]} color="#44403c" />
-        <BoxMesh args={[0.16, size[1] * 0.9, size[2] * 1.02]} position={[size[0] * 0.38, size[1] * 0.45, 0]} color="#44403c" />
-        <BoxMesh args={[size[0] * 0.4, size[1] * 0.5, 0.06]} position={[0, size[1] * 0.5, size[2] * 0.52]} color="#e7e5e4" />
+        <WindowBay width={size[0] * 0.55} height={size[1] * 0.22} position={[0, size[1] * 0.42, size[2] * 0.52]} />
+        <EntryDoor width={size[0] * 0.18} height={size[1] * 0.28} position={[0, size[1] * 0.16, size[2] * 0.52]} />
       </group>
     );
   }
   return (
     <group position={position}>
       <BoxMesh args={[size[0], size[1] * 0.72, size[2]]} position={[0, size[1] * 0.36, 0]} color={body} />
-      <BoxMesh args={[size[0] * 0.72, size[1] * 0.32, size[2] * 0.72]} position={[0, size[1] * 0.86, 0]} color="#d6d3d1" />
-      <BoxMesh args={[size[0] * 0.4, size[1] * 0.16, 0.05]} position={[0, size[1] * 0.9, size[2] * 0.38]} color={MAT.glass} />
-      <BoxMesh args={[size[0] * 0.22, size[1] * 0.28, 0.08]} position={[0, size[1] * 0.16, size[2] * 0.52]} color="#1c1917" />
+      <BoxMesh args={[size[0] * 1.08, 0.12, size[2] * 1.12]} position={[0, size[1] * 0.78, 0]} color="#92400e" />
+      <WindowBay width={size[0] * 0.22} height={size[1] * 0.22} position={[-size[0] * 0.24, size[1] * 0.42, size[2] * 0.52]} />
+      <WindowBay width={size[0] * 0.22} height={size[1] * 0.22} position={[size[0] * 0.24, size[1] * 0.42, size[2] * 0.52]} />
+      <EntryDoor width={size[0] * 0.2} height={size[1] * 0.34} position={[0, size[1] * 0.18, size[2] * 0.52]} />
+    </group>
+  );
+}
+
+export function GalleryHall({ position, size, color, language, id = '' }: { position: Vec3; size: Vec3; color?: string; language?: string; id?: string }) {
+  const body = color || '#78716c';
+  const motif = language === 'standards' ? 'folio' : motifForId(id);
+  const frames = (
+    <>
+      <ExhibitFrame width={size[0] * 0.28} height={size[1] * 0.32} position={[-size[0] * 0.22, size[1] * 0.48, size[2] * 0.2]} motif={motif} />
+      <ExhibitFrame width={size[0] * 0.28} height={size[1] * 0.32} position={[size[0] * 0.22, size[1] * 0.48, size[2] * 0.12]} motif={motif === 'folio' ? 'stripes' : 'chevron'} />
+      <Pendant position={[0, size[1] * 0.82, 0]} />
+    </>
+  );
+  if (language === 'standards') {
+    return (
+      <group position={position}>
+        <BoxMesh args={[size[0], size[1] * 0.86, size[2]]} position={[0, size[1] * 0.43, 0]} color={body} />
+        <BoxMesh args={[0.16, size[1] * 0.9, size[2] * 1.02]} position={[-size[0] * 0.38, size[1] * 0.45, 0]} color="#44403c" />
+        <BoxMesh args={[0.16, size[1] * 0.9, size[2] * 1.02]} position={[size[0] * 0.38, size[1] * 0.45, 0]} color="#44403c" />
+        <BoxMesh args={[size[0] * 1.02, 0.14, size[2] * 1.02]} position={[0, size[1] * 0.92, 0]} color="#292524" />
+        <WindowBay width={size[0] * 0.22} height={size[1] * 0.28} position={[-size[0] * 0.18, size[1] * 0.5, size[2] * 0.52]} />
+        <WindowBay width={size[0] * 0.22} height={size[1] * 0.28} position={[size[0] * 0.18, size[1] * 0.5, size[2] * 0.52]} />
+        <EntryDoor width={size[0] * 0.16} height={size[1] * 0.32} position={[0, size[1] * 0.18, size[2] * 0.52]} />
+        {frames}
+      </group>
+    );
+  }
+  return (
+    <group position={position}>
+      <BoxMesh args={[size[0], size[1] * 0.62, size[2]]} position={[0, size[1] * 0.31, 0]} color={body} />
+      <BoxMesh args={[size[0] * 0.72, size[1] * 0.28, size[2] * 0.72]} position={[0, size[1] * 0.78, 0]} color="#e7e5e4" />
+      <WindowBay width={size[0] * 0.42} height={size[1] * 0.14} position={[0, size[1] * 0.86, size[2] * 0.38]} glass="#dbeafe" />
+      <WindowBay width={size[0] * 0.24} height={size[1] * 0.2} position={[-size[0] * 0.22, size[1] * 0.4, size[2] * 0.52]} />
+      <EntryDoor width={size[0] * 0.18} height={size[1] * 0.26} position={[size[0] * 0.12, size[1] * 0.16, size[2] * 0.52]} />
+      {frames}
     </group>
   );
 }
@@ -263,9 +307,10 @@ export function GalleryHall({ position, size, color, language }: { position: Vec
 export function RepairBay({ position, size }: { position: Vec3; size: Vec3 }) {
   return (
     <group position={position}>
-      <BoxMesh args={size} position={[0, size[1] * 0.5, 0]} color="#57534e" />
-      <BoxMesh args={[size[0] * 0.9, size[1] * 0.65, 0.05]} position={[0, size[1] * 0.45, size[2] * 0.52]} color="#38bdf8" />
-      <BoxMesh args={[0.2, 0.15, size[2] * 0.4]} position={[0, 0.15, size[2] * 0.7]} color="#f59e0b" />
+      <BoxMesh args={[size[0], size[1] * 0.86, size[2]]} position={[0, size[1] * 0.43, 0]} color="#57534e" />
+      <WindowBay width={size[0] * 0.62} height={size[1] * 0.36} position={[0, size[1] * 0.48, size[2] * 0.52]} glass="#7dd3fc" />
+      <EntryDoor width={size[0] * 0.22} height={size[1] * 0.4} position={[0, size[1] * 0.2, size[2] * 0.52]} />
+      <BoxMesh args={[size[0] * 0.45, 0.08, 0.28]} position={[0, size[1] * 0.42, size[2] * 0.15]} color="#d6d3d1" />
     </group>
   );
 }
@@ -286,8 +331,14 @@ export function SolarCanopy({ position, size }: { position: Vec3; size: Vec3 }) 
 export function MediaStudio({ position, size }: { position: Vec3; size: Vec3 }) {
   return (
     <group position={position}>
-      <BoxMesh args={size} position={[0, size[1] * 0.5, 0]} color="#334155" />
-      <BoxMesh args={[0.4, 0.4, 0.4]} position={[0, size[1] + 0.25, 0]} color="#ef4444" />
+      <BoxMesh args={[size[0], size[1] * 0.82, size[2]]} position={[0, size[1] * 0.41, 0]} color="#334155" />
+      <BoxMesh args={[size[0] * 1.08, 0.1, size[2] * 1.08]} position={[0, size[1] * 0.86, 0]} color="#1e293b" />
+      <mesh position={[0, size[1] + 0.16, 0]}>
+        <sphereGeometry args={[0.16, 12, 10]} />
+        <meshStandardMaterial color="#ef4444" emissive="#b91c1c" emissiveIntensity={0.25} />
+      </mesh>
+      <WindowBay width={size[0] * 0.28} height={size[1] * 0.22} position={[0, size[1] * 0.5, size[2] * 0.52]} />
+      <EntryDoor width={size[0] * 0.22} height={size[1] * 0.36} position={[size[0] * 0.28, size[1] * 0.2, size[2] * 0.52]} />
     </group>
   );
 }
@@ -295,8 +346,9 @@ export function MediaStudio({ position, size }: { position: Vec3; size: Vec3 }) 
 export function OperationsRoom({ position, size }: { position: Vec3; size: Vec3 }) {
   return (
     <group position={position}>
-      <BoxMesh args={size} position={[0, size[1] * 0.5, 0]} color="#1e293b" />
-      <BoxMesh args={[size[0] * 0.8, size[1] * 0.4, 0.06]} position={[0, size[1] * 0.55, size[2] * 0.52]} color="#22d3ee" />
+      <BoxMesh args={[size[0], size[1] * 0.86, size[2]]} position={[0, size[1] * 0.43, 0]} color="#1e293b" />
+      <WindowBay width={size[0] * 0.55} height={size[1] * 0.28} position={[0, size[1] * 0.55, size[2] * 0.52]} glass="#67e8f9" />
+      <EntryDoor width={size[0] * 0.2} height={size[1] * 0.34} position={[0, size[1] * 0.18, size[2] * 0.52]} />
     </group>
   );
 }
@@ -304,10 +356,12 @@ export function OperationsRoom({ position, size }: { position: Vec3; size: Vec3 
 export function TemporaryLearningModule({ position, size, color }: { position: Vec3; size: Vec3; color?: string }) {
   return (
     <group position={position}>
-      <BoxMesh args={size} position={[0, size[1] * 0.5, 0]} color={color || MAT.module} />
-      <BoxMesh args={[size[0] * 1.05, 0.08, size[2] * 1.05]} position={[0, size[1] + 0.02, 0]} color="#a8a29e" />
-      <BoxMesh args={[0.08, 0.2, 0.08]} position={[-size[0] * 0.4, 0.1, -size[2] * 0.4]} color="#78716c" />
-      <BoxMesh args={[0.08, 0.2, 0.08]} position={[size[0] * 0.4, 0.1, size[2] * 0.4]} color="#78716c" />
+      <BoxMesh args={[size[0], size[1] * 0.78, size[2]]} position={[0, size[1] * 0.39, 0]} color={color || MAT.module} />
+      <BoxMesh args={[size[0] * 1.16, 0.08, size[2] * 1.2]} position={[0, size[1] * 0.86, 0]} color="#c4b08a" />
+      <WindowBay width={size[0] * 0.28} height={size[1] * 0.22} position={[-size[0] * 0.18, size[1] * 0.48, size[2] * 0.52]} />
+      <EntryDoor width={size[0] * 0.24} height={size[1] * 0.4} position={[size[0] * 0.18, size[1] * 0.22, size[2] * 0.52]} />
+      <BoxMesh args={[0.06, 0.16, 0.06]} position={[-size[0] * 0.42, 0.08, size[2] * 0.42]} color="#78716c" />
+      <BoxMesh args={[0.06, 0.16, 0.06]} position={[size[0] * 0.42, 0.08, size[2] * 0.42]} color="#78716c" />
     </group>
   );
 }
@@ -315,9 +369,17 @@ export function TemporaryLearningModule({ position, size, color }: { position: V
 export function PolarResearchModule({ position, size }: { position: Vec3; size: Vec3 }) {
   return (
     <group position={position}>
-      <BoxMesh args={size} position={[0, size[1] * 0.5, 0]} color={MAT.polar} />
-      <BoxMesh args={[size[0] * 1.1, 0.15, size[2] * 1.1]} position={[0, size[1] + 0.05, 0]} color="#cbd5e1" />
-      <BoxMesh args={[0.2, size[1] * 0.6, 0.2]} position={[size[0] * 0.55, size[1] * 0.4, 0]} color="#64748b" />
+      <BoxMesh args={[size[0], size[1] * 0.7, size[2]]} position={[0, size[1] * 0.35, 0]} color={MAT.polar} />
+      <mesh position={[0, size[1] * 0.72, 0]} scale={[size[0] * 0.55, size[1] * 0.28, size[2] * 0.55]}>
+        <sphereGeometry args={[1, 16, 12]} />
+        <meshStandardMaterial color="#f8fafc" roughness={0.4} />
+      </mesh>
+      <mesh position={[-size[0] * 0.18, size[1] * 0.42, size[2] * 0.51]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.16, 0.16, 0.06, 12]} />
+        <meshStandardMaterial color="#bae6fd" metalness={0.2} roughness={0.2} />
+      </mesh>
+      <EntryDoor width={size[0] * 0.2} height={size[1] * 0.36} position={[size[0] * 0.16, size[1] * 0.2, size[2] * 0.52]} />
+      <BoxMesh args={[0.12, size[1] * 0.45, 0.12]} position={[size[0] * 0.55, size[1] * 0.7, 0]} color="#64748b" />
     </group>
   );
 }
@@ -443,7 +505,7 @@ export function renderModule(m: ModulePlacement) {
     case 'community_hall':
       return <CommunityHall key={m.id} position={m.position} size={m.size} color={m.color} language={m.language} />;
     case 'gallery_hall':
-      return <GalleryHall key={m.id} position={m.position} size={m.size} color={m.color} language={m.language} />;
+      return <GalleryHall key={m.id} id={m.id} position={m.position} size={m.size} color={m.color} language={m.language} />;
     case 'repair_bay':
       return <RepairBay key={m.id} position={m.position} size={m.size} />;
     case 'solar_canopy':
