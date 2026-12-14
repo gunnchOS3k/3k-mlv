@@ -545,6 +545,53 @@ export class LocalMlvLearningHost {
       || null;
   }
 
+  /**
+   * Enrollment is valid only while the crosswalk still maps the enrolled catalog
+   * track to the stored course and, for server accounts, while the account is
+   * still enrolled in that track. Campus room shortcuts do not grant enrollment.
+   */
+  currentTrackEnrollment(record, session, isSelf) {
+    const catalogTrackId = this.catalogTrackIdForRecord(record);
+    const digitalRcCourseId = this.digitalRcCourseIdForRecord(record);
+    if (!catalogTrackId || !digitalRcCourseId) return { ok: false, reason: 'track_not_enrolled' };
+    const row = (this.crosswalk?.rows || []).find((item) => item?.catalog_track_id === catalogTrackId);
+    if (
+      !row
+      || !isLocalMlvCatalogLoaderTrack(catalogTrackId, this.crosswalk)
+      || row.digital_rc_course_id !== digitalRcCourseId
+    ) {
+      return { ok: false, reason: 'track_enrollment_stale' };
+    }
+    if (session?.productionOwnership) {
+      const serverTrack = isSelf
+        ? session.enrolledCatalogTrackId
+        : this.serverEnrollmentForLearner(record.learner_id);
+      if (serverTrack !== catalogTrackId) return { ok: false, reason: 'track_enrollment_stale' };
+    }
+    return { ok: true, catalogTrackId, digitalRcCourseId };
+  }
+
+  serverEnrollmentForLearner(learnerId) {
+    const dir = this.accounts?.dir;
+    if (!learnerId || !dir || !existsSync(dir)) return null;
+    for (const name of readdirSync(dir)) {
+      if (!name.endsWith('.json')) continue;
+      let account;
+      try {
+        account = JSON.parse(readFileSync(join(dir, name), 'utf8'));
+      } catch {
+        continue;
+      }
+      if (
+        account?.schema === LOCAL_MLV_ACCOUNT_SCHEMA
+        && account.role === 'learner'
+        && account.learner_id === learnerId
+        && !account.revoked_at
+      ) return account.enrolled_catalog_track_id || null;
+    }
+    return null;
+  }
+
   waikeRootForCourse(digitalRcCourseId) {
     return resolveWaikeOpsRootForCourse(
       this.repoRoot,
@@ -2204,14 +2251,9 @@ export class LocalMlvLearningHost {
         return boundary({ ok: false, reason: 'instructor_assessment_view_denied' });
       }
     }
-    const enrolledCatalogTrackId = this.catalogTrackIdForRecord(targetRecord);
-    if (!enrolledCatalogTrackId || !isLocalMlvCampusWiredTrack(enrolledCatalogTrackId)) {
-      return boundary({ ok: false, reason: 'track_not_enrolled' });
-    }
-    const digitalRcCourseId = this.digitalRcCourseIdForRecord(targetRecord);
-    if (!digitalRcCourseId) {
-      return boundary({ ok: false, reason: 'track_not_enrolled' });
-    }
+    const enrollment = this.currentTrackEnrollment(targetRecord, auth.session, resolvedTargetId === actorId);
+    if (!enrollment.ok) return boundary({ ok: false, reason: enrollment.reason });
+    const { catalogTrackId: enrolledCatalogTrackId, digitalRcCourseId } = enrollment;
     const submitted = listSubmittedTrackAssignmentProgress(
       targetRecord,
       digitalRcCourseId,
