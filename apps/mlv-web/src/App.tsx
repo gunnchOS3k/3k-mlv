@@ -1,3 +1,4 @@
+import { retainOwner } from './world/avatarLook.mjs';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   isSupabaseConfigured,
@@ -156,6 +157,7 @@ export default function App() {
   }, [route.kind, route.uri]);
 
   function switchWorkspace(next: SessionUser | null) {
+    retainOwner(next?.id ?? null);
     const changed = workspaceSession.transition(next?.id ?? null);
     setUser(next);
     if (!changed) return;
@@ -494,6 +496,7 @@ export default function App() {
       <div key={user.id} className={`mlv-stage${route.kind === 'academic' ? ' mlv-stage--learning' : ''}`}>
         <Suspense fallback={<p className="mlv-campus">Loading world…</p>}>
           <WorldRuntime
+            avatarOwner={user.id}
             initialWorld={worldEntry}
             initialScene={initialScene}
             campusSlug={campusSlug || undefined}

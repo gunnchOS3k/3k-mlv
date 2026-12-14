@@ -1,7 +1,7 @@
 /**
  * Home, Campus, and Gallery routes for the existing MLV worlds.
  * Beginner place lists and direct hash/keyboard paths share one model.
- * This does not replace the capsule avatar or invent a finished museum.
+ * Personal looks stay separate from private records and route history.
  */
 
 import {
@@ -91,7 +91,7 @@ export const UNAVAILABLE_PLACES = Object.freeze([
     id: 'wardrobe',
     destination: 'home',
     label: 'Wardrobe',
-    reason: 'Wardrobe is not available. The capsule avatar stays. This is not a finished wardrobe or a finished character.',
+    reason: 'Use My avatar to dress for this world. Shared racing shoes are unavailable.',
   },
   {
     id: 'finished-museum',
@@ -244,7 +244,7 @@ export function ownWardrobeDisclosure() {
     equipped: false,
     finished_wardrobe: false,
     capsule_avatar_replaced: false,
-    label: 'Private wardrobe record only. Not equipped. No character mesh. The capsule avatar stays.',
+    label: 'Private wardrobe record only. Not equipped. Change your local appearance with My avatar.',
   };
 }
 

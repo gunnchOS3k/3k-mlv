@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CAMPUS_SPECS, WORLD_GRAPH } from '../../apps/mlv-web/src/world/worldGraph.mjs';
-import { CAMPUS_INTERIOR_ZONE_KINDS } from '../../apps/mlv-web/src/world/campusInteriors.mjs';
+import { CAMPUS_INTERIOR_ZONE_KINDS, GHANA_NUBUKE_STUDY } from '../../apps/mlv-web/src/world/campusInteriors.mjs';
 import {
   cameraLookAt, chaseCameraPosition, forwardVector, locomotionDelta, resolveChaseCamera, turnYaw,
 } from '../../apps/mlv-web/src/world/cameraRig.mjs';
@@ -155,6 +155,10 @@ test('minimap plan labels every interior program fixture, route, and action', ()
       const scene = WORLD_GRAPH[`${campus.slug}-${kind}`];
       const layout = sceneMinimap(scene);
       const labels = scene.props.filter((p) => p.id.includes('-program-')).map((p) => p.label);
+      if (scene.sceneId === 'ghana-gallery') {
+        assert.ok(scene.props.some(p => p.id === GHANA_NUBUKE_STUDY.desk.id));
+        labels.unshift(GHANA_NUBUKE_STUDY.desk.label);
+      }
       assert.deepEqual(layout.program.map((s) => s.label), labels, `${scene.sceneId} plan program`);
       assert.equal(layout.portals.length, scene.portals.length);
       assert.equal(layout.interactables.length, scene.interactables.length);

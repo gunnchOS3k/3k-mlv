@@ -117,7 +117,7 @@ test('academic hash stays on the campus world and history omits private records'
   assert.equal(raw.includes('home-yard'), true);
 });
 
-test('world runtime reuses proximity, one history stack, and the capsule avatar', () => {
+test('world runtime reuses proximity, one history stack, and the rigged avatar', () => {
   const runtime = readFileSync(path.join(ROOT, 'apps/mlv-web/src/world/WorldRuntime.tsx'), 'utf8');
   const app = readFileSync(path.join(ROOT, 'apps/mlv-web/src/App.tsx'), 'utf8');
   const avatar = readFileSync(path.join(ROOT, 'apps/mlv-web/src/world/CharacterAvatar.tsx'), 'utf8');
@@ -127,7 +127,9 @@ test('world runtime reuses proximity, one history stack, and the capsule avatar'
   assert.match(runtime, /readGamepad/);
   assert.match(app, /sceneHash\(sceneId, window\.location\.hash\)/);
   assert.match(app, /sceneIdForAcademicHash/);
-  assert.match(avatar, /capsuleGeometry/);
+  assert.doesNotMatch(avatar, /capsuleGeometry/);
+  assert.match(avatar, /createAvatar\(look\)/);
+  assert.match(avatar, /rig\.pose/);
 });
 
 function axesFor(method, intentX, intentZ) {

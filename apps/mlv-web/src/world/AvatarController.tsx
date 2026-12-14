@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
-import CharacterAvatar from './CharacterAvatar';
+import CharacterAvatar, { type Look } from './CharacterAvatar';
 import { resolveMovementXZ, type AABB } from './CollisionWorld';
 import { readGamepad } from './GamepadControls';
 import { locomotionDelta, turnYaw } from './cameraRig.mjs';
@@ -17,11 +17,14 @@ type Props = {
   seated?: boolean;
   movementKeys: { readonly current: ReadonlySet<string> };
   inputSuspended: boolean;
+  look: Look; reducedMotion: boolean; gesture: string;
 };
 
-export default function AvatarController({ position, facing, onChange, collisions, moveInput, lookInput, pitch, onPitchChange, seated, movementKeys, inputSuspended }: Props) {
+export default function AvatarController({ position, facing, onChange, collisions, moveInput, lookInput, pitch, onPitchChange, seated, movementKeys, inputSuspended, look, reducedMotion, gesture }: Props) {
+  const motion = useRef({ moving: false, running: false });
   const waitForNeutralPad = useRef(false);
   useFrame((_, dt) => {
+    motion.current.moving = false;
     if (seated || inputSuspended || document.hidden || !document.hasFocus()) {
       waitForNeutralPad.current = true;
       return;
@@ -42,12 +45,15 @@ export default function AvatarController({ position, facing, onChange, collision
     const speed = 3.2;
     const [dx, dz] = locomotionDelta(yaw, -my, mx, speed * dt);
     const next = resolveMovementXZ([position[0], position[1], position[2]], dx, dz, collisions);
+    // Use actual swept displacement. Running changes the gait only.
+    motion.current.moving = Math.hypot(next[0]-position[0],next[2]-position[2]) > .0001;
+    motion.current.running = keys.has('shift');
     if (dx !== 0 || dz !== 0 || yaw !== facing) onChange(next, yaw);
   });
 
   return (
     <group position={position} rotation={[0, facing, 0]}>
-      <CharacterAvatar />
+      <CharacterAvatar look={look} action={gesture} motion={motion} seated={seated} reduced={reducedMotion} />
     </group>
   );
 }

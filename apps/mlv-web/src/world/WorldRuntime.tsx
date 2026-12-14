@@ -1,6 +1,8 @@
 import { Canvas } from '@react-three/fiber';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import AvatarStudio from './AvatarStudio';
+import { rememberLook, restoreLook } from './avatarLook.mjs';
 import AccessibilityDirectNav from './AccessibilityDirectNav';
 import AvatarController from './AvatarController';
 import { AVATAR_COLLISION_RADIUS } from './CollisionWorld';
@@ -41,6 +43,7 @@ type HomePrivacy = {
 };
 
 type Props = {
+  avatarOwner?: string;
   initialWorld?: WorldEntry;
   initialScene?: WorldSceneId | null;
   campusSlug?: string;
@@ -64,6 +67,7 @@ function initialDefinition(initialWorld: WorldEntry, initialScene: WorldSceneId 
 }
 
 export default function WorldRuntime({
+  avatarOwner,
   initialWorld = 'COMMONS',
   initialScene,
   campusSlug,
@@ -102,7 +106,16 @@ export default function WorldRuntime({
   const [reducedMotion, setReducedMotion] = useState(false);
   const [gamepadConnected, setGamepadConnected] = useState(false);
   const movementKeys = useRef(new Set<string>());
-  const inputSuspended = transition || modalOpen;
+  const [avatarLook, setAvatarLook] = useState(() => restoreLook(avatarOwner));
+  const [editing, setEditing] = useState(false);
+  const [gesture,setGesture] = useState('idle');
+  const [lookNotice,setLookNotice] = useState('');
+  const inputSuspended = transition || modalOpen || editing;
+  useEffect(() => {
+    if (gesture === 'idle') return;
+    const timeout = window.setTimeout(()=>setGesture('idle'), gesture === 'reach' ? 700 : 2300);
+    return () => window.clearTimeout(timeout);
+  }, [gesture]);
   const suspendedRef = useRef(inputSuspended);
   suspendedRef.current = inputSuspended;
   const resetMotion = useCallback(() => {
@@ -248,6 +261,7 @@ export default function WorldRuntime({
       avatarFacing: facing,
       session: `mlv-${Date.now()}`,
     };
+    if (!item.targetScene && !seated) setGesture('reach');
     runInteraction(item, returnContext, {
       onNavigate: navigateToScene,
       onSeat: () => {
@@ -291,6 +305,7 @@ export default function WorldRuntime({
         clearKeys();
         return;
       }
+      if (event.key === 'Shift') movementKeys.current.add('shift');
       if (trackWorldMovementKey(movementKeys.current, event)) {
         event.preventDefault();
         return;
@@ -392,9 +407,22 @@ export default function WorldRuntime({
         <button type="button" className="mlv-chip" aria-pressed={reducedMotion} onClick={() => setReducedMotion((value) => !value)}>
           Reduced motion {reducedMotion ? 'on' : 'off'}
         </button>
+        <button type="button" className="mlv-chip" onClick={()=>setEditing(true)}>My avatar</button>
+        {mode==='WORLD' && !seated && <>
+          <button type="button" className="mlv-chip" onClick={()=>setGesture('wave')}>Wave</button>
+          <button type="button" className="mlv-chip" onClick={()=>setGesture('cheer')}>Cheer</button>
+        </>}
         <span className="mlv-kicker">Scene: {worldDef.sceneId}</span>
       </div>
 
+      {editing && <AvatarStudio initial={avatarLook} reduced={reducedMotion} close={next=>{
+        if(next) {
+          setAvatarLook(next);
+          setLookNotice(rememberLook(avatarOwner,next) ? 'Look saved in this tab.' : 'Storage unavailable. Look applied in memory only.');
+        }
+        setEditing(false);
+      }} />}
+      <span role="status">{lookNotice}</span>
       {mode === 'LIST' && <AccessibilityDirectNav items={worldDef.interactables} onSelect={activate} />}
 
       {mode === 'MAP' && (
@@ -418,13 +446,13 @@ export default function WorldRuntime({
           tabIndex={0}
           style={{ height: 'min(70vh, 640px)', borderRadius: 12, overflow: 'hidden', position: 'relative' }}
         >
-          <Canvas camera={{ position: [0, 3, 8], fov: 55 }} style={{ width: '100%', height: '100%' }}>
+          <Canvas frameloop={editing ? 'never' : 'always'} camera={{ position: [0, 3, 8], fov: 55 }} style={{ width: '100%', height: '100%' }}>
             <ambientLight intensity={0.58} />
             <hemisphereLight args={['#dbeafe', '#292524', 0.42]} />
             <directionalLight position={[8, 14, 6]} intensity={1.05} />
             <Suspense fallback={null}>
               {massing || <WorldGeometry props={worldDef.props} />}
-              <AvatarController
+              <AvatarController look={avatarLook} gesture={gesture} reducedMotion={reducedMotion}
                 position={pos}
                 facing={facing}
                 onChange={(nextPosition, nextFacing) => { setPos(nextPosition); setFacing(nextFacing); }}
@@ -469,7 +497,7 @@ export default function WorldRuntime({
       <details>
         <summary>Scene provenance and controls</summary>
         <p>{worldDef.provenance.join(' · ')}</p>
-        <p>Move: W/A/S/D, arrows, left stick, or touch. Look: right stick or touch. Interact: E, Enter, pointer, A/cross, or INTERACT. The destination prompt stays in reach and does not take focus on approach. Menu: Start opens or closes the direct list. Back: Escape, B/circle, or BACK.</p>
+        <p>Move: hold Shift while walking for a running gait at the same speed. W/A/S/D, arrows, left stick, or touch. Look: right stick or touch. Interact: E, Enter, pointer, A/cross, or INTERACT. The destination prompt stays in reach and does not take focus on approach. Menu: Start opens or closes the direct list. Back: Escape, B/circle, or BACK.</p>
       </details>
     </section>
   );

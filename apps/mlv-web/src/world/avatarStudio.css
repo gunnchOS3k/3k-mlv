@@ -1,0 +1,42 @@
+.mlv-studio {
+  color-scheme: light;
+  box-sizing: border-box;
+  width: min(920px,96vw);
+  max-height: 94dvh;
+  padding: 0;
+  overflow: auto;
+  background: #fffdf8;
+  color: #142e40;
+  border: 1px solid #d5dfde;
+  border-radius: 20px;
+  box-shadow: 0 16px 72px #08192c50;
+  text-align: left;
+}
+.mlv-studio[open] {display: flex; flex-direction: column}
+.mlv-studio::backdrop {background: #061e33b8}
+.mlv-studio :is(header, footer, .mlv-studio-row) {display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.mlv-studio :is(header,footer) {padding:12px 20px;justify-content:space-between}
+.mlv-studio h2 {margin:0; font-size:1.25rem; color:#153548}
+.mlv-studio h3 {margin:8px 0; font-size:1rem; color:#12605b}
+.mlv-studio p {font-size:.92rem; line-height:1.45}
+.mlv-studio-body {display:grid;grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);min-height:0;overflow:auto}
+.mlv-studio-view {min-height:min(62dvh,510px);display:flex;flex-direction:column;background:linear-gradient(145deg,#c3e5eb,#ffefce)}
+.mlv-studio-view .mlv-studio-row {padding:8px 16px}
+.mlv-studio-portrait {flex:1; min-height:0; overflow:hidden}
+.mlv-studio-controls {padding:8px 18px; max-height: min(570px,62dvh);overflow:auto}
+.mlv-studio details {border-top:1px solid #bccfcb; margin-top:18px; padding-top:14px}
+.mlv-studio summary {font-weight:700; cursor:pointer; padding: 4px}
+.mlv-studio-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px;padding:12px 0}
+.mlv-studio label {display:grid;gap:4px;flex:1;min-width:0;font-size:.9rem;font-weight:600}
+.mlv-studio button,.mlv-studio select {background:#fff;color:#163649;border:1px solid #92abaa;border-radius:12px;min-height:42px;padding:7px 12px;font:inherit;cursor:pointer;min-width:0}
+.mlv-studio input {width:100%;min-width:0;min-height:38px;accent-color:#096964}
+.mlv-studio .apply,.mlv-studio button:hover {background:#075c59;color:#fff}
+.mlv-studio :focus-visible {outline:3px solid #b14713;outline-offset:2px}
+@media(max-width:680px) {
+  .mlv-studio-body {display:flex;flex-direction:column}
+  .mlv-studio-view {flex:none;min-height:0}
+  .mlv-studio-portrait {flex:none;height:min(32dvh,310px)}
+  .mlv-studio-controls {max-height:36dvh;min-height:108px}
+  .mlv-studio :is(header,footer) {padding:6px 10px}
+  .mlv-studio button {padding:6px 8px;font-size:.9rem}
+}

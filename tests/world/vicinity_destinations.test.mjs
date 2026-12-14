@@ -118,8 +118,8 @@ test('another home hides the viewer private WAIKE score and wardrobe record', ()
 
 test('unavailable rooms stay truthful and unsourced gallery stops are labeled', () => {
   const wardrobe = unavailablePlaces('home-living').find((place) => place.id === 'wardrobe');
-  assert.match(wardrobe.reason, /not a finished wardrobe/);
-  assert.match(wardrobe.reason, /capsule avatar stays/);
+  assert.match(wardrobe.reason, /Shared racing shoes are unavailable/);
+  assert.match(wardrobe.reason, /My avatar/);
   const museum = unavailablePlaces('gallery-lobby').find((place) => place.id === 'finished-museum');
   assert.match(museum.reason, /finished museum is not available/);
   assert.equal(labelGalleryStop({ title: 'Local Culture wing' }).label, 'not sourced');
@@ -133,7 +133,7 @@ test('unavailable rooms stay truthful and unsourced gallery stops are labeled', 
   assert.ok(sources.sources.every((source) => labelGalleryStop(source).sourced));
 });
 
-test('the route control lives in the existing world runtime and the capsule avatar stays', () => {
+test('the route control lives in the existing world runtime and the rigged avatar renders', () => {
   const app = readFileSync(path.join(ROOT, 'apps/mlv-web/src/App.tsx'), 'utf8');
   const runtime = readFileSync(path.join(ROOT, 'apps/mlv-web/src/world/WorldRuntime.tsx'), 'utf8');
   const avatar = readFileSync(path.join(ROOT, 'apps/mlv-web/src/world/CharacterAvatar.tsx'), 'utf8');
@@ -141,6 +141,8 @@ test('the route control lives in the existing world runtime and the capsule avat
   assert.match(runtime, /destinationForShortcut/);
   assert.match(app, /homePrivacyView/);
   assert.match(app, /navigateToScene\('home-yard'\)/);
-  assert.match(avatar, /capsuleGeometry/);
+  assert.doesNotMatch(avatar, /capsuleGeometry/);
+  assert.match(avatar, /createAvatar\(look\)/);
+  assert.match(avatar, /rig\.pose/);
   assert.doesNotMatch(runtime, /NeighborhoodWorld/);
 });

@@ -2,7 +2,7 @@
  * Shared item-identity boundary. Versioned ids and equip decisions only.
  * Pedestrian WardrobeCatalog / CreatedRacerStore remain the gameplay catalog.
  * This module does not load meshes, grant grades, or mark lessons complete.
- * MLV CharacterAvatar remains a capsule placeholder; this contract does not replace it.
+ * The MLV rig consumes these decisions. A wardrobe record alone cannot change that rig.
  */
 
 export const SHARED_ITEM_IDENTITY_SCHEMA = 'gunnchos.shared_item_identity/v1';
