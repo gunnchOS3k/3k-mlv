@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
+import { Text } from '@react-three/drei';
 import type { AuthoredProp } from './worldDefs';
-import { ExhibitFrame, Pendant, motifForId, type ExhibitMotif } from '../three/architecture/facades';
+import { Chair, ExhibitFrame, Pendant, WindowBay, exhibitProvenance, motifForId, type ExhibitMotif } from '../three/architecture/facades';
 
 function Part({
   args,
@@ -33,6 +34,25 @@ function Desk({ prop }: { prop: AuthoredProp }) {
       {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz], index) => (
         <Part key={index} args={[0.07, leg, 0.07]} position={[sx * insetX, top - leg / 2, sz * insetZ]} color="#44403c" />
       ))}
+      <Part args={[Math.min(0.34, w * 0.28), 0.04, 0.22]} position={[-w * 0.18, top + 0.04, 0]} color="#0f766e" />
+      <Part args={[Math.min(0.34, w * 0.28), 0.02, 0.04]} position={[-w * 0.18, top + 0.07, 0.08]} color="#fbbf24" />
+      <Chair position={[0, -h / 2, d * 0.55]} />
+    </group>
+  );
+}
+
+function LabBench({ prop }: { prop: AuthoredProp }) {
+  const [w, h, d] = prop.size;
+  return (
+    <group>
+      <Part args={[w, 0.1, d]} position={[0, h * 0.12, 0]} color={prop.color} />
+      <Part args={[w * 0.88, 0.06, d * 0.8]} position={[0, -h * 0.22, 0]} color="#292524" />
+      {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz], index) => (
+        <Part key={index} args={[0.07, h * 0.55, 0.07]} position={[sx * (w * 0.4), -h * 0.12, sz * (d * 0.36)]} color="#44403c" />
+      ))}
+      <Part args={[w * 0.26, h * 0.22, 0.08]} position={[w * 0.18, h * 0.28, 0]} color="#0f172a" />
+      <Part args={[w * 0.18, h * 0.12, 0.02]} position={[w * 0.18, h * 0.28, 0.05]} color="#67e8f9" />
+      <Chair position={[0, -h / 2, d * 0.62]} color="#1e3a8a" />
     </group>
   );
 }
@@ -88,22 +108,99 @@ function Rack({ prop }: { prop: AuthoredProp }) {
 function ExhibitProp({ prop }: { prop: AuthoredProp }) {
   const [w, h, d] = prop.size;
   const motif = motifForId(prop.id) as ExhibitMotif;
+  const wide = w >= 2.2;
+  const frameW = wide ? w * 0.26 : Math.min(w, 1.4);
+  const frameH = Math.min(h * 0.78, 1.6);
+  const note = exhibitProvenance(prop.id);
   return (
     <group>
-      <Part args={[w * 0.72, 0.1, Math.max(0.35, d * 0.7)]} position={[0, -h / 2 + 0.08, 0]} color="#44403c" />
-      <ExhibitFrame width={Math.min(w, 1.4)} height={Math.min(h * 0.72, 1.5)} position={[0, 0.08, 0]} motif={motif} />
+      <Part args={[w * 0.96, 0.1, Math.max(0.4, d * 0.8)]} position={[0, -h / 2 + 0.08, 0]} color="#44403c" />
+      {wide ? (
+        <>
+          <ExhibitFrame width={frameW} height={frameH} position={[-w * 0.3, 0.12, 0]} motif={motif} />
+          <ExhibitFrame width={frameW} height={frameH} position={[0, 0.18, 0.05]} motif={motif === 'folio' ? 'stripes' : 'folio'} />
+          <ExhibitFrame width={frameW} height={frameH} position={[w * 0.3, 0.12, 0]} motif={motif === 'chevron' ? 'arch' : 'chevron'} />
+        </>
+      ) : (
+        <ExhibitFrame width={frameW} height={frameH} position={[0, 0.1, 0]} motif={motif} />
+      )}
+      <Part args={[Math.min(w * 0.72, 2.4), 0.18, 0.04]} position={[0, -h / 2 + 0.32, 0.22]} color="#fef3c7" />
+      <Text position={[0, -h / 2 + 0.32, 0.26]} fontSize={0.055} color="#1c1917" anchorX="center" maxWidth={Math.min(w * 0.68, 2.2)}>
+        {note}
+      </Text>
     </group>
   );
 }
 
 function PanelProp({ prop }: { prop: AuthoredProp }) {
   const [w, h, d] = prop.size;
+  const face = d / 2 + 0.02;
   return (
     <group>
       <Part args={[w, h, Math.max(d, 0.06)]} color="#7c4a2d" />
-      <Part args={[w * 0.82, h * 0.7, 0.02]} position={[0, 0.04, d / 2 + 0.01]} color="#f6efe2" />
-      <Part args={[w * 0.5, 0.045, 0.02]} position={[0, -h * 0.22, d / 2 + 0.02]} color="#0f766e" />
-      <Part args={[w * 0.28, 0.045, 0.02]} position={[0, -h * 0.08, d / 2 + 0.02]} color="#fbbf24" />
+      <Part args={[w * 0.82, h * 0.7, 0.02]} position={[0, 0.04, face]} color="#f8fafc" />
+      {[-0.28, -0.08, 0.12].map((t) => (
+        <Part key={t} args={[w * 0.62, 0.02, 0.015]} position={[0, t * h, face + 0.02]} color="#0f766e" />
+      ))}
+      <Part args={[w * 0.16, h * 0.28, 0.02]} position={[w * 0.22, 0.08, face + 0.02]} color="#fbbf24" />
+      <Part args={[w * 0.46, 0.05, 0.02]} position={[0, -h * 0.28, face + 0.02]} color="#d6a34a" />
+    </group>
+  );
+}
+
+function campusSlugFromId(id: string): string {
+  const known = ['graham-land', 'geelong', 'germany', 'guyana', 'ghana', 'gaza', 'gary'];
+  return known.find((slug) => id.startsWith(slug)) || '';
+}
+
+function TeachingBoard({ title }: { title: string }) {
+  return (
+    <group position={[0, 1.85, -5.42]}>
+      <Part args={[3.4, 1.55, 0.08]} color="#44403c" />
+      <Part args={[3.05, 1.22, 0.02]} position={[0, 0.04, 0.05]} color="#f8fafc" />
+      {[-0.32, -0.08, 0.16, 0.38].map((t) => (
+        <Part key={t} args={[2.2, 0.02, 0.015]} position={[-0.2, t, 0.07]} color="#0f766e" />
+      ))}
+      <Part args={[0.42, 0.5, 0.02]} position={[1.05, 0.1, 0.07]} color="#fbbf24" />
+      <Text position={[0, 0.48, 0.08]} fontSize={0.09} color="#1c1917" anchorX="center" maxWidth={2.6}>
+        {title}
+      </Text>
+    </group>
+  );
+}
+
+const LEARNING_BOARD: Record<string, string> = {
+  gary: 'Apprenticeship studio',
+  ghana: 'Device-bar classroom',
+  guyana: 'Raised classroom',
+  geelong: 'Design and build studio',
+  germany: 'Apprenticeship hall',
+  gaza: 'Recovery learning module',
+  'graham-land': 'Remote classroom · no station',
+};
+
+function InteriorFinish({ props }: { props: AuthoredProp[] }) {
+  const floor = props.find((prop) => prop.id.endsWith('-floor'));
+  if (!floor) return null;
+  const learning = floor.id.includes('-learning-');
+  const gallery = floor.id.includes('-gallery-');
+  if (!learning && !gallery) return null;
+  const slug = campusSlugFromId(floor.id);
+  return (
+    <group>
+      <Part args={[11.4, 0.16, 0.06]} position={[0, 0.12, -5.46]} color="#292524" />
+      <group position={[-5.74, 1.7, -1.1]} rotation={[0, Math.PI / 2, 0]}>
+        <WindowBay width={1.15} height={1.25} position={[0, 0, 0]} />
+      </group>
+      <group position={[5.74, 1.7, 1.5]} rotation={[0, -Math.PI / 2, 0]}>
+        <WindowBay width={1.15} height={1.25} position={[0, 0, 0]} />
+      </group>
+      {learning && <TeachingBoard title={LEARNING_BOARD[slug] || 'Learning room'} />}
+      {gallery && (
+        <Text position={[0, 2.55, -5.4]} fontSize={0.08} color="#fef3c7" anchorX="center" maxWidth={8}>
+          {exhibitProvenance(floor.id)}
+        </Text>
+      )}
     </group>
   );
 }
@@ -142,6 +239,7 @@ function assemblyFor(prop: AuthoredProp): ReactNode {
   if ((/rack|cabinet|shelf|storage|console|kit/.test(label) || prop.kind === 'fixture') && prop.size[1] > 0.9 && thin > 0.45) {
     return <Rack prop={prop} />;
   }
+  if (/lab|trainer|bench|workbench/.test(label) && prop.size[1] > 0.85) return <LabBench prop={prop} />;
   if (prop.kind === 'furniture' || /desk|table|workbench|worktable/.test(label)) return <Desk prop={prop} />;
   return null;
 }
@@ -277,8 +375,10 @@ export default function WorldGeometry({ props }: { props: AuthoredProp[] }) {
         <group>
           <Pendant position={[-1.7, 2.75, -0.2]} />
           <Pendant position={[1.9, 2.7, 0.8]} />
+          <Pendant position={[0.2, 2.85, -2.4]} />
         </group>
       )}
+      <InteriorFinish props={props} />
     </group>
   );
 }

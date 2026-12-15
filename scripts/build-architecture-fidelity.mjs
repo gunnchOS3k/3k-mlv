@@ -31,9 +31,9 @@ const SCENE_FINGERPRINTS = {
     silhouette: 'long civic-industrial hall + taller project/gallery volume + visible lab bays',
     module_kinds: ['terrain', 'plaza', 'street', 'learning_hall', 'arcade', 'gallery_hall', 'repair_bay', 'lab_block', 'community_hall', 'wayfinding'],
     phase_massing: {
-      pilot: '0.85x0.75x0.85+mobile_carts',
-      semi: '0.95x0.95x0.95',
-      full: '1.05x1.1x1.05',
+      pilot: '0.92x1x0.92+mobile_carts',
+      semi: '1x1.04x1',
+      full: '1.08x1.12x1.08',
     },
   },
   ghana: {
@@ -41,9 +41,9 @@ const SCENE_FINGERPRINTS = {
     silhouette: 'low pavilion cluster + strong central courtyard + shade canopies',
     module_kinds: ['terrain', 'courtyard', 'solar_canopy', 'learning_hall', 'covered_walk', 'lab_block', 'community_hall', 'media_studio', 'workshop_shed', 'wayfinding'],
     phase_massing: {
-      pilot: '0.8x0.7x0.8',
-      semi: '0.95x0.9x0.95',
-      full: '1.08x1x1.08',
+      pilot: '0.96x1x0.96',
+      semi: '1.02x1.02x1.02',
+      full: '1.08x1.06x1.08',
     },
   },
   guyana: {
@@ -51,9 +51,9 @@ const SCENE_FINGERPRINTS = {
     silhouette: 'long raised spine + bridge connectors + climate-data tower/studio + water edge',
     module_kinds: ['terrain', 'water', 'landscape', 'raised_walk', 'learning_hall', 'bridge', 'lab_block', 'covered_walk', 'operations', 'wayfinding'],
     phase_massing: {
-      pilot: '0.75x0.85x0.75',
-      semi: '0.95x1x0.95',
-      full: '1.1x1.15x1.05',
+      pilot: '0.9x1x0.9',
+      semi: '1x1.06x1',
+      full: '1.1x1.14x1.06',
     },
   },
   geelong: {
@@ -61,9 +61,9 @@ const SCENE_FINGERPRINTS = {
     silhouette: 'large-span workshop sheds + maker yard + clean-energy canopy + one civic/showcase volume',
     module_kinds: ['terrain', 'plaza', 'workshop_shed', 'solar_canopy', 'gantry', 'lab_block', 'community_hall', 'wayfinding'],
     phase_massing: {
-      pilot: '0.7x0.65x0.7+cart',
-      semi: '0.92x0.9x0.92',
-      full: '1.08x1.12x1.05',
+      pilot: '0.88x1x0.88+cart',
+      semi: '0.98x1.04x0.98',
+      full: '1.08x1.12x1.06',
     },
   },
   germany: {
@@ -71,9 +71,9 @@ const SCENE_FINGERPRINTS = {
     silhouette: 'ordered brick/steel hall grid + tall service/industrial bay + disciplined circulation',
     module_kinds: ['terrain', 'transit', 'street', 'learning_hall', 'workshop_shed', 'lab_block', 'gallery_hall', 'community_hall', 'wayfinding'],
     phase_massing: {
-      pilot: '0.78x0.72x0.78',
-      semi: '0.94x0.95x0.94',
-      full: '1.06x1.08x1.06',
+      pilot: '0.94x1x0.94',
+      semi: '1.02x1.05x1.02',
+      full: '1.08x1.1x1.08',
     },
   },
   gaza: {
@@ -81,9 +81,9 @@ const SCENE_FINGERPRINTS = {
     silhouette: 'distributed temporary learning modules in a respectful schematic network',
     module_kinds: ['terrain', 'truth_label', 'courtyard', 'temporary_module', 'solar_canopy', 'media_studio', 'lab_block', 'operations', 'covered_walk', 'wayfinding'],
     phase_massing: {
-      pilot: '0.85x0.8x0.85',
-      semi: '1x0.95x1',
-      full: '1.12x1.05x1.12+truth2',
+      pilot: '0.98x1x0.98',
+      semi: '1.04x1.02x1.04',
+      full: '1.12x1.06x1.12+truth2',
     },
     nonconventional: true,
     truth_required: true,
@@ -93,8 +93,8 @@ const SCENE_FINGERPRINTS = {
     silhouette: 'modular research/operations cluster + antenna/sensor systems + operations visualization layers',
     module_kinds: ['terrain', 'landscape', 'truth_label', 'polar_module', 'antenna', 'lab_block', 'operations', 'media_studio', 'covered_walk', 'wayfinding'],
     phase_massing: {
-      pilot: '0.8x0.75x0.8+cart',
-      semi: '0.95x0.95x0.95',
+      pilot: '0.9x1x0.9+cart',
+      semi: '1x1.04x1',
       full: '1.1x1.1x1.1+truth2',
     },
     nonconventional: true,

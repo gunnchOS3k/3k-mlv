@@ -1,0 +1,130 @@
+{
+  "note": "Runtime stills. Digitally verified implementation only. Artistic refinement is pending. Not a pixel pass and not human art approval.",
+  "digitally_verified_implementation": true,
+  "artistic_refinement": "pending",
+  "PIXEL_7GC_CAMPUS_PASS": false,
+  "HUMAN_7GC_SPATIAL_FIDELITY_PASS": false,
+  "HUMAN_ART_APPROVED": false,
+  "RC2_READY": false,
+  "V1_0_0_RELEASE_AUTHORIZED": false,
+  "browser": "159.0.8154.59",
+  "shots": [
+    {
+      "sceneId": "gary-arrival",
+      "file": "gary-arrival.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "gary-gallery",
+      "file": "gary-gallery.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "gary-learning",
+      "file": "gary-learning.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "ghana-arrival",
+      "file": "ghana-arrival.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "ghana-gallery",
+      "file": "ghana-gallery.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "ghana-learning",
+      "file": "ghana-learning.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "guyana-arrival",
+      "file": "guyana-arrival.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "guyana-gallery",
+      "file": "guyana-gallery.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "guyana-learning",
+      "file": "guyana-learning.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "geelong-arrival",
+      "file": "geelong-arrival.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "geelong-gallery",
+      "file": "geelong-gallery.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "geelong-learning",
+      "file": "geelong-learning.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "germany-arrival",
+      "file": "germany-arrival.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "germany-gallery",
+      "file": "germany-gallery.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "germany-learning",
+      "file": "germany-learning.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "gaza-arrival",
+      "file": "gaza-arrival.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "gaza-gallery",
+      "file": "gaza-gallery.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "gaza-learning",
+      "file": "gaza-learning.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "graham-land-arrival",
+      "file": "graham-land-arrival.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "graham-land-gallery",
+      "file": "graham-land-gallery.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "graham-land-learning",
+      "file": "graham-land-learning.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "home-yard",
+      "file": "boundary-home-yard.png",
+      "avatarY": "0.00"
+    },
+    {
+      "sceneId": "gallery-lobby",
+      "file": "boundary-gallery-lobby.png",
+      "avatarY": "0.00"
+    }
+  ],
+  "errors": [],
+  "deniedNonlocalRequests": 16
+}

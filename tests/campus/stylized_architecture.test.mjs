@@ -39,7 +39,27 @@ test('site elevations use openings, doors, and framed exhibits instead of a sing
   assert.match(modules, /EntryDoor/);
   assert.match(modules, /ExhibitFrame/);
   assert.match(modules, /PlantCluster/);
+  assert.match(modules, /FacadeCourses/);
+  assert.match(facades, /export function FacadeCourses/);
+  assert.match(facades, /export function Chair/);
+  assert.match(facades, /export function exhibitProvenance/);
+  assert.match(modules, /language === 'shade'/);
   assert.doesNotMatch(modules, /rooms\.map/);
+});
+
+test('pilot story height stays walkable and exhibits cite the briefs', () => {
+  const scenes = read('apps/mlv-web/src/three/architecture/scenes.ts');
+  const facades = read('apps/mlv-web/src/three/architecture/facades.tsx');
+  const geometry = read('apps/mlv-web/src/world/WorldGeometry.tsx');
+  assert.match(scenes, /id: 'gary-hall'.*size: \[12, 4\.6, 4\.2\]/);
+  assert.match(scenes, /scale: \[0\.92, 1, 0\.92\]/);
+  assert.match(scenes, /language: 'shade'/);
+  assert.match(facades, /B-GARY/);
+  assert.match(facades, /No site coordinates|no site coordinates/);
+  assert.match(facades, /no WAIKE Antarctic station/);
+  assert.match(geometry, /function LabBench/);
+  assert.match(geometry, /function TeachingBoard/);
+  assert.match(geometry, /exhibitProvenance/);
 });
 
 test('walkable interiors assemble furniture and exhibits and keep home gallery campus routes', () => {

@@ -14,6 +14,6 @@
 <rect x="105.9" y="191.4" width="68.5" height="64.2" fill="#a8a29e" stroke="#111" stroke-width="1"><title>repair_bay gary-repair</title></rect>
 <rect x="155.1" y="257.8" width="107.0" height="59.9" fill="#a8a29e" stroke="#111" stroke-width="1"><title>lab_block gary-apprentice</title></rect>
 <rect x="316.6" y="105.9" width="74.9" height="64.2" fill="#a8a29e" stroke="#111" stroke-width="1"><title>community_hall gary-community</title></rect>
-<rect x="123.0" y="167.9" width="256.7" height="89.9" fill="#a8a29e" stroke="#111" stroke-width="1"><title>learning_hall gary-hall</title></rect>
 <rect x="334.8" y="207.5" width="68.5" height="74.9" fill="#78716c" stroke="#111" stroke-width="1"><title>gallery_hall gary-gallery</title></rect>
+<rect x="123.0" y="155.1" width="256.7" height="89.9" fill="#a8a29e" stroke="#111" stroke-width="1"><title>learning_hall gary-hall</title></rect>
 </svg>

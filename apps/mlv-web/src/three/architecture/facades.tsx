@@ -77,6 +77,74 @@ export function EntryDoor({
       <Solid args={[w * 1.18, h * 1.08, 0.1]} color="#292524" />
       <Solid args={[w * 0.72, h * 0.86, 0.06]} position={[0, -h * 0.04, 0.05]} color="#7c4a2d" roughness={0.8} />
       <Solid args={[0.07, 0.07, 0.04]} position={[w * 0.22, 0, 0.1]} color="#fbbf24" metalness={0.45} roughness={0.35} />
+      <mesh position={[0, h * 0.48, 0.12]}>
+        <sphereGeometry args={[0.055, 10, 8]} />
+        <meshStandardMaterial color="#fde68a" emissive="#fbbf24" emissiveIntensity={0.7} roughness={0.35} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Courses or ribs so a wall is not one flat color slab. */
+export function FacadeCourses({
+  width,
+  height,
+  position,
+  rhythm = 'masonry',
+}: {
+  width: number;
+  height: number;
+  position: Vec3;
+  rhythm?: 'masonry' | 'rib' | 'timber' | 'seam';
+}) {
+  const w = Math.max(0.4, width);
+  const h = Math.max(0.4, height);
+  if (rhythm === 'rib' || rhythm === 'seam') {
+    const count = rhythm === 'seam' ? 4 : 5;
+    return (
+      <group position={position}>
+        {Array.from({ length: count }, (_, index) => {
+          const t = (index / (count - 1) - 0.5) * 0.86;
+          return (
+            <Solid
+              key={t}
+              args={[rhythm === 'seam' ? 0.03 : 0.05, h * 0.88, 0.03]}
+              position={[t * w, 0, 0]}
+              color={rhythm === 'seam' ? '#94a3b8' : '#e7e5e4'}
+            />
+          );
+        })}
+      </group>
+    );
+  }
+  const count = rhythm === 'timber' ? 4 : 5;
+  return (
+    <group position={position}>
+      {Array.from({ length: count }, (_, index) => {
+        const t = (index / (count - 1) - 0.5) * 0.78;
+        return (
+          <Solid
+            key={t}
+            args={[w * 0.92, rhythm === 'timber' ? 0.05 : 0.028, 0.025]}
+            position={[0, t * h, 0]}
+            color={rhythm === 'timber' ? '#78350f' : '#44403c'}
+          />
+        );
+      })}
+    </group>
+  );
+}
+
+/** Seat used beside desks and lab benches. */
+export function Chair({ position, color = '#0f766e' }: { position: Vec3; color?: string }) {
+  return (
+    <group position={position}>
+      <Solid args={[0.36, 0.05, 0.36]} position={[0, 0.46, 0]} color={color} />
+      <Solid args={[0.36, 0.32, 0.05]} position={[0, 0.66, -0.15]} color="#292524" />
+      <Solid args={[0.04, 0.46, 0.04]} position={[-0.14, 0.23, -0.14]} color="#44403c" />
+      <Solid args={[0.04, 0.46, 0.04]} position={[0.14, 0.23, -0.14]} color="#44403c" />
+      <Solid args={[0.04, 0.46, 0.04]} position={[-0.14, 0.23, 0.14]} color="#44403c" />
+      <Solid args={[0.04, 0.46, 0.04]} position={[0.14, 0.23, 0.14]} color="#44403c" />
     </group>
   );
 }
@@ -228,4 +296,16 @@ export function motifForId(id: string): ExhibitMotif {
   if (id.startsWith('de')) return 'folio';
   if (id.startsWith('gz')) return 'module';
   return 'ice';
+}
+
+/** Short on-object citation. A reference is not occupancy and not a survey. */
+export function exhibitProvenance(id: string): string {
+  if (id.startsWith('graham-land')) return 'B-GRAHAM · remote twin · no WAIKE Antarctic station';
+  if (id.startsWith('gary')) return 'B-GARY · authored civic hall · IUNW gallery is a reference';
+  if (id.startsWith('ghana')) return 'B-GHANA · authored courtyards · Nubuke is a study';
+  if (id.startsWith('guyana')) return 'B-GUYANA · authored river spine · no surveyed flood geometry';
+  if (id.startsWith('geelong')) return 'B-GEELONG · authored sheds · JWA unrealized · RONE is not permanent';
+  if (id.startsWith('germany')) return 'B-GERMANY · authored hall grid · Folkwang and Zollverein are references';
+  if (id.startsWith('gaza')) return 'B-GAZA · recovery modules · no site coordinates';
+  return 'Authored planning twin · not surveyed';
 }

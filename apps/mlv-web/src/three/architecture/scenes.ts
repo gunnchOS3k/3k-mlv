@@ -20,7 +20,7 @@ export const GARY_SCENE: CampusSceneDefinition = {
     { kind: 'terrain', id: 'gary-terrain', position: [0, 0, 0], size: [22, 0.06, 16], color: '#3d4a3a' },
     { kind: 'plaza', id: 'gary-plaza', position: [0, 0, 7.2], size: [8, 0.1, 4], fromPhase: 'pilot', trace: 'public plaza / arrival court' },
     { kind: 'street', id: 'gary-street', position: [0, 0, 5.2], size: [16, 0.08, 1.2], fromPhase: 'pilot', trace: 'project corridor' },
-    { kind: 'learning_hall', id: 'gary-hall', position: [0, 0, 0], size: [12, 2.2, 4.2], color: '#8b5a2b', language: 'civic-industrial', fromPhase: 'pilot', trace: 'adaptive-reuse civic/industrial hall' },
+    { kind: 'learning_hall', id: 'gary-hall', position: [0, 0, 0.6], size: [12, 4.6, 4.2], color: '#8b5a2b', language: 'civic-industrial', fromPhase: 'pilot', trace: 'adaptive-reuse civic/industrial hall' },
     { kind: 'arcade', id: 'gary-arcade', position: [0, 0, 2.4], size: [10, 1.6, 1.2], fromPhase: 'semi', trace: 'central public project corridor' },
     { kind: 'gallery_hall', id: 'gary-gallery', position: [5.5, 0, -1.5], size: [3.2, 3.4, 3.5], color: '#6b7280', language: 'lantern', fromPhase: 'semi', trace: 'taller project/gallery volume' },
     { kind: 'repair_bay', id: 'gary-repair', position: [-5.2, 0, -0.5], size: [3.2, 1.8, 3], fromPhase: 'semi', trace: 'transparent/visible repair labs' },
@@ -42,14 +42,14 @@ export const GARY_SCENE: CampusSceneDefinition = {
   ),
   phaseMassing: {
     pilot: {
-      scale: [0.85, 0.75, 0.85],
+      scale: [0.92, 1, 0.92],
       extraModules: [
         { kind: 'temporary_module', id: 'gary-cart-a', position: [-2.5, 0, 4], size: [1.4, 0.9, 1.1], color: '#a16207', fromPhase: 'pilot', trace: 'mobile hardware cart' },
         { kind: 'temporary_module', id: 'gary-cart-b', position: [2.5, 0, 4], size: [1.4, 0.9, 1.1], color: '#57534e', fromPhase: 'pilot', trace: 'mobile networking cart' },
       ],
     },
-    semi: { scale: [0.95, 0.95, 0.95] },
-    full: { scale: [1.05, 1.1, 1.05] },
+    semi: { scale: [1, 1.04, 1] },
+    full: { scale: [1.08, 1.12, 1.08] },
   },
 };
 
@@ -64,10 +64,10 @@ export const GHANA_SCENE: CampusSceneDefinition = {
   modules: mods(
     { kind: 'terrain', id: 'gh-terrain', position: [0, 0, 0], size: [20, 0.06, 18], color: '#8a6a3a' },
     { kind: 'courtyard', id: 'gh-court', position: [0, 0, 0], size: [7, 0.1, 7], color: '#84cc16', fromPhase: 'pilot', trace: 'shaded civic courtyard' },
-    { kind: 'solar_canopy', id: 'gh-shade', position: [0, 0, 0], size: [8, 2.4, 8], fromPhase: 'pilot', trace: 'deep overhangs / shade canopies' },
-    { kind: 'learning_hall', id: 'gh-pav-n', position: [0, 0, -5.5], size: [5, 1.5, 2.8], color: '#ca8a04', language: 'pavilion', fromPhase: 'pilot', trace: 'learning pavilion' },
-    { kind: 'learning_hall', id: 'gh-pav-e', position: [5.5, 0, 0], size: [2.8, 1.5, 5], color: '#d97706', language: 'pavilion', fromPhase: 'pilot', trace: 'learning pavilion' },
-    { kind: 'learning_hall', id: 'gh-pav-w', position: [-5.5, 0, 0], size: [2.8, 1.5, 5], color: '#b45309', language: 'pavilion', fromPhase: 'semi', trace: 'repair/network lab blocks' },
+    { kind: 'solar_canopy', id: 'gh-shade', position: [0, 0, 0], size: [8, 2.6, 8], language: 'shade', fromPhase: 'pilot', trace: 'deep overhangs / shade canopies' },
+    { kind: 'learning_hall', id: 'gh-pav-n', position: [0, 0, -4.4], size: [5, 2.8, 2.8], color: '#ca8a04', language: 'pavilion', fromPhase: 'pilot', trace: 'learning pavilion' },
+    { kind: 'learning_hall', id: 'gh-pav-e', position: [5.2, 0, 0.4], size: [2.8, 2.8, 4.2], color: '#d97706', language: 'pavilion', fromPhase: 'pilot', trace: 'learning pavilion' },
+    { kind: 'learning_hall', id: 'gh-pav-w', position: [-5.5, 0, 0], size: [2.8, 2.8, 5], color: '#b45309', language: 'pavilion', fromPhase: 'semi', trace: 'repair/network lab blocks' },
     { kind: 'covered_walk', id: 'gh-breeze', position: [0, 0, 3.8], size: [6, 2, 1.4], fromPhase: 'pilot', trace: 'covered breezeways' },
     { kind: 'lab_block', id: 'gh-device', position: [0, 0, 5.2], size: [4.5, 1.3, 2], color: '#a16207', accent: '#fde68a', fromPhase: 'semi', trace: 'device bar facing courtyard' },
     { kind: 'community_hall', id: 'gh-community', position: [4.5, 0, 5], size: [3.2, 1.8, 3], color: '#92400e', fromPhase: 'semi', trace: 'community room opening to event court' },
@@ -77,8 +77,8 @@ export const GHANA_SCENE: CampusSceneDefinition = {
     { kind: 'wayfinding', id: 'gh-way', position: [2.5, 0, 2.5], size: [0.2, 1.2, 0.2], label: 'Courtyard', fromPhase: 'pilot' },
   ),
   programZones: zones(
-    { id: 'gh1', buildingId: 'gh-pav-n', wingId: 'north', programKey: 'FLEXIBLE_CLASSROOM', name: 'Classroom', position: [0, 0.05, -5.5], fromPhase: 'pilot' },
-    { id: 'gh1b', buildingId: 'gh-pav-e', wingId: 'hybrid', programKey: 'HYBRID_LEARNING_RECORDING', name: 'Hybrid / offline resume', position: [5.5, 0.05, 0], fromPhase: 'pilot' },
+    { id: 'gh1', buildingId: 'gh-pav-n', wingId: 'north', programKey: 'FLEXIBLE_CLASSROOM', name: 'Classroom', position: [0, 0.05, -4.4], fromPhase: 'pilot' },
+    { id: 'gh1b', buildingId: 'gh-pav-e', wingId: 'hybrid', programKey: 'HYBRID_LEARNING_RECORDING', name: 'Hybrid / offline resume', position: [5.2, 0.05, 0.4], fromPhase: 'pilot' },
     { id: 'gh1c', buildingId: 'gh-pav-n', wingId: 'present', programKey: 'PRESENTATION_WALL', name: 'Presentation / save', position: [1.5, 0.05, -4.5], fromPhase: 'pilot' },
     { id: 'gh2', buildingId: 'gh-device', wingId: 'court', programKey: 'DEVICE_BAR', name: 'Device bar', position: [0, 0.05, 5.2], fromPhase: 'semi' },
     { id: 'gh2b', buildingId: 'gh-community', wingId: 'community', programKey: 'COMMUNITY_ROOM', name: 'Community / exchange', position: [4.5, 0.05, 5], fromPhase: 'semi' },
@@ -87,13 +87,13 @@ export const GHANA_SCENE: CampusSceneDefinition = {
   ),
   phaseMassing: {
     pilot: {
-      scale: [0.8, 0.7, 0.8],
+      scale: [0.96, 1, 0.96],
       extraModules: [
         { kind: 'temporary_module', id: 'gh-offline-cart', position: [2.2, 0, -3.5], size: [1.3, 1, 1.1], color: '#fde68a', fromPhase: 'pilot', label: 'Offline pack', trace: 'pilot offline lesson cache cart for resume' },
       ],
     },
-    semi: { scale: [0.95, 0.9, 0.95] },
-    full: { scale: [1.08, 1, 1.08] },
+    semi: { scale: [1.02, 1.02, 1.02] },
+    full: { scale: [1.08, 1.06, 1.08] },
   },
 };
 
@@ -110,7 +110,7 @@ export const GUYANA_SCENE: CampusSceneDefinition = {
     { kind: 'water', id: 'gy-water', position: [0, 0, 5.5], size: [22, 0.1, 3.5], fromPhase: 'pilot', trace: 'water/rain-garden edge' },
     { kind: 'landscape', id: 'gy-flood', position: [0, 0, 3.2], size: [18, 0.12, 1.5], color: '#4d7c0f', fromPhase: 'pilot', trace: 'flood-aware landscape demonstration' },
     { kind: 'raised_walk', id: 'gy-spine', position: [0, 0, 0], size: [16, 1.2, 2.2], fromPhase: 'pilot', trace: 'raised linear learning spine' },
-    { kind: 'learning_hall', id: 'gy-hall-a', position: [-5, 1.2, 0], size: [4, 1.8, 3.2], color: '#0e7490', language: 'stilted', fromPhase: 'pilot', trace: 'elevated classroom volume' },
+    { kind: 'learning_hall', id: 'gy-hall-a', position: [-3.2, 1.2, 0.4], size: [4.2, 2.4, 3.2], color: '#0e7490', language: 'stilted', fromPhase: 'pilot', trace: 'elevated classroom volume' },
     { kind: 'bridge', id: 'gy-bridge-a', position: [-2, 0, 0], size: [2.5, 1.2, 1.2], fromPhase: 'semi', trace: 'bridge connectors' },
     { kind: 'lab_block', id: 'gy-climate', position: [1.5, 1.2, 0], size: [3.2, 3.2, 3.2], color: '#155e75', accent: '#67e8f9', fromPhase: 'semi', trace: 'climate + GIS studio signature volume' },
     { kind: 'bridge', id: 'gy-bridge-b', position: [4.5, 0, 0], size: [2.5, 1.2, 1.2], fromPhase: 'semi', trace: 'boardwalk-like circulation' },
@@ -121,7 +121,7 @@ export const GUYANA_SCENE: CampusSceneDefinition = {
     { kind: 'wayfinding', id: 'gy-way', position: [-6, 0, 2.5], size: [0.2, 1.2, 0.2], label: 'River spine', fromPhase: 'pilot' },
   ),
   programZones: zones(
-    { id: 'gy1', buildingId: 'gy-hall-a', wingId: 'spine', programKey: 'FLEXIBLE_CLASSROOM', name: 'Classroom', position: [-5, 1.25, 0], fromPhase: 'pilot' },
+    { id: 'gy1', buildingId: 'gy-hall-a', wingId: 'spine', programKey: 'FLEXIBLE_CLASSROOM', name: 'Classroom', position: [-3.2, 1.25, 0.4], fromPhase: 'pilot' },
     { id: 'gy1b', buildingId: 'gy-hall-a', wingId: 'gis', programKey: 'CLIMATE_GIS_WORKSTATION', name: 'Climate/GIS workstation (pilot)', position: [-3.5, 1.25, 0.8], fromPhase: 'pilot' },
     { id: 'gy1c', buildingId: 'gy-hall-a', wingId: 'present', programKey: 'PRESENTATION_WALL', name: 'Presentation / save', position: [-4, 1.25, -1.2], fromPhase: 'pilot' },
     { id: 'gy2', buildingId: 'gy-climate', wingId: 'tower', programKey: 'CLIMATE_GIS_DATA_STUDIO', name: 'Climate/GIS data studio', position: [1.5, 1.25, 0], fromPhase: 'semi' },
@@ -131,13 +131,13 @@ export const GUYANA_SCENE: CampusSceneDefinition = {
   ),
   phaseMassing: {
     pilot: {
-      scale: [0.75, 0.85, 0.75],
+      scale: [0.9, 1, 0.9],
       extraModules: [
         { kind: 'temporary_module', id: 'gy-gis-cart', position: [-3.5, 1.2, 0.8], size: [1.3, 1, 1.1], color: '#67e8f9', fromPhase: 'pilot', label: 'GIS cart', trace: 'pilot climate/GIS workstation for flood literacy' },
       ],
     },
-    semi: { scale: [0.95, 1, 0.95] },
-    full: { scale: [1.1, 1.15, 1.05] },
+    semi: { scale: [1, 1.06, 1] },
+    full: { scale: [1.1, 1.14, 1.06] },
   },
 };
 
@@ -152,7 +152,7 @@ export const GEELONG_SCENE: CampusSceneDefinition = {
   modules: mods(
     { kind: 'terrain', id: 'ge-terrain', position: [0, 0, 0], size: [22, 0.06, 16], color: '#5a5548' },
     { kind: 'plaza', id: 'ge-yard', position: [0, 0, 0], size: [7, 0.1, 8], fromPhase: 'pilot', trace: 'maker/prototype yard' },
-    { kind: 'workshop_shed', id: 'ge-shed-a', position: [-6, 0, 0], size: [5, 3.2, 10], color: '#6b7280', fromPhase: 'pilot', trace: 'sawtooth workshop roof language' },
+    { kind: 'workshop_shed', id: 'ge-shed-a', position: [-4.6, 0, 0.2], size: [4.6, 4.2, 9], color: '#6b7280', fromPhase: 'pilot', trace: 'sawtooth workshop roof language' },
     { kind: 'workshop_shed', id: 'ge-shed-b', position: [6, 0, 1], size: [5, 2.8, 8], color: '#78716c', fromPhase: 'semi', trace: 'manufacturing/robotics lab shed' },
     { kind: 'solar_canopy', id: 'ge-solar', position: [0, 0, -5], size: [8, 2.8, 4], fromPhase: 'semi', trace: 'clean-energy canopy' },
     { kind: 'gantry', id: 'ge-gantry', position: [0, 0, 4.5], size: [6, 4, 1], fromPhase: 'semi', trace: 'port/logistics gantry reference' },
@@ -162,7 +162,7 @@ export const GEELONG_SCENE: CampusSceneDefinition = {
     { kind: 'wayfinding', id: 'ge-way', position: [2.5, 0, 1.5], size: [0.2, 1.2, 0.2], label: 'Prototype wall', fromPhase: 'pilot' },
   ),
   programZones: zones(
-    { id: 'ge1', buildingId: 'ge-shed-a', wingId: 'workshop', programKey: 'FLEXIBLE_CLASSROOM', name: 'Workshop class', position: [-6, 0.05, -2], fromPhase: 'pilot' },
+    { id: 'ge1', buildingId: 'ge-shed-a', wingId: 'workshop', programKey: 'FLEXIBLE_CLASSROOM', name: 'Workshop class', position: [-4.6, 0.05, -1.4], fromPhase: 'pilot' },
     { id: 'ge1b', buildingId: 'ge-shed-a', wingId: 'prototype', programKey: 'MOBILE_HARDWARE_CART', name: 'Prototype cart (pilot design/build)', position: [1.5, 0.05, 1], fromPhase: 'pilot' },
     { id: 'ge1c', buildingId: 'ge-shed-a', wingId: 'critique', programKey: 'PRESENTATION_WALL', name: 'Critique / presentation', position: [2.5, 0.05, 1.5], fromPhase: 'pilot' },
     { id: 'ge2', buildingId: 'ge-design', wingId: 'studio', programKey: 'DESIGN_BUILD_STUDIO', name: 'Design/build studio', position: [-2, 0.05, -6.5], fromPhase: 'semi' },
@@ -171,13 +171,13 @@ export const GEELONG_SCENE: CampusSceneDefinition = {
   ),
   phaseMassing: {
     pilot: {
-      scale: [0.7, 0.65, 0.7],
+      scale: [0.88, 1, 0.88],
       extraModules: [
         { kind: 'temporary_module', id: 'ge-cart', position: [1.5, 0, 1], size: [1.5, 1, 1.2], color: '#a8a29e', fromPhase: 'pilot', label: 'Design/build cart', trace: 'pilot prototype cart for critique' },
       ],
     },
-    semi: { scale: [0.92, 0.9, 0.92] },
-    full: { scale: [1.08, 1.12, 1.05] },
+    semi: { scale: [0.98, 1.04, 0.98] },
+    full: { scale: [1.08, 1.12, 1.06] },
   },
 };
 
@@ -193,9 +193,9 @@ export const GERMANY_SCENE: CampusSceneDefinition = {
     { kind: 'terrain', id: 'de-terrain', position: [0, 0, 0], size: [22, 0.06, 16], color: '#4a4a48' },
     { kind: 'transit', id: 'de-rail', position: [0, 0, 7], size: [20, 0.1, 1.8], fromPhase: 'pilot', trace: 'rail/transit urban edge' },
     { kind: 'street', id: 'de-lane', position: [0, 0, 4.5], size: [18, 0.08, 1.4], fromPhase: 'pilot', trace: 'logistics/service lane' },
-    { kind: 'learning_hall', id: 'de-h1', position: [-5, 0, 0], size: [4, 2.2, 5], color: '#7c2d12', language: 'brick-grid', fromPhase: 'pilot', trace: 'apprenticeship hall' },
-    { kind: 'learning_hall', id: 'de-h2', position: [0, 0, 0], size: [4, 2.2, 5], color: '#9a3412', language: 'brick-grid', fromPhase: 'semi', trace: 'apprenticeship hall grid' },
-    { kind: 'learning_hall', id: 'de-h3', position: [5, 0, 0], size: [4, 2.2, 5], color: '#7c2d12', language: 'brick-grid', fromPhase: 'full', trace: 'expanded hall grid' },
+    { kind: 'learning_hall', id: 'de-h1', position: [-3.8, 0, 0.8], size: [3.2, 4.8, 4.2], color: '#7c2d12', language: 'brick-grid', fromPhase: 'pilot', trace: 'apprenticeship hall' },
+    { kind: 'learning_hall', id: 'de-h2', position: [0.4, 0, 0], size: [3.6, 4.4, 4.6], color: '#9a3412', language: 'brick-grid', fromPhase: 'semi', trace: 'apprenticeship hall grid' },
+    { kind: 'learning_hall', id: 'de-h3', position: [5, 0, 0], size: [3.6, 4.4, 4.6], color: '#7c2d12', language: 'brick-grid', fromPhase: 'full', trace: 'expanded hall grid' },
     { kind: 'workshop_shed', id: 'de-bay', position: [-5, 0, -5.5], size: [4.5, 3.8, 4], color: '#57534e', fromPhase: 'semi', trace: 'tall service/industrial bay' },
     { kind: 'lab_block', id: 'de-i40', position: [0, 0, -5.5], size: [4, 2, 3.5], color: '#44403c', accent: '#38bdf8', fromPhase: 'semi', trace: 'Industry 4.0 / manufacturing systems lab' },
     { kind: 'gallery_hall', id: 'de-docs', position: [5, 0, -5.5], size: [4, 2.4, 3.5], color: '#78716c', language: 'standards', fromPhase: 'full', trace: 'documentation / standards gallery' },
@@ -204,22 +204,22 @@ export const GERMANY_SCENE: CampusSceneDefinition = {
     { kind: 'wayfinding', id: 'de-way', position: [-2, 0, 3.2], size: [0.2, 1.2, 0.2], label: 'Apprentice path', fromPhase: 'pilot' },
   ),
   programZones: zones(
-    { id: 'de1', buildingId: 'de-h1', wingId: 'grid-a', programKey: 'FLEXIBLE_CLASSROOM', name: 'Hall A', position: [-5, 0.05, 0], fromPhase: 'pilot' },
-    { id: 'de1b', buildingId: 'de-h1', wingId: 'mechatronics', programKey: 'MOBILE_HARDWARE_MECHATRONICS_CART', name: 'Mechatronics cart', position: [-3.5, 0.05, 1.5], fromPhase: 'pilot' },
-    { id: 'de1c', buildingId: 'de-h1', wingId: 'docs', programKey: 'TECHNICAL_DOCUMENTATION_WORKSTATION', name: 'Tech docs workstation', position: [-6.5, 0.05, -1.5], fromPhase: 'pilot' },
+    { id: 'de1', buildingId: 'de-h1', wingId: 'grid-a', programKey: 'FLEXIBLE_CLASSROOM', name: 'Hall A', position: [-3.8, 0.05, 0.8], fromPhase: 'pilot' },
+    { id: 'de1b', buildingId: 'de-h1', wingId: 'mechatronics', programKey: 'MOBILE_HARDWARE_MECHATRONICS_CART', name: 'Mechatronics cart', position: [-3.2, 0.05, 1.6], fromPhase: 'pilot' },
+    { id: 'de1c', buildingId: 'de-h1', wingId: 'docs', programKey: 'TECHNICAL_DOCUMENTATION_WORKSTATION', name: 'Tech docs workstation', position: [-4.5, 0.05, 0.2], fromPhase: 'pilot' },
     { id: 'de2', buildingId: 'de-i40', wingId: 'systems', programKey: 'INDUSTRY40_DIGITAL_TWIN_STUDIO', name: 'I4.0 / twin studio', position: [0, 0.05, -5.5], fromPhase: 'semi' },
     { id: 'de2b', buildingId: 'de-i40', wingId: 'career', programKey: 'CAREER_APPRENTICESHIP_STUDIO', name: 'Apprenticeship portfolio', position: [1.5, 0.05, -4], fromPhase: 'semi' },
     { id: 'de3', buildingId: 'de-docs', wingId: 'docs', programKey: 'TECHNICAL_DOCUMENTATION_QUALITY_REVIEW_ROOM', name: 'Docs gallery', position: [5, 0.05, -5.5], fromPhase: 'full' },
   ),
   phaseMassing: {
     pilot: {
-      scale: [0.78, 0.72, 0.78],
+      scale: [0.94, 1, 0.94],
       extraModules: [
         { kind: 'temporary_module', id: 'de-cart', position: [-3.5, 0, 1.5], size: [1.4, 1, 1.2], color: '#a8a29e', fromPhase: 'pilot', label: 'Mechatronics cart', trace: 'pilot mechatronics cart for build/document' },
       ],
     },
-    semi: { scale: [0.94, 0.95, 0.94] },
-    full: { scale: [1.06, 1.08, 1.06] },
+    semi: { scale: [1.02, 1.05, 1.02] },
+    full: { scale: [1.08, 1.1, 1.08] },
   },
 };
 
@@ -235,7 +235,7 @@ export const GAZA_SCENE: CampusSceneDefinition = {
     { kind: 'terrain', id: 'gz-terrain', position: [0, 0, 0], size: [18, 0.06, 16], color: '#a89070' },
     { kind: 'truth_label', id: 'gz-truth', position: [0, 0, 7.5], size: [5, 0.5, 0.1], label: 'Recovery network twin · no site coordinates', fromPhase: 'pilot', trace: 'truth labels visible' },
     { kind: 'courtyard', id: 'gz-circle', position: [0, 0, 0], size: [5, 0.08, 5], color: '#d6c7a1', fromPhase: 'pilot', trace: 'safe temporary learning circle' },
-    { kind: 'temporary_module', id: 'gz-learn', position: [0, 0, -3.2], size: [3.2, 1.4, 2.4], color: '#e7d7b1', fromPhase: 'pilot', trace: 'offline learning module' },
+    { kind: 'temporary_module', id: 'gz-learn', position: [0, 0, -1.6], size: [3.4, 2.15, 2.4], color: '#e7d7b1', fromPhase: 'pilot', trace: 'offline learning module' },
     { kind: 'temporary_module', id: 'gz-repair', position: [3.8, 0, -1], size: [2.4, 1.2, 2], color: '#d6c7a1', fromPhase: 'pilot', trace: 'device repair bench' },
     { kind: 'solar_canopy', id: 'gz-solar', position: [-3.5, 0, -1], size: [3.5, 2.2, 3], fromPhase: 'pilot', trace: 'solar/power resilience canopy' },
     { kind: 'temporary_module', id: 'gz-store', position: [3.5, 0, 2.5], size: [2.2, 1.3, 2], color: '#a8a29e', fromPhase: 'pilot', trace: 'secure storage module' },
@@ -250,7 +250,7 @@ export const GAZA_SCENE: CampusSceneDefinition = {
   ),
   programZones: zones(
     { id: 'gza1', buildingId: 'gz-circle', wingId: 'circle', programKey: 'SAFE_TEMPORARY_LEARNING_CIRCLE', name: 'Learning circle', position: [0, 0.05, 0], fromPhase: 'pilot' },
-    { id: 'gza1b', buildingId: 'gz-learn', wingId: 'offline', programKey: 'OFFLINE_LEARNING_KIT', name: 'Offline learning kit', position: [0, 0.05, -3.2], fromPhase: 'pilot' },
+    { id: 'gza1b', buildingId: 'gz-learn', wingId: 'offline', programKey: 'OFFLINE_LEARNING_KIT', name: 'Offline learning kit', position: [0, 0.05, -1.6], fromPhase: 'pilot' },
     { id: 'gza2', buildingId: 'gz-repair', wingId: 'repair', programKey: 'MOBILE_DEVICE_REPAIR_KIT', name: 'Repair', position: [3.8, 0.05, -1], fromPhase: 'pilot' },
     { id: 'gza3', buildingId: 'gz-recon', wingId: 'docs', programKey: 'RECONSTRUCTION_DOCUMENTATION_STUDIO', name: 'Docs studio', position: [0, 0.05, 3.8], fromPhase: 'semi' },
     { id: 'gza3b', buildingId: 'gz-quiet', wingId: 'quiet', programKey: 'PSYCHOSOCIAL_DECOMPRESSION_SPACE', name: 'Decompression / withdraw', position: [-3.5, 0.05, 2.5], fromPhase: 'semi' },
@@ -258,14 +258,14 @@ export const GAZA_SCENE: CampusSceneDefinition = {
   ),
   phaseMassing: {
     pilot: {
-      scale: [0.85, 0.8, 0.85],
+      scale: [0.98, 1, 0.98],
       extraModules: [
         { kind: 'temporary_module', id: 'gz-offline-kit', position: [0, 0, -3.2], size: [1.2, 0.9, 1], color: '#e7d7b1', fromPhase: 'pilot', label: 'Offline kit', trace: 'pilot offline learning kit for shared-device resume' },
       ],
     },
-    semi: { scale: [1, 0.95, 1] },
+    semi: { scale: [1.04, 1.02, 1.04] },
     full: {
-      scale: [1.12, 1.05, 1.12],
+      scale: [1.12, 1.06, 1.12],
       extraModules: [
         { kind: 'truth_label', id: 'gz-truth-2', position: [0, 0, -7.5], size: [4, 0.4, 0.1], label: 'FULL = recovery hub representation · not a built campus', fromPhase: 'full' },
       ],
@@ -285,8 +285,8 @@ export const GRAHAM_SCENE: CampusSceneDefinition = {
     { kind: 'terrain', id: 'gl-terrain', position: [0, 0, 0], size: [20, 0.06, 16], color: '#e8eef5' },
     { kind: 'landscape', id: 'gl-ice', position: [0, 0, 5], size: [18, 0.2, 4], color: '#cbd5e1', fromPhase: 'pilot', trace: 'simulated polar terrain' },
     { kind: 'truth_label', id: 'gl-truth', position: [0, 0, 7.2], size: [5, 0.5, 0.1], label: 'Simulation twin · no WAIKE Antarctic ownership', fromPhase: 'pilot', trace: 'truth labels' },
-    { kind: 'polar_module', id: 'gl-ops', position: [0, 0, 0], size: [4, 1.8, 3.5], fromPhase: 'pilot', trace: 'operations / remote lab core' },
-    { kind: 'polar_module', id: 'gl-climate', position: [-4.5, 0, -1], size: [3.2, 1.6, 2.8], fromPhase: 'pilot', trace: 'climate data lab' },
+    { kind: 'polar_module', id: 'gl-ops', position: [0, 0, -0.4], size: [4.2, 2.8, 3.5], fromPhase: 'pilot', trace: 'operations / remote lab core' },
+    { kind: 'polar_module', id: 'gl-climate', position: [-4.2, 0, -0.6], size: [3.2, 2.4, 2.8], fromPhase: 'pilot', trace: 'climate data lab' },
     { kind: 'antenna', id: 'gl-ant', position: [4.5, 0, -2], size: [1.2, 4.5, 1.2], fromPhase: 'pilot', trace: 'NTN/satellite communications' },
     { kind: 'lab_block', id: 'gl-gis', position: [-4, 0, 2.5], size: [3, 1.5, 2.5], color: '#94a3b8', accent: '#67e8f9', fromPhase: 'semi', trace: 'GIS / remote-sensing studio' },
     { kind: 'lab_block', id: 'gl-sensor', position: [4, 0, 2], size: [3, 1.5, 2.5], color: '#64748b', fromPhase: 'semi', trace: 'sensor/hardware bench' },
@@ -297,8 +297,8 @@ export const GRAHAM_SCENE: CampusSceneDefinition = {
     { kind: 'wayfinding', id: 'gl-way', position: [2, 0, 1.5], size: [0.2, 1.2, 0.2], label: 'Twin ops', fromPhase: 'pilot' },
   ),
   programZones: zones(
-    { id: 'gl0', buildingId: 'gl-ops', wingId: 'classroom', programKey: 'FLEXIBLE_VIRTUAL_CLASSROOM', name: 'Virtual classroom', position: [0, 0.05, 0], fromPhase: 'pilot' },
-    { id: 'gl1', buildingId: 'gl-climate', wingId: 'science', programKey: 'DATA_LAB', name: 'Data lab', position: [-4.5, 0.05, -1], fromPhase: 'pilot' },
+    { id: 'gl0', buildingId: 'gl-ops', wingId: 'classroom', programKey: 'FLEXIBLE_VIRTUAL_CLASSROOM', name: 'Virtual classroom', position: [0, 0.05, -0.4], fromPhase: 'pilot' },
+    { id: 'gl1', buildingId: 'gl-climate', wingId: 'science', programKey: 'DATA_LAB', name: 'Data lab', position: [-4.2, 0.05, -0.6], fromPhase: 'pilot' },
     { id: 'gl1b', buildingId: 'gl-ant', wingId: 'satcom', programKey: 'NETWORKING_SATCOM_DEMO_CART', name: 'NTN/satcom cart', position: [3.2, 0.05, -1.5], fromPhase: 'pilot' },
     { id: 'gl2', buildingId: 'gl-gis', wingId: 'sensing', programKey: 'GIS_REMOTE_SENSING_STUDIO', name: 'GIS/RS', position: [-4, 0.05, 2.5], fromPhase: 'semi' },
     { id: 'gl2b', buildingId: 'gl-cyber', wingId: 'edu', programKey: 'PUBLIC_EDUCATION_STUDIO', name: 'Public education studio', position: [0, 0.05, -4], fromPhase: 'semi' },
@@ -306,13 +306,13 @@ export const GRAHAM_SCENE: CampusSceneDefinition = {
   ),
   phaseMassing: {
     pilot: {
-      scale: [0.8, 0.75, 0.8],
+      scale: [0.9, 1, 0.9],
       extraModules: [
         { kind: 'temporary_module', id: 'gl-cart', position: [2.5, 0, 1], size: [1.4, 1, 1.1], color: '#cbd5e1', fromPhase: 'pilot', label: 'Sensor cart', trace: 'mobile sensor cart (remote footprint)' },
         { kind: 'temporary_module', id: 'gl-satcom', position: [3.2, 0, -1.5], size: [1.3, 1, 1.1], color: '#94a3b8', fromPhase: 'pilot', label: 'Satcom cart', trace: 'pilot NTN/satcom demo cart for low-bw exercise' },
       ],
     },
-    semi: { scale: [0.95, 0.95, 0.95] },
+    semi: { scale: [1, 1.04, 1] },
     full: {
       scale: [1.1, 1.1, 1.1],
       extraModules: [

@@ -24,7 +24,7 @@
     "HUMAN_CAMPUS_USABILITY_PASS": false,
     "NEXT_3K_MLV_ACTION": "OWNER_PIXEL_REVIEW_V4_SEVEN_CAMPUSES"
   },
-  "scene_fingerprints_sha256": "24ab51fd3b9891652c99e6e4ba21e043136a99808d4ae461b4752a815c88de61",
+  "scene_fingerprints_sha256": "470c827bbbf95462ac663468ce9349ec46cdfc049946f335d9a63b2ed9c71fb2",
   "architecture_docs_sha256": "9850aa39ed9eb8e61ab35c732417d3d34459b23db6a208d8dfbae8a1fdd5a55c",
   "source_files": [
     "apps/mlv-web/src/three/CampusWorld.tsx",

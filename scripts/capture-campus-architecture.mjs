@@ -72,10 +72,14 @@ try {
   await shot('home-yard', 'boundary-home-yard.png');
   await shot('gallery-lobby', 'boundary-gallery-lobby.png');
   writeFileSync(join(out, 'CAPTURE.json'), JSON.stringify({
-    note: 'Runtime stills. Not a pixel pass and not human art approval.',
+    note: 'Runtime stills. Digitally verified implementation only. Artistic refinement is pending. Not a pixel pass and not human art approval.',
+    digitally_verified_implementation: true,
+    artistic_refinement: 'pending',
     PIXEL_7GC_CAMPUS_PASS: false,
     HUMAN_7GC_SPATIAL_FIDELITY_PASS: false,
     HUMAN_ART_APPROVED: false,
+    RC2_READY: false,
+    V1_0_0_RELEASE_AUTHORIZED: false,
     ...report,
   }, null, 2));
   const fatal = report.errors.filter((message) => !/Failed to fetch/i.test(message));
