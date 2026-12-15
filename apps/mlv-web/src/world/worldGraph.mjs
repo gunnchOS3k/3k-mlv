@@ -7,6 +7,7 @@
  */
 
 import { campusInteriorFor, GHANA_NUBUKE_STUDY } from './campusInteriors.mjs';
+import { functionalWingActions, functionalWingCollisions, functionalWingProps, wingPortalPosition, WING_ARCHITECTURE_CLASS, WING_SPAWN } from './functionalWings.mjs';
 import { galleryInteriorFor, galleryPortalPosition } from './galleryInteriors.mjs';
 import { homeActionPosition, homeInteriorFor, homePortalPosition } from './homeInteriors.mjs';
 
@@ -115,7 +116,7 @@ const CORE_SCENES = [
   { id: 'gallery-mine', worldId: 'GALLERY', kind: 'gallery-wing', title: 'Gallery — My Gallery', identity: 'owner-private gallery workspace', accent: '#1e3a8a', description: 'Private working copies and drafts; publishing is always a separate confirmation.' },
 ];
 
-const CAMPUS_SCENE_KINDS = Object.freeze(['arrival', 'lobby', 'learning', 'research', 'gallery', 'community']);
+const CAMPUS_SCENE_KINDS = Object.freeze(['arrival', 'lobby', 'learning', 'research', 'gallery', 'community', 'wing']);
 const CAMPUS_ZONE_COPY = Object.freeze({
   arrival: ['Arrival / Exterior', 'truthful planning-twin threshold'],
   lobby: ['Civic Hall / Orientation', 'local context, provenance, and accessible wayfinding'],
@@ -123,6 +124,7 @@ const CAMPUS_ZONE_COPY = Object.freeze({
   research: ['Project / Research Lab', 'simulation and prototype research handoff'],
   gallery: ['Culture / Archive', 'source-backed local and partner-reference material'],
   community: ['Showcase / Community', 'explicitly public campus showcase and gathering'],
+  wing: ['Functional rooms', 'separate brief-named rooms on a circulation spine; original planning geometry, not a surveyed building'],
 });
 
 const CAMPUS_SCENES = CAMPUS_SPECS.flatMap((campus) =>
@@ -170,6 +172,7 @@ const EDGES = [
       [lobby, `${campus.slug}-research`, 'Enter Research Lab', 'Return to orientation'],
       [lobby, `${campus.slug}-gallery`, 'Enter Culture / Archive', 'Return to orientation'],
       [lobby, `${campus.slug}-community`, 'Enter Community Showcase', 'Return to orientation'],
+      [lobby, `${campus.slug}-wing`, 'Enter functional rooms', 'Return to orientation'],
     ];
   }),
 ];
@@ -193,25 +196,36 @@ function portalPosition(index, count, outdoor) {
   return [columns[index % columns.length], 0, baseZ + row * rowStep];
 }
 
+function portalRecord(sceneId, edge, index, count, outdoor) {
+  const [from, to, forward, reverse] = edge;
+  const outbound = from === sceneId;
+  const target = outbound ? to : from;
+  return {
+    id: `portal-${safeId(sceneId)}-to-${safeId(target)}`,
+    from: sceneId,
+    to: target,
+    reciprocalId: `portal-${safeId(target)}-to-${safeId(sceneId)}`,
+    label: outbound ? forward : reverse,
+    position: wingPortalPosition(sceneId, target)
+      ?? galleryPortalPosition(sceneId, target)
+      ?? homePortalPosition(sceneId, target)
+      ?? portalPosition(index, count, outdoor),
+    accessPolicy: sceneId.startsWith('home-') ? 'PRIVATE' : 'PUBLIC',
+    worldReturnAnchor: `${sceneId}:${target}`,
+  };
+}
+
 function portalsFor(sceneId) {
   const spec = SCENE_SPECS.find((scene) => scene.id === sceneId);
   const outdoor = ['commons', 'transit', 'home-yard', 'campus-arrival'].includes(spec?.kind);
   const related = EDGES.filter(([from, to]) => from === sceneId || to === sceneId);
-  return related.map(([from, to, forward, reverse], index) => {
-    const outbound = from === sceneId;
-    const target = outbound ? to : from;
-    return {
-      id: `portal-${safeId(sceneId)}-to-${safeId(target)}`,
-      from: sceneId,
-      to: target,
-      reciprocalId: `portal-${safeId(target)}-to-${safeId(sceneId)}`,
-      label: outbound ? forward : reverse,
-      position: galleryPortalPosition(sceneId, target) ?? homePortalPosition(sceneId, target)
-        ?? portalPosition(index, related.length, outdoor),
-      accessPolicy: sceneId.startsWith('home-') ? 'PRIVATE' : 'PUBLIC',
-      worldReturnAnchor: `${sceneId}:${target}`,
-    };
-  });
+  const wingEdge = (edge) => String(edge[0]).endsWith('-wing') || String(edge[1]).endsWith('-wing');
+  const stable = related.filter((edge) => !wingEdge(edge));
+  const wings = related.filter(wingEdge);
+  return [
+    ...stable.map((edge, index) => portalRecord(sceneId, edge, index, stable.length, outdoor)),
+    ...wings.map((edge) => portalRecord(sceneId, edge, 0, 1, outdoor)),
+  ];
 }
 
 function homeYardProps(spec) {
@@ -236,6 +250,7 @@ function homeYardProps(spec) {
 }
 
 function authoredProps(spec) {
+  if (spec.kind === 'campus-wing') return functionalWingProps(spec);
   const outdoor = ['commons', 'transit', 'home-yard', 'campus-arrival'].includes(spec.kind);
   const slugSeed = [...spec.id].reduce((total, char) => total + char.charCodeAt(0), 0);
   const offset = ((slugSeed % 5) - 2) * 0.35;
@@ -276,6 +291,10 @@ function authoredProps(spec) {
       id: `${spec.id}-program-${index}`, kind: 'furniture', position: item.position, size: item.size,
       color: item.color, roughness: 0.7, label: item.label, trace: item.trace,
     })),
+    ...(spec.kind === 'campus-lobby' ? [{
+      id: `${spec.id}-wing-door-sign`, kind: 'wayfinding', position: [0, 1.7, 2.55], size: [1.5, 0.36, 0.06],
+      color: '#f8fafc', emissive: spec.accent, label: 'Functional rooms',
+    }] : []),
   ];
 }
 
@@ -291,6 +310,7 @@ function fixtureCollision(sceneId, item, index) {
 }
 
 function collisionsFor(spec) {
+  if (spec.kind === 'campus-wing') return functionalWingCollisions(spec);
   if (spec.id === 'home-yard') {
     return [
       { id: 'home-yard-house-collision', min: [-2.2, 0, -3.2], max: [2.2, 2.7, -0.9] },
@@ -487,13 +507,14 @@ function buildScene(spec) {
     sceneKind: spec.kind,
     title: spec.title,
     identity: spec.identity,
-    spawn: authoredInterior?.spawn ?? (spec.id === 'gary-learning' ? [0, 0, 3.2] : [0, 0, 5]),
+    spawn: authoredInterior?.spawn ?? (spec.kind === 'campus-wing' ? [...WING_SPAWN] : spec.id === 'gary-learning' ? [0, 0, 3.2] : [0, 0, 5]),
     props: authoredInterior?.props ?? authoredProps(spec),
     collisions: authoredInterior?.collisions ?? collisionsFor(spec),
-    interactables: [...portalActions, ...sceneActions(spec, gallery?.actionPosition)],
+    interactables: [...portalActions, ...sceneActions(spec, gallery?.actionPosition), ...(spec.kind === 'campus-wing' ? functionalWingActions(spec) : [])],
     portals,
     rooms: portals.map((portal) => portal.to),
     truth: truthFor(spec),
+    ...(spec.kind === 'campus-wing' ? { spatialClass: WING_ARCHITECTURE_CLASS, measuredReconstruction: false } : {}),
     ...(spec.campusSlug ? { campusSlug: spec.campusSlug } : {}),
     provenance: [
       spec.source || 'docs/architecture/WORLD_WORKSPACE_ARCHITECTURE.md',

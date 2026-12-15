@@ -27,10 +27,10 @@ function assertRoundTrip(from, to) {
   assert.equal(hasPortal(to, from), true, `${to} -> ${from}`);
 }
 
-test('authoritative full V1 graph has all 55 reachable scenes and no dead target', () => {
+test('authoritative full V1 graph has all 62 reachable scenes and no dead target', () => {
   const report = assertWorldGraph();
-  assert.equal(report.sceneCount, 55);
-  assert.equal(report.reachableCount, 55);
+  assert.equal(report.sceneCount, 62);
+  assert.equal(report.reachableCount, 62);
   assert.deepEqual(new Set(reachableSceneIds()), new Set(V1_REQUIRED_SCENE_IDS));
   assert.deepEqual(validateWorldGraph().errors, []);
 });

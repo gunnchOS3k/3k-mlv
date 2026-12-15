@@ -1,0 +1,352 @@
+{
+  "schema": "mlv_functional_wing_measurements_v1",
+  "prepared_on": "2026-12-15",
+  "architectureClass": "BRIEF_COMPLIANT_ORIGINAL",
+  "measuredReconstruction": false,
+  "catalog": {
+    "rows": 473,
+    "roomLabels": 303,
+    "note": "Catalog rows are not completed rooms."
+  },
+  "sharedZoneInteriors": 35,
+  "enclosedFunctionalRooms": 28,
+  "note": "Original planning geometry from brief phrases. Not surveyed buildings. Gaza is a recovery network with no permanent campus. Graham Land is a polar education twin with no WAIKE Antarctic station. Museum measured plans are absent, so no institution is reconstructed.",
+  "campuses": [
+    {
+      "campus": "gary",
+      "architectureClass": "BRIEF_COMPLIANT_ORIGINAL",
+      "measuredReconstruction": false,
+      "circulationTrace": "arcade connector",
+      "truthSign": "",
+      "clearHeightM": 2.55,
+      "doorWidthM": 1.35,
+      "corridorClearWidthM": 3.38,
+      "rooms": [
+        {
+          "id": "repair-bay",
+          "label": "Repair bay",
+          "trace": "repair bay",
+          "slot": "nw",
+          "widthM": 3.35,
+          "depthM": 3.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "networking-lab",
+          "label": "Networking lab",
+          "trace": "networking lab",
+          "slot": "ne",
+          "widthM": 3.35,
+          "depthM": 3.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "apprenticeship",
+          "label": "Apprenticeship studio",
+          "trace": "apprenticeship studio",
+          "slot": "sw",
+          "widthM": 3.35,
+          "depthM": 4.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "ai-cloud",
+          "label": "AI and cloud lab wing",
+          "trace": "AI/cloud via lab wing",
+          "slot": "se",
+          "widthM": 3.35,
+          "depthM": 4.6,
+          "clearHeightM": 2.55
+        }
+      ]
+    },
+    {
+      "campus": "ghana",
+      "architectureClass": "BRIEF_COMPLIANT_ORIGINAL",
+      "measuredReconstruction": false,
+      "circulationTrace": "covered breezeways",
+      "truthSign": "",
+      "clearHeightM": 2.55,
+      "doorWidthM": 1.35,
+      "corridorClearWidthM": 3.38,
+      "rooms": [
+        {
+          "id": "device-bar",
+          "label": "Device bar",
+          "trace": "device bar",
+          "slot": "nw",
+          "widthM": 3.35,
+          "depthM": 3.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "repair-network",
+          "label": "Repair and network lab",
+          "trace": "repair/network labs",
+          "slot": "ne",
+          "widthM": 3.35,
+          "depthM": 3.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "mentor",
+          "label": "Mentor workspace",
+          "trace": "mentor workspace",
+          "slot": "sw",
+          "widthM": 3.35,
+          "depthM": 4.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "recording",
+          "label": "Hybrid recording studio",
+          "trace": "hybrid recording studio",
+          "slot": "se",
+          "widthM": 3.35,
+          "depthM": 4.6,
+          "clearHeightM": 2.55
+        }
+      ]
+    },
+    {
+      "campus": "guyana",
+      "architectureClass": "BRIEF_COMPLIANT_ORIGINAL",
+      "measuredReconstruction": false,
+      "circulationTrace": "bridge connectors",
+      "truthSign": "",
+      "clearHeightM": 2.55,
+      "doorWidthM": 1.35,
+      "corridorClearWidthM": 3.38,
+      "rooms": [
+        {
+          "id": "climate-gis",
+          "label": "Climate and GIS studio",
+          "trace": "climate + GIS studio",
+          "slot": "nw",
+          "widthM": 3.35,
+          "depthM": 3.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "energy",
+          "label": "Energy and logistics studio",
+          "trace": "energy/logistics studio",
+          "slot": "ne",
+          "widthM": 3.35,
+          "depthM": 3.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "hardware",
+          "label": "Hardware and network lab",
+          "trace": "hardware/network labs",
+          "slot": "sw",
+          "widthM": 3.35,
+          "depthM": 4.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "dashboard",
+          "label": "Public dashboard",
+          "trace": "public dashboard",
+          "slot": "se",
+          "widthM": 3.35,
+          "depthM": 4.6,
+          "clearHeightM": 2.55
+        }
+      ]
+    },
+    {
+      "campus": "geelong",
+      "architectureClass": "BRIEF_COMPLIANT_ORIGINAL",
+      "measuredReconstruction": false,
+      "circulationTrace": "yard between sheds",
+      "truthSign": "",
+      "clearHeightM": 2.55,
+      "doorWidthM": 1.35,
+      "corridorClearWidthM": 3.38,
+      "rooms": [
+        {
+          "id": "design-build",
+          "label": "Design and build studio",
+          "trace": "design/build studio",
+          "slot": "nw",
+          "widthM": 3.35,
+          "depthM": 3.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "manufacturing",
+          "label": "Manufacturing shed",
+          "trace": "manufacturing shed",
+          "slot": "ne",
+          "widthM": 3.35,
+          "depthM": 3.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "health",
+          "label": "Health-tech lab",
+          "trace": "health-tech lab",
+          "slot": "sw",
+          "widthM": 3.35,
+          "depthM": 4.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "briefing",
+          "label": "Industry briefing",
+          "trace": "industry briefing/showcase",
+          "slot": "se",
+          "widthM": 3.35,
+          "depthM": 4.6,
+          "clearHeightM": 2.55
+        }
+      ]
+    },
+    {
+      "campus": "germany",
+      "architectureClass": "BRIEF_COMPLIANT_ORIGINAL",
+      "measuredReconstruction": false,
+      "circulationTrace": "disciplined grid aisles",
+      "truthSign": "",
+      "clearHeightM": 2.55,
+      "doorWidthM": 1.35,
+      "corridorClearWidthM": 3.38,
+      "rooms": [
+        {
+          "id": "twin-lab",
+          "label": "Industry 4.0 twin lab",
+          "trace": "Industry 4.0 twin lab",
+          "slot": "nw",
+          "widthM": 3.35,
+          "depthM": 3.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "mechatronics",
+          "label": "Mechatronics bay",
+          "trace": "mechatronics bay",
+          "slot": "ne",
+          "widthM": 3.35,
+          "depthM": 3.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "cyber",
+          "label": "Cyber and industrial network lab",
+          "trace": "cyber/industrial network lab",
+          "slot": "sw",
+          "widthM": 3.35,
+          "depthM": 4.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "documentation",
+          "label": "Documentation gallery",
+          "trace": "documentation gallery",
+          "slot": "se",
+          "widthM": 3.35,
+          "depthM": 4.6,
+          "clearHeightM": 2.55
+        }
+      ]
+    },
+    {
+      "campus": "gaza",
+      "architectureClass": "BRIEF_COMPLIANT_ORIGINAL",
+      "measuredReconstruction": false,
+      "circulationTrace": "module network links",
+      "truthSign": "Recovery network. Not a permanent campus.",
+      "clearHeightM": 2.55,
+      "doorWidthM": 1.35,
+      "corridorClearWidthM": 3.38,
+      "rooms": [
+        {
+          "id": "offline",
+          "label": "Offline learning module",
+          "trace": "offline learning module",
+          "slot": "nw",
+          "widthM": 3.35,
+          "depthM": 3.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "repair",
+          "label": "Repair bench",
+          "trace": "repair bench",
+          "slot": "ne",
+          "widthM": 3.35,
+          "depthM": 3.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "documentation",
+          "label": "Reconstruction documentation studio",
+          "trace": "reconstruction documentation studio",
+          "slot": "sw",
+          "widthM": 3.35,
+          "depthM": 4.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "quiet",
+          "label": "Psychosocial quiet space",
+          "trace": "psychosocial quiet space",
+          "slot": "se",
+          "widthM": 3.35,
+          "depthM": 4.6,
+          "clearHeightM": 2.55
+        }
+      ]
+    },
+    {
+      "campus": "graham-land",
+      "architectureClass": "BRIEF_COMPLIANT_ORIGINAL",
+      "measuredReconstruction": false,
+      "circulationTrace": "modular connectors",
+      "truthSign": "Polar education twin. Not a WAIKE Antarctic station.",
+      "clearHeightM": 2.55,
+      "doorWidthM": 1.35,
+      "corridorClearWidthM": 3.38,
+      "rooms": [
+        {
+          "id": "climate",
+          "label": "Climate data lab",
+          "trace": "climate data lab",
+          "slot": "nw",
+          "widthM": 3.35,
+          "depthM": 3.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "gis",
+          "label": "GIS and remote-sensing studio",
+          "trace": "GIS/RS studio",
+          "slot": "ne",
+          "widthM": 3.35,
+          "depthM": 3.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "satcom",
+          "label": "NTN and satcom",
+          "trace": "NTN/satcom",
+          "slot": "sw",
+          "widthM": 3.35,
+          "depthM": 4.6,
+          "clearHeightM": 2.55
+        },
+        {
+          "id": "cyber",
+          "label": "Cyber and research-data lab",
+          "trace": "cyber/research-data lab",
+          "slot": "se",
+          "widthM": 3.35,
+          "depthM": 4.6,
+          "clearHeightM": 2.55
+        }
+      ]
+    }
+  ]
+}

@@ -37,7 +37,8 @@ export type CampusSceneKind =
   | 'learning'
   | 'research'
   | 'gallery'
-  | 'community';
+  | 'community'
+  | 'wing';
 
 export type HomeSceneId =
   | 'home-yard'
