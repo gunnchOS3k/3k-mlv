@@ -3,8 +3,8 @@
   <rect width="100%" height="100%" fill="#11181f"/>
   <text x="16" y="22" fill="#f4f1ea" font-family="system-ui,sans-serif" font-size="14">graham-land entry / approach</text>
   <text x="16" y="388" fill="#c5bba8" font-family="system-ui,sans-serif" font-size="11">Schematic from authored scene coordinates. Not a Pixel capture. Not surveyed architecture.</text>
-  <rect x="16.0" y="22.4" width="463.2" height="102.9" fill="#4d7c0f" stroke="#111" stroke-width="1"><title>landscape gl-ice</title></rect>
-<rect x="196.1" y="381.4" width="102.9" height="4.0" fill="#7f1d1d" stroke="#111" stroke-width="1"><title>truth_label gl-truth-2</title></rect>
-<rect x="183.3" y="16.0" width="128.7" height="4.0" fill="#7f1d1d" stroke="#111" stroke-width="1"><title>truth_label gl-truth</title></rect>
-<rect x="296.5" y="161.4" width="5.1" height="5.1" fill="#a8a29e" stroke="#111" stroke-width="1"><title>wayfinding gl-way</title></rect>
+  <rect x="16.0" y="16.0" width="471.5" height="104.8" fill="#4d7c0f" stroke="#111" stroke-width="1"><title>landscape gl-ice</title></rect>
+<rect x="199.3" y="381.4" width="104.8" height="4.0" fill="#7f1d1d" stroke="#111" stroke-width="1"><title>truth_label gl-truth-2</title></rect>
+<rect x="301.5" y="157.4" width="5.2" height="5.2" fill="#a8a29e" stroke="#111" stroke-width="1"><title>wayfinding gl-way</title></rect>
+<rect x="393.2" y="134.9" width="41.9" height="4.0" fill="#7f1d1d" stroke="#111" stroke-width="1"><title>truth_label gl-truth</title></rect>
 </svg>

@@ -209,8 +209,7 @@ body {
   font-size: 0.85rem;
 }
 
-.mlv-status,
-.mlv-offline {
+.mlv-status {
   position: absolute;
   left: 1rem;
   z-index: 4;
@@ -220,7 +219,51 @@ body {
 }
 
 .mlv-status { top: 4.6rem; }
-.mlv-offline { bottom: 1rem; }
+
+.mlv-connectivity {
+  position: absolute;
+  top: 4.55rem;
+  right: 0.75rem;
+  z-index: 6;
+  width: max-content;
+  max-width: 18rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(12, 10, 9, 0.82);
+  color: #f4f1ea;
+  font-size: 0.8rem;
+}
+
+.mlv-connectivity summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 32px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.mlv-connectivity summary::-webkit-details-marker { display: none; }
+
+.mlv-connectivity__dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #fbbf24;
+}
+
+.mlv-connectivity__dot[data-state="online"] { background: #4ade80; }
+
+.mlv-connectivity[open] {
+  width: min(18rem, calc(100% - 1.5rem));
+  border-radius: 10px;
+  padding: 0.35rem 0.6rem 0.55rem;
+}
+
+.mlv-connectivity p {
+  margin: 0.35rem 0 0;
+  line-height: 1.35;
+}
 
 .mlv-offline--dock {
   top: 4.4rem;

@@ -18,6 +18,8 @@ const plans = {
       ['low-table', 'furniture', [-2.65, 0.24, 0.65], [1.4, 0.48, 0.58], '#a67a51', 'Living room table'],
       ['bookcase', 'fixture', [3.85, 0.98, -4.78], [2.2, 1.96, 0.48], '#79543b', 'Bookshelves'],
       ['shoe-bench', 'furniture', [3.05, 0.25, 3.1], [1.85, 0.5, 0.65], '#aa7954', 'Entry bench'],
+      ['garden-window', 'window', [-5.7, 1.65, 1.4], [0.08, 1.15, 1.6], '#9fd6d2', 'Living room window'],
+      ['floor-lamp', 'wayfinding', [-1.15, 0.8, 2.7], [0.22, 1.55, 0.42], '#f5e6c8', 'Reading lamp'],
       ['rug', 'ground', [-2.85, 0.008, 1.3], [3.4, 0.016, 3.1], '#977662'],
     ],
   },

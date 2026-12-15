@@ -14,6 +14,7 @@ import type { PadAxes } from './GamepadControls';
 import InteractionPrompt from './InteractionPrompt';
 import { shouldAcceptActivation, trackWorldMovementKey, worldKeyboardAllowed } from './interactionFocus.mjs';
 import MobileControls from './MobileControls';
+import CampusFootprint from './CampusFootprint';
 import SceneMinimap from './SceneMinimap';
 import ThirdPersonCamera from './ThirdPersonCamera';
 import TransitionManager from './TransitionManager';
@@ -97,7 +98,7 @@ export default function WorldRuntime({
   const [mode, setMode] = useState<WorldMode>('WORLD');
   const [pos, setPos] = useState<[number, number, number]>(worldDef.spawn);
   const [facing, setFacing] = useState(Math.PI);
-  const [pitch, setPitch] = useState(0.35);
+  const [pitch, setPitch] = useState(0.46);
   const [move, setMove] = useState({ x: 0, y: 0 });
   const [look, setLook] = useState({ x: 0, y: 0 });
   const [seated, setSeated] = useState(false);
@@ -467,10 +468,11 @@ export default function WorldRuntime({
                 movementKeys={movementKeys}
                 inputSuspended={inputSuspended}
               />
-              <ThirdPersonCamera target={pos} yaw={facing} pitch={pitch} collisions={worldDef.collisions} reducedMotion={reducedMotion} />
+              <ThirdPersonCamera target={pos} yaw={facing} pitch={pitch} distance={6.4} collisions={worldDef.collisions} reducedMotion={reducedMotion} />
             </Suspense>
           </Canvas>
           {!massing && <SceneMinimap def={worldDef} position={pos} facing={facing} variant="inset" />}
+          {massing && worldDef.campusSlug && <CampusFootprint slug={worldDef.campusSlug} position={pos} />}
           <MobileControls
             onMove={(x, y) => { if (!inputSuspended) setMove({ x, y }); }}
             onLook={(x, y) => { if (!inputSuspended) setLook({ x, y }); }}

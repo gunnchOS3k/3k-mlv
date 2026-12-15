@@ -233,7 +233,7 @@ export const GAZA_SCENE: CampusSceneDefinition = {
   groundColor: '#a89070',
   modules: mods(
     { kind: 'terrain', id: 'gz-terrain', position: [0, 0, 0], size: [18, 0.06, 16], color: '#a89070' },
-    { kind: 'truth_label', id: 'gz-truth', position: [0, 0, 7.5], size: [5, 0.5, 0.1], label: 'Recovery network twin · no site coordinates', fromPhase: 'pilot', trace: 'truth labels visible' },
+    { kind: 'truth_label', id: 'gz-truth', position: [6.2, 0, 2.4], size: [1.6, 1.5, 0.12], label: 'Recovery network twin · no site coordinates', fromPhase: 'pilot', trace: 'truth labels visible' },
     { kind: 'courtyard', id: 'gz-circle', position: [0, 0, 0], size: [5, 0.08, 5], color: '#d6c7a1', fromPhase: 'pilot', trace: 'safe temporary learning circle' },
     { kind: 'temporary_module', id: 'gz-learn', position: [0, 0, -1.6], size: [3.4, 2.15, 2.4], color: '#e7d7b1', fromPhase: 'pilot', trace: 'offline learning module' },
     { kind: 'temporary_module', id: 'gz-repair', position: [3.8, 0, -1], size: [2.4, 1.2, 2], color: '#d6c7a1', fromPhase: 'pilot', trace: 'device repair bench' },
@@ -284,7 +284,7 @@ export const GRAHAM_SCENE: CampusSceneDefinition = {
   modules: mods(
     { kind: 'terrain', id: 'gl-terrain', position: [0, 0, 0], size: [20, 0.06, 16], color: '#e8eef5' },
     { kind: 'landscape', id: 'gl-ice', position: [0, 0, 5], size: [18, 0.2, 4], color: '#cbd5e1', fromPhase: 'pilot', trace: 'simulated polar terrain' },
-    { kind: 'truth_label', id: 'gl-truth', position: [0, 0, 7.2], size: [5, 0.5, 0.1], label: 'Simulation twin · no WAIKE Antarctic ownership', fromPhase: 'pilot', trace: 'truth labels' },
+    { kind: 'truth_label', id: 'gl-truth', position: [6.2, 0, 2.4], size: [1.6, 1.5, 0.12], label: 'Simulation twin · no WAIKE Antarctic ownership', fromPhase: 'pilot', trace: 'truth labels' },
     { kind: 'polar_module', id: 'gl-ops', position: [0, 0, -0.4], size: [4.2, 2.8, 3.5], fromPhase: 'pilot', trace: 'operations / remote lab core' },
     { kind: 'polar_module', id: 'gl-climate', position: [-4.2, 0, -0.6], size: [3.2, 2.4, 2.8], fromPhase: 'pilot', trace: 'climate data lab' },
     { kind: 'antenna', id: 'gl-ant', position: [4.5, 0, -2], size: [1.2, 4.5, 1.2], fromPhase: 'pilot', trace: 'NTN/satellite communications' },

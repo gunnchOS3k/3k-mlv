@@ -214,10 +214,32 @@ function portalsFor(sceneId) {
   });
 }
 
+function homeYardProps(spec) {
+  return [
+    { id: 'home-yard-ground', kind: 'ground', position: [0, -0.08, 0], size: [18, 0.16, 18], color: '#3d6b3a', roughness: 1 },
+    { id: 'home-yard-path', kind: 'ground', position: [0, 0.03, 2.15], size: [1.55, 0.05, 6.4], color: '#d6d3d1', roughness: 0.95 },
+    { id: 'home-yard-house', kind: 'landmark', position: [0, 1.28, -2.05], size: [4.4, 2.55, 2.3], color: '#d7c4a8', roughness: 0.84 },
+    { id: 'home-yard-roof', kind: 'canopy', shape: 'gable', position: [0, 3.05, -2.05], size: [3.3, 1.05, 3.3], color: '#6b3f24', rotationY: Math.PI / 4, roughness: 0.72 },
+    { id: 'home-yard-porch', kind: 'canopy', position: [0, 2.35, -0.55], size: [3.3, 0.1, 1.2], color: '#8a5a32', roughness: 0.75 },
+    { id: 'home-yard-porch-post-l', kind: 'column', position: [-1.4, 1.15, -0.12], size: [0.14, 2.3, 0.14], color: '#5c4033' },
+    { id: 'home-yard-porch-post-r', kind: 'column', position: [1.4, 1.15, -0.12], size: [0.14, 2.3, 0.14], color: '#5c4033' },
+    { id: 'home-yard-door', kind: 'fixture', position: [0, 1.05, -0.88], size: [0.86, 2.05, 0.08], color: '#6b2d1a', label: 'Living room door' },
+    { id: 'home-yard-window-l', kind: 'window', position: [-1.35, 1.55, -0.9], size: [0.8, 0.85, 0.06], color: '#9fd6d2' },
+    { id: 'home-yard-window-r', kind: 'window', position: [1.35, 1.55, -0.9], size: [0.8, 0.85, 0.06], color: '#9fd6d2' },
+    { id: 'home-yard-sill', kind: 'fixture', position: [0, 0.22, -0.7], size: [2.2, 0.12, 0.35], color: '#c4b5a0' },
+    { id: 'home-yard-mailbox', kind: 'fixture', position: [3.2, 0.65, 1.85], size: [0.36, 1.15, 0.32], color: '#1e3a5f', label: 'Mailbox' },
+    { id: 'home-yard-sign', kind: 'wayfinding', position: [-3.5, 1.15, 1.7], size: [1.2, 0.55, 0.08], color: '#f8fafc', emissive: spec.accent, label: 'My Home' },
+    { id: 'home-yard-plant-a', kind: 'planting', shape: 'cylinder', position: [-3.15, 0.5, -0.2], size: [0.7, 1.05, 0.7], color: '#166534' },
+    { id: 'home-yard-plant-b', kind: 'planting', shape: 'cylinder', position: [3.35, 0.75, -1.4], size: [0.95, 1.5, 0.95], color: '#14532d' },
+    { id: 'home-yard-hedge', kind: 'planting', position: [6.2, 0.4, 1.2], size: [0.45, 0.8, 5.5], color: '#1f6b3a' },
+  ];
+}
+
 function authoredProps(spec) {
   const outdoor = ['commons', 'transit', 'home-yard', 'campus-arrival'].includes(spec.kind);
   const slugSeed = [...spec.id].reduce((total, char) => total + char.charCodeAt(0), 0);
   const offset = ((slugSeed % 5) - 2) * 0.35;
+  if (spec.id === 'home-yard') return homeYardProps(spec);
   if (outdoor) {
     return [
       { id: `${spec.id}-ground`, kind: 'ground', position: [0, -0.08, 0], size: [18, 0.16, 18], color: spec.kind === 'transit' ? '#334155' : '#4d7c0f', roughness: 1 },
@@ -229,6 +251,7 @@ function authoredProps(spec) {
     ];
   }
   const interior = interiorFor(spec);
+  const campusRoom = typeof spec.kind === 'string' && spec.kind.startsWith('campus-');
   const props = [
     { id: `${spec.id}-floor`, kind: 'ground', position: [0, -0.08, 0], size: [12, 0.16, 12], color: interior?.floor || '#57534e', roughness: 0.92 },
     { id: `${spec.id}-back-wall`, kind: 'wall', position: [0, 1.6, -5.6], size: [12, 3.2, 0.24], color: spec.accent, roughness: 0.85 },
@@ -239,7 +262,7 @@ function authoredProps(spec) {
     { id: `${spec.id}-sign`, kind: 'wayfinding', position: [-3.7, 1.35, -5.4], size: [2.4, 0.8, 0.08], color: '#f8fafc', emissive: spec.accent },
   ];
   if (!interior) return props;
-  const furnished = spec.id === 'gary-learning' || spec.id === 'ghana-gallery'
+  const furnished = campusRoom
     ? props.filter(({ id }) => id !== `${spec.id}-feature` && id !== `${spec.id}-console`)
     : props;
   return [
@@ -268,6 +291,12 @@ function fixtureCollision(sceneId, item, index) {
 }
 
 function collisionsFor(spec) {
+  if (spec.id === 'home-yard') {
+    return [
+      { id: 'home-yard-house-collision', min: [-2.2, 0, -3.2], max: [2.2, 2.7, -0.9] },
+      { id: 'home-yard-mailbox-collision', min: [3.02, 0, 1.69], max: [3.38, 1.23, 2.01] },
+    ];
+  }
   if (['commons', 'transit', 'home-yard', 'campus-arrival'].includes(spec.kind)) {
     return [
       { id: `${spec.id}-landmark-collision`, min: [-2.3, 0, -3.2], max: [2.3, 3.2, -0.8] },

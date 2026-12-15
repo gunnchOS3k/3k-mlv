@@ -70,6 +70,7 @@ try {
     for (const view of views) await shot(`${slug}-${view}`, `${slug}-${view}.png`);
   }
   await shot('home-yard', 'boundary-home-yard.png');
+  await shot('home-living', 'boundary-home-living.png');
   await shot('gallery-lobby', 'boundary-gallery-lobby.png');
   writeFileSync(join(out, 'CAPTURE.json'), JSON.stringify({
     note: 'Runtime stills. Digitally verified implementation only. Artistic refinement is pending. Not a pixel pass and not human art approval.',

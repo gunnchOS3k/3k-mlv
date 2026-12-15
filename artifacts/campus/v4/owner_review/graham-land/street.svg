@@ -3,9 +3,9 @@
   <rect width="100%" height="100%" fill="#87a0b8"/>
   <text x="16" y="22" fill="#111" font-family="system-ui,sans-serif" font-size="14">graham-land street approach</text>
   <text x="16" y="388" fill="#1c1917" font-family="system-ui,sans-serif" font-size="11">Street elevation from module heights. Not a photograph.</text>
-  <rect x="238.9" y="347.8" width="162.2" height="16.2" fill="#7f1d1d" stroke="#111"><title>gl-truth</title></rect>
-<rect x="28.0" y="357.5" width="584.0" height="6.5" fill="#4d7c0f" stroke="#111"><title>gl-ice</title></rect>
+  <rect x="28.0" y="357.5" width="584.0" height="6.5" fill="#4d7c0f" stroke="#111"><title>gl-ice</title></rect>
 <rect x="141.6" y="315.3" width="97.3" height="48.7" fill="#a8a29e" stroke="#111"><title>gl-gis</title></rect>
+<rect x="495.2" y="315.3" width="51.9" height="48.7" fill="#7f1d1d" stroke="#111"><title>gl-truth</title></rect>
 <rect x="401.1" y="315.3" width="97.3" height="48.7" fill="#a8a29e" stroke="#111"><title>gl-sensor</title></rect>
 <rect x="381.6" y="325.1" width="6.5" height="38.9" fill="#a8a29e" stroke="#111"><title>gl-way</title></rect>
 <rect x="378.4" y="331.6" width="45.4" height="32.4" fill="#a8a29e" stroke="#111"><title>gl-cart</title></rect>

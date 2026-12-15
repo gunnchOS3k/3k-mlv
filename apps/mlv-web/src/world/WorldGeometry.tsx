@@ -179,6 +179,150 @@ const LEARNING_BOARD: Record<string, string> = {
   'graham-land': 'Remote classroom · no station',
 };
 
+function LearningOpenings({ slug }: { slug: string }) {
+  if (slug === 'ghana') {
+    return (
+      <group>
+        {[-1.6, 0, 1.6].map((z) => (
+          <Part key={z} args={[0.12, 2.4, 0.12]} position={[-5.55, 1.2, z]} color="#92400e" />
+        ))}
+        <Part args={[0.08, 0.1, 4.2]} position={[-5.55, 2.45, 0]} color="#78350f" />
+      </group>
+    );
+  }
+  if (slug === 'guyana') {
+    return (
+      <group position={[5.74, 1.15, 0.2]} rotation={[0, -Math.PI / 2, 0]}>
+        <WindowBay width={2.4} height={0.7} position={[0, 0, 0]} glass="#67e8f9" />
+      </group>
+    );
+  }
+  if (slug === 'geelong') {
+    return (
+      <group position={[0, 2.55, -5.48]}>
+        <WindowBay width={6.2} height={0.42} position={[0, 0, 0]} glass="#e2e8f0" />
+      </group>
+    );
+  }
+  if (slug === 'germany') {
+    return (
+      <group>
+        {[-1.6, 1.6].map((x) => (
+          <group key={x} position={[x, 1.7, -5.48]}>
+            <WindowBay width={0.7} height={1.7} position={[0, 0, 0]} />
+          </group>
+        ))}
+      </group>
+    );
+  }
+  if (slug === 'gaza') {
+    return (
+      <group position={[0, 2.7, -5.48]}>
+        <WindowBay width={1.1} height={0.28} position={[0, 0, 0]} glass="#fde68a" />
+      </group>
+    );
+  }
+  if (slug === 'graham-land') {
+    return (
+      <group position={[5.74, 1.85, 0]} rotation={[0, -Math.PI / 2, 0]}>
+        <WindowBay width={0.7} height={0.7} position={[0, 0, 0]} glass="#e2e8f0" />
+      </group>
+    );
+  }
+  return (
+    <group>
+      <group position={[0, 2.65, -5.48]}>
+        <WindowBay width={5.4} height={0.36} position={[0, 0, 0]} glass="#dbeafe" />
+      </group>
+      <group position={[-5.74, 1.45, -1.4]} rotation={[0, Math.PI / 2, 0]}>
+        <WindowBay width={1.6} height={0.9} position={[0, 0, 0]} />
+      </group>
+    </group>
+  );
+}
+
+function Hang({ motif, position, width, height }: { motif: ExhibitMotif; position: [number, number, number]; width: number; height: number }) {
+  return <ExhibitFrame motif={motif} width={width} height={height} position={position} />;
+}
+
+/** Gallery hangs are wall exhibits. They do not reuse the learning-room window pair. */
+function GalleryHang({ slug, provenance }: { slug: string; provenance: string }) {
+  const note = (
+    <Text position={[0, 2.72, -5.35]} fontSize={0.07} color="#fef3c7" anchorX="center" maxWidth={6}>
+      {provenance}
+    </Text>
+  );
+  if (slug === 'ghana') {
+    return (
+      <group>
+        {note}
+        <Part args={[4.2, 0.08, 1.6]} position={[0, 2.9, 0]} color="#92400e" />
+        <Hang motif="stripes" position={[-3.2, 1.7, -5.35]} width={1.3} height={1.5} />
+        <Hang motif="chevron" position={[2.4, 1.55, -5.35]} width={1.5} height={1.2} />
+      </group>
+    );
+  }
+  if (slug === 'guyana') {
+    return (
+      <group>
+        {note}
+        <Part args={[3.2, 0.08, 1.4]} position={[0, 0.12, 1.4]} color="#0e7490" />
+        <Hang motif="river" position={[-2.2, 1.6, -5.35]} width={1.6} height={1.1} />
+        <Part args={[2.4, 0.55, 0.08]} position={[3.4, 1.1, -5.35]} color="#a16207" />
+      </group>
+    );
+  }
+  if (slug === 'geelong') {
+    return (
+      <group>
+        {note}
+        <Hang motif="folio" position={[-1.8, 1.7, -5.35]} width={1.2} height={1.4} />
+        <Hang motif="chevron" position={[1.5, 1.85, -5.35]} width={1.1} height={1.6} />
+        <Part args={[0.9, 1.2, 0.35]} position={[3.6, 0.7, -1.6]} color="#f97316" />
+      </group>
+    );
+  }
+  if (slug === 'germany') {
+    return (
+      <group>
+        {note}
+        {[-2.2, -0.6, 1.0, 2.6].map((x) => (
+          <Hang key={x} motif="folio" position={[x, 1.65, -5.35]} width={0.7} height={0.95} />
+        ))}
+      </group>
+    );
+  }
+  if (slug === 'gaza') {
+    return (
+      <group>
+        {note}
+        <Part args={[1.1, 0.7, 0.7]} position={[-3.6, 0.4, 1.2]} color="#d6c7a1" />
+        <Part args={[0.9, 0.45, 0.6]} position={[-3.3, 0.95, 1.35]} color="#c4b08a" />
+        <Hang motif="module" position={[1.8, 1.5, -5.35]} width={1.4} height={1.0} />
+      </group>
+    );
+  }
+  if (slug === 'graham-land') {
+    return (
+      <group>
+        {note}
+        <Part args={[1.8, 0.22, 1.4]} position={[-2.2, 0.16, -1.8]} color="#f8fafc" />
+        <Part args={[0.12, 1.8, 0.12]} position={[-2.2, 1.1, -1.8]} color="#94a3b8" />
+        <Hang motif="ice" position={[2.2, 1.7, -5.35]} width={1.2} height={1.3} />
+      </group>
+    );
+  }
+  return (
+    <group>
+      {note}
+      <Part args={[8.5, 0.08, 0.08]} position={[0, 2.85, -2.2]} color="#44403c" />
+      <Hang motif="chevron" position={[-2.4, 1.7, -5.35]} width={1.5} height={1.35} />
+      <Hang motif="folio" position={[2.2, 1.55, -5.35]} width={1.2} height={1.15} />
+      <Part args={[1.2, 0.7, 0.7]} position={[0, 0.4, -2.5]} color="#d6d3d1" />
+    </group>
+  );
+}
+
 function InteriorFinish({ props }: { props: AuthoredProp[] }) {
   const floor = props.find((prop) => prop.id.endsWith('-floor'));
   if (!floor) return null;
@@ -186,21 +330,12 @@ function InteriorFinish({ props }: { props: AuthoredProp[] }) {
   const gallery = floor.id.includes('-gallery-');
   if (!learning && !gallery) return null;
   const slug = campusSlugFromId(floor.id);
+  if (gallery) return <GalleryHang slug={slug} provenance={exhibitProvenance(floor.id)} />;
   return (
     <group>
       <Part args={[11.4, 0.16, 0.06]} position={[0, 0.12, -5.46]} color="#292524" />
-      <group position={[-5.74, 1.7, -1.1]} rotation={[0, Math.PI / 2, 0]}>
-        <WindowBay width={1.15} height={1.25} position={[0, 0, 0]} />
-      </group>
-      <group position={[5.74, 1.7, 1.5]} rotation={[0, -Math.PI / 2, 0]}>
-        <WindowBay width={1.15} height={1.25} position={[0, 0, 0]} />
-      </group>
-      {learning && <TeachingBoard title={LEARNING_BOARD[slug] || 'Learning room'} />}
-      {gallery && (
-        <Text position={[0, 2.55, -5.4]} fontSize={0.08} color="#fef3c7" anchorX="center" maxWidth={8}>
-          {exhibitProvenance(floor.id)}
-        </Text>
-      )}
+      <LearningOpenings slug={slug} />
+      <TeachingBoard title={LEARNING_BOARD[slug] || 'Learning room'} />
     </group>
   );
 }
@@ -334,6 +469,14 @@ export default function WorldGeometry({ props }: { props: AuthoredProp[] }) {
             </group>
           );
         }
+        if (p.shape === 'gable') {
+          return (
+            <mesh key={p.id} position={p.position} rotation={[0, p.rotationY || 0, 0]}>
+              <coneGeometry args={[Math.max(p.size[0], p.size[2]) / 2, p.size[1], 4]} />
+              <meshStandardMaterial color={p.color} roughness={p.roughness ?? 0.75} />
+            </mesh>
+          );
+        }
         if (p.shape === 'cylinder') {
           return (
             <mesh key={p.id} position={p.position} rotation={[0, p.rotationY || 0, 0]}>
@@ -371,11 +514,10 @@ export default function WorldGeometry({ props }: { props: AuthoredProp[] }) {
           </mesh>
         );
       })}
-      {props.some((prop) => prop.id.includes('-shell-')) && (
+      {props.some((prop) => prop.id.includes('-learning-') && prop.id.includes('-shell-')) && (
         <group>
           <Pendant position={[-1.7, 2.75, -0.2]} />
           <Pendant position={[1.9, 2.7, 0.8]} />
-          <Pendant position={[0.2, 2.85, -2.4]} />
         </group>
       )}
       <InteriorFinish props={props} />

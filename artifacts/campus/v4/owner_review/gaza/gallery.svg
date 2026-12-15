@@ -6,7 +6,6 @@
   <rect x="16.0" y="16.0" width="414.0" height="368.0" fill="#4d7c0f" stroke="#111" stroke-width="1"><title>terrain gz-terrain</title></rect>
 <rect x="165.5" y="142.5" width="115.0" height="115.0" fill="#a8a29e" stroke="#111" stroke-width="1"><title>courtyard gz-circle</title></rect>
 <rect x="177.0" y="371.3" width="92.0" height="4.0" fill="#7f1d1d" stroke="#111" stroke-width="1"><title>truth_label gz-truth-2</title></rect>
-<rect x="165.5" y="26.4" width="115.0" height="4.0" fill="#7f1d1d" stroke="#111" stroke-width="1"><title>truth_label gz-truth</title></rect>
 <rect x="209.2" y="262.1" width="27.6" height="23.0" fill="#a8a29e" stroke="#111" stroke-width="1"><title>temporary_module gz-offline-kit</title></rect>
 <rect x="282.8" y="200.0" width="55.2" height="46.0" fill="#a8a29e" stroke="#111" stroke-width="1"><title>temporary_module gz-repair</title></rect>
 <rect x="114.9" y="117.2" width="55.2" height="50.6" fill="#a8a29e" stroke="#111" stroke-width="1"><title>temporary_module gz-quiet</title></rect>
@@ -14,6 +13,7 @@
 <rect x="278.2" y="119.5" width="50.6" height="46.0" fill="#a8a29e" stroke="#111" stroke-width="1"><title>temporary_module gz-store</title></rect>
 <rect x="71.2" y="171.3" width="50.6" height="57.5" fill="#a8a29e" stroke="#111" stroke-width="1"><title>lab_block gz-teacher</title></rect>
 <rect x="324.2" y="174.7" width="50.6" height="50.6" fill="#a8a29e" stroke="#111" stroke-width="1"><title>operations gz-mentor</title></rect>
+<rect x="347.2" y="143.4" width="36.8" height="4.0" fill="#7f1d1d" stroke="#111" stroke-width="1"><title>truth_label gz-truth</title></rect>
 <rect x="188.5" y="87.3" width="69.0" height="50.6" fill="#a8a29e" stroke="#f6c445" stroke-width="3"><title>media_studio gz-recon</title></rect>
 <rect x="56.3" y="278.2" width="57.5" height="50.6" fill="#a8a29e" stroke="#111" stroke-width="1"><title>temporary_module gz-hub-a</title></rect>
 <rect x="332.3" y="278.2" width="57.5" height="50.6" fill="#a8a29e" stroke="#111" stroke-width="1"><title>temporary_module gz-hub-b</title></rect>

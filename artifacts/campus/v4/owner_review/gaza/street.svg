@@ -3,10 +3,10 @@
   <rect width="100%" height="100%" fill="#87a0b8"/>
   <text x="16" y="22" fill="#111" font-family="system-ui,sans-serif" font-size="14">gaza street approach</text>
   <text x="16" y="388" fill="#1c1917" font-family="system-ui,sans-serif" font-size="11">Street elevation from module heights. Not a photograph.</text>
-  <rect x="219.3" y="343.9" width="201.4" height="20.1" fill="#7f1d1d" stroke="#111"><title>gz-truth</title></rect>
-<rect x="259.6" y="303.6" width="120.8" height="60.4" fill="#a8a29e" stroke="#111"><title>gz-recon</title></rect>
+  <rect x="259.6" y="303.6" width="120.8" height="60.4" fill="#a8a29e" stroke="#111"><title>gz-recon</title></rect>
 <rect x="416.7" y="311.6" width="88.6" height="52.4" fill="#a8a29e" stroke="#111"><title>gz-store</title></rect>
 <rect x="130.7" y="315.7" width="96.7" height="48.3" fill="#a8a29e" stroke="#111"><title>gz-quiet</title></rect>
+<rect x="537.5" y="303.6" width="64.4" height="60.4" fill="#7f1d1d" stroke="#111"><title>gz-truth</title></rect>
 <rect x="388.5" y="315.7" width="8.1" height="48.3" fill="#a8a29e" stroke="#111"><title>gz-way</title></rect>
 <rect x="219.3" y="360.8" width="201.4" height="3.2" fill="#a8a29e" stroke="#111"><title>gz-circle</title></rect>
 <rect x="54.2" y="307.6" width="88.6" height="56.4" fill="#a8a29e" stroke="#111"><title>gz-teacher</title></rect>

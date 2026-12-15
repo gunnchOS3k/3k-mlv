@@ -28,6 +28,13 @@ const interiors = {
     parts: [
       ['orientation-counter', 'fixture', [0, 0.54, -1], [2.8, 1.08, 0.85], '#7c4a33', 'Orientation counter'],
       ['orientation-backboard', 'wayfinding', [0, 1.36, -1.37], [2.5, 0.64, 0.08], '#eeddbd'],
+      ['ceiling', 'canopy', [0, 3.25, -0.4], [11.4, 0.1, 10.6], '#efe6d6'],
+      ['skylight', 'wayfinding', [0, 3.18, -0.6], [2.4, 0.04, 4.2], '#f8fafc'],
+      ['wing-local', 'wayfinding', [-4.75, 2.62, -2], [0.08, 0.62, 1.15], '#c46b2c', 'Local Culture'],
+      ['wing-institution', 'wayfinding', [0, 2.62, -4.55], [1.4, 0.62, 0.08], '#e7e5e4', 'Institutions'],
+      ['wing-exchange', 'wayfinding', [4.75, 2.62, -2], [0.08, 0.62, 1.15], '#3b82c4', '7GC Exchange'],
+      ['wing-public', 'wayfinding', [-4.75, 2.62, 1.95], [0.08, 0.62, 1.15], '#c4a574', 'Public Community'],
+      ['wing-mine', 'wayfinding', [4.75, 2.62, 1.95], [0.08, 0.62, 1.15], '#3d4f73', 'My Gallery'],
       ['east-bench', 'furniture', [2.72, 0.24, 2.85], [1.65, 0.48, 0.62], '#b58257', 'Lobby bench'],
       ['west-bench', 'furniture', [-2.72, 0.24, 2.85], [1.65, 0.48, 0.62], '#b58257'],
       ['circulation', 'ground', [0, 0.008, 0.45], [2.2, 0.016, 10.1], '#655c53'],

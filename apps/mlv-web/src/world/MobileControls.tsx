@@ -59,7 +59,9 @@ export default function MobileControls({ onMove, onLook, onInteract, onBack }: P
           onMove(((t.clientX - r.left) / r.width) * 2 - 1, ((t.clientY - r.top) / r.height) * 2 - 1);
         }}
         onTouchEnd={() => onMove(0, 0)}
-      />
+      >
+        <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 12, pointerEvents: 'none' }}>Move</span>
+      </div>
       <div
         style={{ ...stickBase, right: 120, bottom: 24 }}
         role="slider"
@@ -85,7 +87,9 @@ export default function MobileControls({ onMove, onLook, onInteract, onBack }: P
           onLook(((t.clientX - r.left) / r.width) * 2 - 1, ((t.clientY - r.top) / r.height) * 2 - 1);
         }}
         onTouchEnd={() => onLook(0, 0)}
-      />
+      >
+        <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 12, pointerEvents: 'none' }}>Look</span>
+      </div>
       <button type="button" style={{ ...btn, bottom: 110 }} onClick={onInteract}>INTERACT</button>
       <button type="button" style={{ ...btn, bottom: 24 }} onClick={onBack}>BACK</button>
     </div>

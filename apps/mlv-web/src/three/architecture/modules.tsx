@@ -478,9 +478,9 @@ export function WayfindingMarker({ position, label }: { position: Vec3; label?: 
   return (
     <group position={position}>
       <BoxMesh args={[0.12, 1.4, 0.12]} position={[0, 0.7, 0]} color="#44403c" />
-      <BoxMesh args={[0.7, 0.35, 0.08]} position={[0.25, 1.2, 0]} color="#fef3c7" />
+      <BoxMesh args={[1.25, 0.42, 0.08]} position={[0.55, 1.25, 0]} color="#fef3c7" />
       {label && (
-        <Text position={[0.25, 1.2, 0.06]} fontSize={0.12} color="#1c1917" anchorX="center" maxWidth={0.6}>
+        <Text position={[0.55, 1.25, 0.06]} fontSize={0.1} color="#1c1917" anchorX="center" maxWidth={1.15}>
           {label}
         </Text>
       )}
@@ -488,11 +488,13 @@ export function WayfindingMarker({ position, label }: { position: Vec3; label?: 
   );
 }
 
+/** Side post. The plaque is narrow so it does not cross the arrival path. */
 export function TruthLabel({ position, label }: { position: Vec3; label: string }) {
   return (
     <group position={position}>
-      <BoxMesh args={[Math.max(3.2, label.length * 0.12), 0.55, 0.08]} position={[0, 0.3, 0]} color="#7f1d1d" />
-      <Text position={[0, 0.3, 0.06]} fontSize={0.16} color="#fef2f2" anchorX="center" maxWidth={4.5}>
+      <BoxMesh args={[0.12, 1.45, 0.12]} position={[0, 0.72, 0]} color="#44403c" />
+      <BoxMesh args={[1.55, 0.72, 0.06]} position={[0.78, 1.15, 0]} color="#7f1d1d" />
+      <Text position={[0.78, 1.15, 0.05]} fontSize={0.075} color="#fef2f2" anchorX="center" maxWidth={1.4}>
         {label}
       </Text>
     </group>

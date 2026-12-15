@@ -492,15 +492,21 @@ export default function App() {
         </div>
       </header>
       <p className="mlv-status" role="status">{status}</p>
-      <p className="mlv-offline">
-        {describeOffline({
-          shellReady: true,
-          recentMetadataCached: local.persistenceStatus().metadataPersisted,
-          pinnedBytesAvailable: false,
-          queuedChanges: 0,
-          socialDegraded: !isSupabaseConfigured,
-        })}
-      </p>
+      <details className="mlv-connectivity">
+        <summary>
+          <span className="mlv-connectivity__dot" data-state={isSupabaseConfigured ? 'online' : 'local'} />
+          {isSupabaseConfigured ? 'Online' : 'Local shell'}
+        </summary>
+        <p>
+          {describeOffline({
+            shellReady: true,
+            recentMetadataCached: local.persistenceStatus().metadataPersisted,
+            pinnedBytesAvailable: false,
+            queuedChanges: 0,
+            socialDegraded: !isSupabaseConfigured,
+          })}
+        </p>
+      </details>
       <p className="mlv-kicker">Home theme: {homeTheme} · visible placements: {placements.length}</p>
       <div key={user.id} className={`mlv-stage${route.kind === 'academic' || site === 'CAMPUS' || site === 'GALLERY' ? ' mlv-stage--learning' : ''}`}>
         <Suspense fallback={<p className="mlv-campus">Loading world…</p>}>

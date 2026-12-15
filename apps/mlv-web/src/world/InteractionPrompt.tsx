@@ -48,8 +48,8 @@ export default function InteractionPrompt({
       data-controller-prompt={glyph}
       style={{
         position: 'absolute', left: '50%', bottom: 28, transform: 'translateX(-50%)',
-        background: 'rgba(0,0,0,0.72)', color: '#fff', borderRadius: 8,
-        zIndex: 6, fontSize: 14,
+        background: 'rgba(0,0,0,0.82)', color: '#fff', borderRadius: 8,
+        borderLeft: '4px solid #f6c445', zIndex: 6, fontSize: 14,
       }}
     >
       <p

@@ -48,8 +48,8 @@ export const CAMPUS_INTERIORS = Object.freeze({
         fixture('Transparent lab bay screen', 'transparent lab bays', [0.2, 2.2, 1.6], '#bae6fd'),
       ],
       gallery: [
-        fixture('Showcase gallery plinth', 'showcase gallery', [1, 1.1, 1], '#e7e5e4'),
-        fixture('Industrial memory plate', 'industrial memory landscape plate', [1.4, 0.3, 1.4], '#78350f'),
+        fixture('Showcase gallery plinth', 'showcase gallery', [1.15, 0.95, 1.15], '#e7e5e4', [0, -2.45]),
+        fixture('Industrial memory plate', 'industrial memory landscape plate', [2.2, 0.18, 1.05], '#78350f', [2.6, 1.85]),
       ],
       community: [
         fixture('Community event hall seating', 'community event hall', [1.4, 0.6, 1.6], '#b45309'),
@@ -78,7 +78,7 @@ export const CAMPUS_INTERIORS = Object.freeze({
         fixture('Regional pop-up yard crate', 'regional pop-up yard', [1.2, 1.2, 1.2], '#78716c'),
       ],
       gallery: [
-        fixture('Hybrid recording studio booth', 'hybrid recording studio', [1.4, 2, 1.4], '#7c2d12'),
+        fixture('Hybrid recording studio booth', 'hybrid recording studio', [1.5, 1.7, 1.35], '#7c2d12', [-3.4, -1.7]),
       ],
       community: [
         fixture('Event court edge seating', 'event court edge', [1.4, 0.5, 1.8], '#b45309'),
@@ -108,8 +108,8 @@ export const CAMPUS_INTERIORS = Object.freeze({
         fixture('Hardware / network lab bench', 'hardware/network labs', [1.4, 1, 1.4], '#334155'),
       ],
       gallery: [
-        fixture('Flood-literacy demonstration model', 'flood-aware demonstration landscape', [1.4, 0.6, 1.4], '#4d7c0f'),
-        fixture('Rain-garden plate', 'rain-garden plate', [1.4, 0.2, 1.4], '#65a30d'),
+        fixture('Flood-literacy demonstration model', 'flood-aware demonstration landscape', [2.2, 0.45, 1.35], '#4d7c0f', [0.2, -2.55]),
+        fixture('Rain-garden plate', 'rain-garden plate', [1.6, 0.16, 1.5], '#65a30d', [3.1, 0.9]),
       ],
       community: [
         fixture('Boardwalk-like link bench', 'boardwalk-like links', [1.4, 0.5, 1.8], '#a16207'),
@@ -138,8 +138,8 @@ export const CAMPUS_INTERIORS = Object.freeze({
         fixture('Health-tech lab bench', 'health-tech lab', [1.4, 1, 1.4], '#e2e8f0'),
       ],
       gallery: [
-        fixture('Industry briefing / showcase board', 'industry briefing/showcase', [0.3, 2, 1.8], '#0f172a'),
-        fixture('Gantry reference model (schematic)', 'gantry reference', [1.2, 1.6, 0.6], '#f97316'),
+        fixture('Industry briefing / showcase board', 'industry briefing/showcase', [0.16, 1.7, 2.4], '#0f172a', [-5.55, -1.1]),
+        fixture('Gantry reference model (schematic)', 'gantry reference', [1.5, 1.45, 0.55], '#f97316', [1.6, -2.35]),
       ],
       community: [
         fixture('Maker / prototype yard bench', 'maker/prototype yard', [1.4, 0.6, 1.8], '#a8a29e'),
@@ -171,8 +171,8 @@ export const CAMPUS_INTERIORS = Object.freeze({
         fixture('Cyber / industrial network rack', 'cyber/industrial network lab', [1, 2, 1], '#0f172a'),
       ],
       gallery: [
-        fixture('Documentation gallery case', 'documentation gallery', [1, 1.4, 1.6], '#e7e5e4'),
-        fixture('Standards gallery shelf', 'standards gallery', [0.5, 2, 1.6], '#cbd5e1'),
+        fixture('Documentation gallery case', 'documentation gallery', [1.8, 1.15, 0.7], '#e7e5e4', [-1.6, -2.5]),
+        fixture('Standards gallery shelf', 'standards gallery', [0.42, 1.9, 2.2], '#cbd5e1', [5.35, 0.15]),
       ],
       community: [
         fixture('Logistics / service lane marker', 'logistics/service lane', [1.4, 0.3, 1.8], '#facc15'),
@@ -201,7 +201,7 @@ export const CAMPUS_INTERIORS = Object.freeze({
         fixture('Secure storage module', 'secure storage module', [1.2, 1.6, 1.2], '#3f3f46'),
       ],
       gallery: [
-        fixture('Reconstruction documentation studio desk', 'reconstruction documentation studio', [1.4, 1, 1.6], '#78716c'),
+        fixture('Reconstruction documentation studio desk', 'reconstruction documentation studio', [2.1, 0.92, 0.85], '#78716c', [-1.4, -2.35]),
       ],
       community: [
         fixture('Psychosocial quiet space screen', 'psychosocial quiet space', [0.3, 1.8, 1.8], '#d6d3d1'),
@@ -231,8 +231,8 @@ export const CAMPUS_INTERIORS = Object.freeze({
         fixture('Antenna / sensor mast model', 'antenna/sensor mast', [0.4, 2.4, 0.4], '#94a3b8'),
       ],
       gallery: [
-        fixture('Exhibit studio display', 'exhibit studio', [0.4, 1.8, 1.8], '#e2e8f0'),
-        fixture('Simulated ice / terrain model', 'simulated ice/terrain plate', [1.4, 0.4, 1.4], '#f1f5f9'),
+        fixture('Exhibit studio display', 'exhibit studio', [0.18, 1.7, 2.6], '#e2e8f0', [5.55, -0.8]),
+        fixture('Simulated ice / terrain model', 'simulated ice/terrain plate', [1.7, 0.28, 1.5], '#f1f5f9', [0, -2.55]),
       ],
       community: [
         fixture('Cross-campus ops room wall', 'cross-campus ops room', [0.3, 2, 1.8], '#0f172a'),

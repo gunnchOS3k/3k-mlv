@@ -47,30 +47,28 @@ export default function CampusArchitecture({
           focused={Boolean(focusedProgramKey && z.programKey === focusedProgramKey)}
         />
       ))}
-      <Text position={[0, 4.2, 0]} fontSize={0.32} color="white" anchorX="center" outlineWidth={0.02} outlineColor="#111">
-        {scene.slug.replace('-', ' ').toUpperCase()} · {tierLabel(tier, slug)} · planning twin
-      </Text>
-      <Text position={[0, 3.75, 0]} fontSize={0.13} color="#fde68a" anchorX="center" maxWidth={11}>
-        {scene.truthNote
-          || 'Authored navigable planning twin · not surveyed architecture · not a built-campus claim'}
-      </Text>
-      <Text position={[0, 3.5, 0]} fontSize={0.1} color="#e2e8f0" anchorX="center" maxWidth={12}>
-        Silhouette (schematic): {scene.silhouette}
-      </Text>
-      <Text position={[0, 3.28, 0]} fontSize={0.09} color="#cbd5e1" anchorX="center" maxWidth={12}>
-        Site plan (authored): {scene.sitePlan}
-      </Text>
-      <Text position={[0, 3.08, 0]} fontSize={0.085} color="#fca5a5" anchorX="center" maxWidth={12}>
-        PIXEL_7GC_CAMPUS_PASS=false · HUMAN_7GC_SPATIAL_FIDELITY_PASS=false · not surveyed
-      </Text>
-      <Text position={[0, 2.64, 0]} fontSize={0.075} color="#e7e5e4" anchorX="center" maxWidth={12}>
-        {SOURCE_LINE[slug] || 'Planning interpretation. Exact geometry is not in the brief.'}
-      </Text>
-      {focusLabel && (
-        <Text position={[0, 2.86, 0]} fontSize={0.12} color="#a7f3d0" anchorX="center" maxWidth={10}>
-          Focused program: {focusLabel} (specialty room bind · schematic)
+      <group position={[7.4, 0, 3.6]}>
+        <mesh position={[0, 0.85, 0]}>
+          <boxGeometry args={[0.08, 1.7, 0.08]} />
+          <meshStandardMaterial color="#44403c" />
+        </mesh>
+        <mesh position={[0.85, 1.45, 0]}>
+          <boxGeometry args={[1.7, 0.9, 0.05]} />
+          <meshStandardMaterial color="#1c1917" />
+        </mesh>
+        <Text position={[0.85, 1.72, 0.04]} fontSize={0.09} color="white" anchorX="center" maxWidth={1.55}>
+          {scene.slug.replace('-', ' ').toUpperCase()} · {tierLabel(tier, slug)}
         </Text>
-      )}
+        <Text position={[0.85, 1.38, 0.04]} fontSize={0.045} color="#e7e5e4" anchorX="center" maxWidth={1.55}>
+          {SOURCE_LINE[slug] || 'Planning interpretation. Exact geometry is not in the brief.'}
+          {' '}PIXEL_7GC_CAMPUS_PASS=false · HUMAN_7GC_SPATIAL_FIDELITY_PASS=false
+        </Text>
+        {focusLabel && (
+          <Text position={[0.85, 0.95, 0.04]} fontSize={0.05} color="#a7f3d0" anchorX="center" maxWidth={1.55}>
+            Focused program: {focusLabel}
+          </Text>
+        )}
+      </group>
     </group>
   );
 }
