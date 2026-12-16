@@ -1,0 +1,538 @@
+{
+  "schema": "mlv_functional_wing_measurements_v2",
+  "prepared_on": "2026-12-16",
+  "architectureClass": "BRIEF_COMPLIANT_ORIGINAL",
+  "measuredReconstruction": false,
+  "identicalBoxRejected": true,
+  "supersedes": "FUNCTIONAL_WING_MEASUREMENTS_20261215.json",
+  "catalog": {
+    "rows": 473,
+    "roomLabels": 303,
+    "note": "Catalog rows are not completed rooms. These plans are not that catalog."
+  },
+  "sharedZoneInteriors": 35,
+  "enclosedFunctionalRooms": 31,
+  "note": "Each campus uses its own brief program: different room counts, sizes, heights, capacities, circulation, and vertical access. Original planning geometry. Not surveyed buildings. Institution plaques are citations because in-repo heritage records have no permitted measured geometry. Gaza is a recovery network with no permanent campus. Graham Land is a polar education twin with no WAIKE Antarctic station.",
+  "campuses": [
+    {
+      "campus": "gary",
+      "architectureClass": "BRIEF_COMPLIANT_ORIGINAL",
+      "measuredReconstruction": false,
+      "circulationTrace": "project corridor spine",
+      "circulationKind": "spine-and-stair",
+      "truthSign": "",
+      "floorCount": 2,
+      "verticalAccess": "stair",
+      "corridorClearWidthM": 1.9,
+      "citations": [
+        "IU Northwest Gallery for Contemporary Art / School of the Arts Gallery",
+        "Gary Public Library Indiana Room"
+      ],
+      "rooms": [
+        {
+          "id": "repair-bay",
+          "label": "Repair bay",
+          "trace": "repair bay",
+          "widthM": 4.05,
+          "depthM": 2.5,
+          "clearHeightM": 3.8,
+          "floorIndex": 0,
+          "capacity": 8,
+          "accessibility": "level",
+          "doorWidthM": 1.35,
+          "furnishingRole": "repair bench"
+        },
+        {
+          "id": "networking-lab",
+          "label": "Networking lab",
+          "trace": "networking lab",
+          "widthM": 3.7,
+          "depthM": 2.95,
+          "clearHeightM": 2.7,
+          "floorIndex": 0,
+          "capacity": 6,
+          "accessibility": "level",
+          "doorWidthM": 1.2,
+          "furnishingRole": "rack"
+        },
+        {
+          "id": "apprenticeship",
+          "label": "Apprenticeship studio",
+          "trace": "apprenticeship studio",
+          "widthM": 4,
+          "depthM": 2.4,
+          "clearHeightM": 3.1,
+          "floorIndex": 0,
+          "capacity": 14,
+          "accessibility": "level",
+          "doorWidthM": 1.35,
+          "furnishingRole": "work table"
+        },
+        {
+          "id": "ai-cloud",
+          "label": "AI and cloud lab wing",
+          "trace": "AI/cloud via lab wing",
+          "widthM": 4,
+          "depthM": 3.9,
+          "clearHeightM": 2.9,
+          "floorIndex": 0,
+          "capacity": 10,
+          "accessibility": "level",
+          "doorWidthM": 1.35,
+          "furnishingRole": "lab bench"
+        },
+        {
+          "id": "showcase-gallery",
+          "label": "Showcase gallery",
+          "trace": "showcase gallery",
+          "widthM": 3.65,
+          "depthM": 1.58,
+          "clearHeightM": 4.6,
+          "floorIndex": 1,
+          "capacity": 22,
+          "accessibility": "stair",
+          "doorWidthM": 1.5,
+          "furnishingRole": "hanging rail"
+        }
+      ]
+    },
+    {
+      "campus": "ghana",
+      "architectureClass": "BRIEF_COMPLIANT_ORIGINAL",
+      "measuredReconstruction": false,
+      "circulationTrace": "covered breezeways",
+      "circulationKind": "courtyard-ring",
+      "truthSign": "",
+      "floorCount": 1,
+      "verticalAccess": "level",
+      "corridorClearWidthM": 3.4,
+      "citations": [
+        "National Museum of Ghana",
+        "Nubuke Foundation"
+      ],
+      "rooms": [
+        {
+          "id": "device-bar",
+          "label": "Device bar",
+          "trace": "device bar",
+          "widthM": 3.15,
+          "depthM": 2.2,
+          "clearHeightM": 3.2,
+          "floorIndex": 0,
+          "capacity": 16,
+          "accessibility": "level",
+          "doorWidthM": 1.6,
+          "furnishingRole": "service counter"
+        },
+        {
+          "id": "repair-network",
+          "label": "Repair and network lab",
+          "trace": "repair/network labs",
+          "widthM": 3.25,
+          "depthM": 2.25,
+          "clearHeightM": 2.8,
+          "floorIndex": 0,
+          "capacity": 8,
+          "accessibility": "level",
+          "doorWidthM": 1.35,
+          "furnishingRole": "repair bench"
+        },
+        {
+          "id": "mentor",
+          "label": "Mentor workspace",
+          "trace": "mentor workspace",
+          "widthM": 2.4,
+          "depthM": 3.15,
+          "clearHeightM": 2.6,
+          "floorIndex": 0,
+          "capacity": 4,
+          "accessibility": "level",
+          "doorWidthM": 1.2,
+          "furnishingRole": "mentor desk"
+        },
+        {
+          "id": "recording",
+          "label": "Hybrid recording studio",
+          "trace": "hybrid recording studio",
+          "widthM": 2.8,
+          "depthM": 3.55,
+          "clearHeightM": 3.4,
+          "floorIndex": 0,
+          "capacity": 6,
+          "accessibility": "level",
+          "doorWidthM": 1.35,
+          "furnishingRole": "recording desk"
+        },
+        {
+          "id": "popup-yard",
+          "label": "Regional pop-up yard",
+          "trace": "regional pop-up yard",
+          "widthM": 1.9,
+          "depthM": 2.35,
+          "clearHeightM": 2.45,
+          "floorIndex": 0,
+          "capacity": 10,
+          "accessibility": "level",
+          "doorWidthM": 1.5,
+          "furnishingRole": "stall frame"
+        }
+      ]
+    },
+    {
+      "campus": "guyana",
+      "architectureClass": "BRIEF_COMPLIANT_ORIGINAL",
+      "measuredReconstruction": false,
+      "circulationTrace": "bridge connectors",
+      "circulationKind": "ramp-and-bridge",
+      "truthSign": "",
+      "floorCount": 1,
+      "verticalAccess": "ramp",
+      "corridorClearWidthM": 1.8,
+      "citations": [
+        "Castellani House / National Gallery of Art",
+        "Guyana National Museum"
+      ],
+      "rooms": [
+        {
+          "id": "climate-gis",
+          "label": "Climate and GIS studio",
+          "trace": "climate + GIS studio",
+          "widthM": 4.2,
+          "depthM": 2.2,
+          "clearHeightM": 3.3,
+          "floorIndex": 0,
+          "capacity": 8,
+          "accessibility": "ramp",
+          "doorWidthM": 1.35,
+          "furnishingRole": "map table"
+        },
+        {
+          "id": "energy",
+          "label": "Energy and logistics studio",
+          "trace": "energy/logistics studio",
+          "widthM": 4.3,
+          "depthM": 2.2,
+          "clearHeightM": 3,
+          "floorIndex": 0,
+          "capacity": 7,
+          "accessibility": "ramp",
+          "doorWidthM": 1.35,
+          "furnishingRole": "planning table"
+        },
+        {
+          "id": "hardware",
+          "label": "Hardware and network lab",
+          "trace": "hardware/network labs",
+          "widthM": 3.65,
+          "depthM": 3.75,
+          "clearHeightM": 2.8,
+          "floorIndex": 0,
+          "capacity": 6,
+          "accessibility": "ramp",
+          "doorWidthM": 1.35,
+          "furnishingRole": "rack"
+        },
+        {
+          "id": "dashboard",
+          "label": "Public dashboard",
+          "trace": "public dashboard",
+          "widthM": 4.15,
+          "depthM": 3.8,
+          "clearHeightM": 3.6,
+          "floorIndex": 0,
+          "capacity": 18,
+          "accessibility": "ramp",
+          "doorWidthM": 1.7,
+          "furnishingRole": "dashboard wall"
+        }
+      ]
+    },
+    {
+      "campus": "geelong",
+      "architectureClass": "BRIEF_COMPLIANT_ORIGINAL",
+      "measuredReconstruction": false,
+      "circulationTrace": "yard between sheds",
+      "circulationKind": "detached-sheds",
+      "truthSign": "",
+      "floorCount": 1,
+      "verticalAccess": "level",
+      "corridorClearWidthM": 2.6,
+      "citations": [
+        "National Wool Museum",
+        "Geelong Gallery"
+      ],
+      "rooms": [
+        {
+          "id": "design-build",
+          "label": "Design and build studio",
+          "trace": "design/build studio",
+          "widthM": 3.5,
+          "depthM": 2.2,
+          "clearHeightM": 3.2,
+          "floorIndex": 0,
+          "capacity": 10,
+          "accessibility": "level",
+          "doorWidthM": 1.35,
+          "furnishingRole": "layout table"
+        },
+        {
+          "id": "manufacturing",
+          "label": "Manufacturing shed",
+          "trace": "manufacturing shed",
+          "widthM": 3.8,
+          "depthM": 3.1,
+          "clearHeightM": 4.8,
+          "floorIndex": 0,
+          "capacity": 6,
+          "accessibility": "level",
+          "doorWidthM": 1.8,
+          "furnishingRole": "machine bed"
+        },
+        {
+          "id": "health",
+          "label": "Health-tech lab",
+          "trace": "health-tech lab",
+          "widthM": 2.7,
+          "depthM": 2.9,
+          "clearHeightM": 2.7,
+          "floorIndex": 0,
+          "capacity": 5,
+          "accessibility": "level",
+          "doorWidthM": 1.25,
+          "furnishingRole": "lab bench"
+        },
+        {
+          "id": "briefing",
+          "label": "Industry briefing",
+          "trace": "industry briefing/showcase",
+          "widthM": 3.5,
+          "depthM": 3.3,
+          "clearHeightM": 3.5,
+          "floorIndex": 0,
+          "capacity": 20,
+          "accessibility": "level",
+          "doorWidthM": 1.6,
+          "furnishingRole": "briefing rail"
+        }
+      ]
+    },
+    {
+      "campus": "germany",
+      "architectureClass": "BRIEF_COMPLIANT_ORIGINAL",
+      "measuredReconstruction": false,
+      "circulationTrace": "disciplined grid aisles",
+      "circulationKind": "grid-aisles",
+      "truthSign": "",
+      "floorCount": 1,
+      "verticalAccess": "level",
+      "corridorClearWidthM": 1.7,
+      "citations": [
+        "Ruhr Museum at Zollverein",
+        "Museum Folkwang"
+      ],
+      "rooms": [
+        {
+          "id": "twin-lab",
+          "label": "Industry 4.0 twin lab",
+          "trace": "Industry 4.0 twin lab",
+          "widthM": 4.1,
+          "depthM": 1.75,
+          "clearHeightM": 3.2,
+          "floorIndex": 0,
+          "capacity": 8,
+          "accessibility": "level",
+          "doorWidthM": 1.35,
+          "furnishingRole": "twin console"
+        },
+        {
+          "id": "mechatronics",
+          "label": "Mechatronics bay",
+          "trace": "mechatronics bay",
+          "widthM": 4.2,
+          "depthM": 2,
+          "clearHeightM": 5.1,
+          "floorIndex": 0,
+          "capacity": 4,
+          "accessibility": "level",
+          "doorWidthM": 1.8,
+          "furnishingRole": "gantry bed"
+        },
+        {
+          "id": "cyber",
+          "label": "Cyber and industrial network lab",
+          "trace": "cyber/industrial network lab",
+          "widthM": 3.8,
+          "depthM": 3.6,
+          "clearHeightM": 2.8,
+          "floorIndex": 0,
+          "capacity": 6,
+          "accessibility": "level",
+          "doorWidthM": 1.35,
+          "furnishingRole": "rack"
+        },
+        {
+          "id": "documentation",
+          "label": "Documentation gallery",
+          "trace": "documentation gallery",
+          "widthM": 4.35,
+          "depthM": 3.8,
+          "clearHeightM": 3.4,
+          "floorIndex": 0,
+          "capacity": 12,
+          "accessibility": "level",
+          "doorWidthM": 1.6,
+          "furnishingRole": "document rail"
+        }
+      ]
+    },
+    {
+      "campus": "gaza",
+      "architectureClass": "BRIEF_COMPLIANT_ORIGINAL",
+      "measuredReconstruction": false,
+      "circulationTrace": "module network links",
+      "circulationKind": "detached-modules",
+      "truthSign": "Recovery network. Not a permanent campus.",
+      "floorCount": 1,
+      "verticalAccess": "level",
+      "corridorClearWidthM": 2.4,
+      "citations": [
+        "The Palestinian Museum"
+      ],
+      "rooms": [
+        {
+          "id": "offline",
+          "label": "Offline learning module",
+          "trace": "offline learning module",
+          "widthM": 3.15,
+          "depthM": 1.9,
+          "clearHeightM": 2.5,
+          "floorIndex": 0,
+          "capacity": 12,
+          "accessibility": "level",
+          "doorWidthM": 1.4,
+          "furnishingRole": "learning table"
+        },
+        {
+          "id": "repair",
+          "label": "Repair bench",
+          "trace": "repair bench",
+          "widthM": 3.3,
+          "depthM": 1.9,
+          "clearHeightM": 2.6,
+          "floorIndex": 0,
+          "capacity": 3,
+          "accessibility": "level",
+          "doorWidthM": 1.2,
+          "furnishingRole": "bench"
+        },
+        {
+          "id": "documentation",
+          "label": "Reconstruction documentation studio",
+          "trace": "reconstruction documentation studio",
+          "widthM": 2.9,
+          "depthM": 2.8,
+          "clearHeightM": 2.7,
+          "floorIndex": 0,
+          "capacity": 5,
+          "accessibility": "level",
+          "doorWidthM": 1.35,
+          "furnishingRole": "document table"
+        },
+        {
+          "id": "quiet",
+          "label": "Psychosocial quiet space",
+          "trace": "psychosocial quiet space",
+          "widthM": 2.2,
+          "depthM": 2.05,
+          "clearHeightM": 2.4,
+          "floorIndex": 0,
+          "capacity": 2,
+          "accessibility": "level",
+          "doorWidthM": 1.15,
+          "furnishingRole": "quiet seat"
+        }
+      ]
+    },
+    {
+      "campus": "graham-land",
+      "architectureClass": "BRIEF_COMPLIANT_ORIGINAL",
+      "measuredReconstruction": false,
+      "circulationTrace": "modular connectors",
+      "circulationKind": "compact-cluster",
+      "truthSign": "Polar education twin. Not a WAIKE Antarctic station.",
+      "floorCount": 1,
+      "verticalAccess": "ramp",
+      "corridorClearWidthM": 1.6,
+      "citations": [
+        "Port Lockroy Museum / UK Antarctic Heritage Trust"
+      ],
+      "rooms": [
+        {
+          "id": "climate",
+          "label": "Climate data lab",
+          "trace": "climate data lab",
+          "widthM": 3,
+          "depthM": 2.05,
+          "clearHeightM": 3.2,
+          "floorIndex": 0,
+          "capacity": 4,
+          "accessibility": "ramp",
+          "doorWidthM": 1.35,
+          "furnishingRole": "data desk"
+        },
+        {
+          "id": "gis",
+          "label": "GIS and remote-sensing studio",
+          "trace": "GIS/RS studio",
+          "widthM": 3,
+          "depthM": 2.1,
+          "clearHeightM": 2.4,
+          "floorIndex": 0,
+          "capacity": 4,
+          "accessibility": "ramp",
+          "doorWidthM": 1.35,
+          "furnishingRole": "map table"
+        },
+        {
+          "id": "ops",
+          "label": "Cross-campus ops room",
+          "trace": "cross-campus ops room",
+          "widthM": 2.7,
+          "depthM": 1.7,
+          "clearHeightM": 2.5,
+          "floorIndex": 0,
+          "capacity": 3,
+          "accessibility": "ramp",
+          "doorWidthM": 1.15,
+          "furnishingRole": "ops console"
+        },
+        {
+          "id": "satcom",
+          "label": "NTN and satcom",
+          "trace": "NTN/satcom",
+          "widthM": 2.8,
+          "depthM": 3,
+          "clearHeightM": 2.8,
+          "floorIndex": 0,
+          "capacity": 3,
+          "accessibility": "ramp",
+          "doorWidthM": 1.35,
+          "furnishingRole": "radio rack"
+        },
+        {
+          "id": "cyber",
+          "label": "Cyber and research-data lab",
+          "trace": "cyber/research-data lab",
+          "widthM": 2.9,
+          "depthM": 3.15,
+          "clearHeightM": 2.7,
+          "floorIndex": 0,
+          "capacity": 4,
+          "accessibility": "ramp",
+          "doorWidthM": 1.35,
+          "furnishingRole": "data rack"
+        }
+      ]
+    }
+  ]
+}

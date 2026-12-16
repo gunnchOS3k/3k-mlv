@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CAMPUS_SPECS, WORLD_GRAPH } from '../../apps/mlv-web/src/world/worldGraph.mjs';
-import { WING_ARCHITECTURE_CLASS, WING_INTERIORS, wingMeasurements } from '../../apps/mlv-web/src/world/functionalWings.mjs';
+import { WING_ARCHITECTURE_CLASS, wingMeasurements, wingRoomsOverlap, wingProgram } from '../../apps/mlv-web/src/world/functionalWings.mjs';
 import { resolveMovementXZ } from '../../apps/mlv-web/src/world/CollisionWorld.ts';
 import { nearestInteractable } from '../../apps/mlv-web/src/world/ProximitySystem.ts';
 
@@ -23,20 +23,16 @@ function sourceStrings(slug) {
   return new Set(ARRAY_FIELDS.flatMap((field) => doc[field] || []));
 }
 
-function overlaps(a, b) {
-  return a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
-}
-
 function reachable(scene) {
   const visits = [scene.spawn];
   const seen = new Set();
   const reached = new Set();
-  for (let i = 0; i < visits.length; i += 1) {
+  for (let i = 0; i < visits.length && i < 20000; i += 1) {
     const point = visits[i];
-    const key = [0, 2].map((axis) => Math.round(point[axis] / 0.25)).join(',');
+    const key = [0, 2].map((axis) => Math.round(point[axis] / 0.22)).join(',');
     if (seen.has(key)) continue;
     seen.add(key);
-    if (Math.abs(point[0]) > 5.6 || Math.abs(point[2]) > 5.6) continue;
+    if (Math.abs(point[0]) > 6.4 || Math.abs(point[2]) > 6.2) continue;
     const action = nearestInteractable(point, scene.interactables);
     if (action) reached.add(action.id);
     for (const [dx, dz] of [[0.28, 0], [-0.28, 0], [0, 0.28], [0, -0.28]]) {
@@ -45,6 +41,13 @@ function reachable(scene) {
     }
   }
   return reached;
+}
+
+function signature(measure) {
+  return measure.rooms
+    .map((room) => `${room.widthM}x${room.depthM}x${room.clearHeightM}`)
+    .sort()
+    .join('|');
 }
 
 test('catalog rows stay a catalog and are not counted as built rooms', () => {
@@ -66,27 +69,32 @@ test('catalog rows stay a catalog and are not counted as built rooms', () => {
   walk(manifest);
   assert.equal(rows, 473);
   assert.equal(rooms, 303);
-  assert.equal(CAMPUS_SPECS.length * WING_INTERIORS.length, 28);
-  const recorded = JSON.parse(fs.readFileSync(path.join(ROOT, 'artifacts/campus/v4/FUNCTIONAL_WING_MEASUREMENTS_20261215.json'), 'utf8'));
-  assert.equal(recorded.enclosedFunctionalRooms, 28);
+  const live = CAMPUS_SPECS.map((campus) => wingMeasurements(campus.slug));
+  const enclosed = live.reduce((sum, campus) => sum + campus.rooms.length, 0);
+  assert.ok(enclosed > 28);
+  assert.notEqual(enclosed, 473);
+  assert.notEqual(enclosed, 303);
+  const recorded = JSON.parse(fs.readFileSync(path.join(ROOT, 'artifacts/campus/v4/FUNCTIONAL_WING_MEASUREMENTS_20261216.json'), 'utf8'));
+  assert.equal(recorded.enclosedFunctionalRooms, enclosed);
   assert.equal(recorded.sharedZoneInteriors, 35);
   assert.equal(recorded.measuredReconstruction, false);
-  assert.deepEqual(recorded.campuses.map((campus) => campus.campus), CAMPUS_SPECS.map((campus) => campus.slug));
+  assert.equal(recorded.identicalBoxRejected, true);
+  assert.deepEqual(recorded.campuses, live);
 });
 
-test('each campus wing is four separated brief rooms on a corridor', () => {
-  for (let i = 0; i < WING_INTERIORS.length; i += 1) {
-    for (let j = i + 1; j < WING_INTERIORS.length; j += 1) {
-      assert.equal(overlaps(WING_INTERIORS[i], WING_INTERIORS[j]), false);
-    }
-  }
+test('each campus wing is its own brief program, not one shared box', () => {
   const preservedLobby = ['gary-arrival:-2.8,0,-3.7', 'gary-learning:-1.4,0,-3.7', 'gary-research:0,0,-3.7', 'gary-gallery:1.4,0,-3.7', 'gary-community:2.8,0,-3.7'];
   const lobbyDoors = WORLD_GRAPH['gary-lobby'].portals.filter((portal) => portal.to !== 'gary-wing').map((portal) => `${portal.to}:${portal.position.join(',')}`);
   assert.deepEqual(lobbyDoors, preservedLobby);
 
+  const signatures = new Map();
+  const widths = new Set();
+  const kinds = new Set();
   for (const campus of CAMPUS_SPECS) {
     const scene = WORLD_GRAPH[`${campus.slug}-wing`];
+    const program = wingProgram(campus.slug);
     const allowed = sourceStrings(campus.slug);
+    assert.equal(wingRoomsOverlap(campus.slug), false, campus.slug);
     assert.equal(scene.spatialClass, WING_ARCHITECTURE_CLASS);
     assert.equal(scene.measuredReconstruction, false);
     assert.equal(scene.truth.coordinates, null);
@@ -95,25 +103,66 @@ test('each campus wing is four separated brief rooms on a corridor', () => {
     assert.ok(scene.portals.some((portal) => portal.to === `${campus.slug}-lobby`));
     assert.ok(WORLD_GRAPH[`${campus.slug}-lobby`].portals.some((portal) => portal.to === scene.sceneId));
     const roomProps = scene.props.filter((prop) => prop.id.includes('-room-floor-'));
-    assert.equal(roomProps.length, 4);
+    assert.equal(roomProps.length, program.rooms.length);
     const traces = new Set(roomProps.map((prop) => prop.trace));
-    assert.equal(traces.size, 4);
+    assert.equal(traces.size, program.rooms.length);
     for (const prop of scene.props.filter((prop) => prop.trace)) {
       assert.ok(allowed.has(prop.trace), `${scene.sceneId} ${prop.trace}`);
       assert.equal(prop.architectureClass, WING_ARCHITECTURE_CLASS);
     }
-    const walls = scene.collisions.filter((box) => box.id.includes('-jamb-') || box.id.includes('-divider-') || box.id.includes('-cap-'));
-    assert.ok(walls.length >= 8, `${scene.sceneId} partitions`);
+    const sources = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/gallery/v1/institution_sources.json'), 'utf8'));
+    const cited = sources.sources.filter((source) => source.campus_slug === campus.slug).map((source) => source.institution);
+    const labels = scene.props.filter((prop) => prop.kind === 'citation').map((prop) => prop.label).join('\n');
+    assert.deepEqual(cited, program.citations.map((citation) => citation.institution));
+    for (const name of cited) {
+      assert.match(labels, new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+      assert.match(labels, /Not a measured reconstruction/);
+    }
+    assert.equal(scene.props.some((prop) => prop.measuredReconstruction === true), false);
+    const walls = scene.collisions.filter((box) => box.id.includes('-jamb-') || box.id.endsWith('-north-collision') || box.id.endsWith('-south-collision') || box.id.endsWith('-east-collision') || box.id.endsWith('-west-collision'));
+    assert.ok(walls.length >= program.rooms.length * 3, `${scene.sceneId} partitions`);
     const reached = reachable(scene);
     for (const item of scene.interactables) assert.ok(reached.has(item.id), `${scene.sceneId} reaches ${item.id}`);
     const measure = wingMeasurements(campus.slug);
-    assert.equal(measure.rooms.length, 4);
-    assert.ok(measure.corridorClearWidthM > 2.5);
+    const sign = signature(measure);
+    assert.equal(signatures.has(sign), false, `${campus.slug} repeats ${sign}`);
+    signatures.set(sign, campus.slug);
+    widths.add(measure.corridorClearWidthM);
+    kinds.add(measure.circulationKind);
+    assert.ok(measure.corridorClearWidthM >= 1.5);
+    const boxes = measure.rooms.filter((room) => room.widthM === 3.35 && room.depthM === 3.6 && room.clearHeightM === 2.55);
+    assert.equal(boxes.length, 0, campus.slug);
     for (const room of measure.rooms) {
-      assert.ok(room.widthM > 3 && room.depthM > 3, room.id);
-      assert.equal(room.clearHeightM, 2.55);
+      assert.ok(Math.min(room.widthM, room.depthM) >= 1.5, room.id);
+      assert.ok(Math.max(room.widthM, room.depthM) >= 2.2, room.id);
+      assert.ok(room.widthM * room.depthM >= 4.4, room.id);
+      assert.ok(room.capacity >= 2, room.id);
+      assert.ok(room.doorWidthM >= 1.1, room.id);
+      assert.notEqual(room.clearHeightM, undefined);
     }
   }
+  assert.equal(signatures.size, CAMPUS_SPECS.length);
+  assert.ok(widths.size >= 5);
+  assert.equal(kinds.size, CAMPUS_SPECS.length);
+  const gary = wingMeasurements('gary');
+  const ghana = wingMeasurements('ghana');
+  const guyana = wingMeasurements('guyana');
+  const geelong = wingMeasurements('geelong');
+  const gaza = wingMeasurements('gaza');
+  const graham = wingMeasurements('graham-land');
+  assert.equal(gary.floorCount, 2);
+  assert.equal(gary.rooms.find((room) => room.id === 'showcase-gallery').floorIndex, 1);
+  assert.equal(gary.rooms.find((room) => room.id === 'showcase-gallery').accessibility, 'stair');
+  assert.equal(ghana.floorCount, 1);
+  assert.equal(ghana.verticalAccess, 'level');
+  assert.equal(guyana.verticalAccess, 'ramp');
+  assert.equal(geelong.circulationKind, 'detached-sheds');
+  assert.ok(geelong.rooms.find((room) => room.id === 'manufacturing').clearHeightM > 4.5);
+  assert.equal(gaza.circulationKind, 'detached-modules');
+  assert.ok(gaza.rooms.every((room) => room.accessibility === 'level'));
+  assert.equal(graham.verticalAccess, 'ramp');
+  assert.ok(graham.rooms.find((room) => room.id === 'gis').clearHeightM < 2.5);
+  assert.notEqual(gaza.rooms.find((room) => room.id === 'quiet').capacity, gary.rooms.find((room) => room.id === 'showcase-gallery').capacity);
 });
 
 test('Gaza and Graham Land wings keep their truth limits', () => {
