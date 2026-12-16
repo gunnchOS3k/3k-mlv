@@ -460,6 +460,7 @@ export default function WorldRuntime({
                 facing={facing}
                 onChange={(nextPosition, nextFacing) => { setPos(nextPosition); setFacing(nextFacing); }}
                 collisions={worldDef.collisions}
+                walkSurfaces={worldDef.walkSurfaces}
                 moveInput={move}
                 lookInput={look}
                 pitch={pitch}

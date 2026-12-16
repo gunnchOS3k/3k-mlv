@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CAMPUS_SPECS, WORLD_GRAPH } from '../../apps/mlv-web/src/world/worldGraph.mjs';
 import { WING_ARCHITECTURE_CLASS, wingMeasurements, wingRoomsOverlap, wingProgram } from '../../apps/mlv-web/src/world/functionalWings.mjs';
-import { resolveMovementXZ } from '../../apps/mlv-web/src/world/CollisionWorld.ts';
+import { resolveLocomotion } from '../../apps/mlv-web/src/world/CollisionWorld.ts';
 import { nearestInteractable } from '../../apps/mlv-web/src/world/ProximitySystem.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -24,20 +24,21 @@ function sourceStrings(slug) {
 }
 
 function reachable(scene) {
+  const surfaces = scene.walkSurfaces || [];
   const visits = [scene.spawn];
   const seen = new Set();
   const reached = new Set();
-  for (let i = 0; i < visits.length && i < 20000; i += 1) {
+  for (let i = 0; i < visits.length && i < 60000; i += 1) {
     const point = visits[i];
-    const key = [0, 2].map((axis) => Math.round(point[axis] / 0.22)).join(',');
+    const key = [0, 1, 2].map((axis) => Math.round(point[axis] / (axis === 1 ? 0.16 : 0.34))).join(',');
     if (seen.has(key)) continue;
     seen.add(key);
     if (Math.abs(point[0]) > 6.4 || Math.abs(point[2]) > 6.2) continue;
     const action = nearestInteractable(point, scene.interactables);
     if (action) reached.add(action.id);
-    for (const [dx, dz] of [[0.28, 0], [-0.28, 0], [0, 0.28], [0, -0.28]]) {
-      const next = resolveMovementXZ(point, dx, dz, scene.collisions);
-      if (Math.hypot(next[0] - point[0], next[2] - point[2]) > 0.12) visits.push(next);
+    for (const [dx, dz] of [[0.34, 0], [-0.34, 0], [0, 0.34], [0, -0.34]]) {
+      const next = resolveLocomotion(point, dx, dz, scene.collisions, surfaces);
+      if (Math.hypot(next[0] - point[0], next[1] - point[1], next[2] - point[2]) > 0.08) visits.push(next);
     }
   }
   return reached;

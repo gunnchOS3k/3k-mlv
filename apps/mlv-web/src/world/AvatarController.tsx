@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import CharacterAvatar, { type Look } from './CharacterAvatar';
-import { resolveMovementXZ, type AABB } from './CollisionWorld';
+import { resolveLocomotion, type AABB, type WalkSurface } from './CollisionWorld';
 import { readGamepad } from './GamepadControls';
 import { locomotionDelta, turnYaw } from './cameraRig.mjs';
 
@@ -10,6 +10,7 @@ type Props = {
   facing: number;
   onChange: (pos: [number, number, number], facing: number) => void;
   collisions: AABB[];
+  walkSurfaces?: WalkSurface[];
   moveInput: { x: number; y: number };
   lookInput: { x: number; y: number };
   pitch: number;
@@ -20,7 +21,7 @@ type Props = {
   look: Look; reducedMotion: boolean; gesture: string;
 };
 
-export default function AvatarController({ position, facing, onChange, collisions, moveInput, lookInput, pitch, onPitchChange, seated, movementKeys, inputSuspended, look, reducedMotion, gesture }: Props) {
+export default function AvatarController({ position, facing, onChange, collisions, walkSurfaces = [], moveInput, lookInput, pitch, onPitchChange, seated, movementKeys, inputSuspended, look, reducedMotion, gesture }: Props) {
   const motion = useRef({ moving: false, running: false });
   const waitForNeutralPad = useRef(false);
   useFrame((_, dt) => {
@@ -44,7 +45,7 @@ export default function AvatarController({ position, facing, onChange, collision
     if (pitchDelta !== 0) onPitchChange(Math.max(-0.35, Math.min(0.9, pitch + pitchDelta)));
     const speed = 3.2;
     const [dx, dz] = locomotionDelta(yaw, -my, mx, speed * dt);
-    const next = resolveMovementXZ([position[0], position[1], position[2]], dx, dz, collisions);
+    const next = resolveLocomotion([position[0], position[1], position[2]], dx, dz, collisions, walkSurfaces);
     // Use actual swept displacement. Running changes the gait only.
     motion.current.moving = Math.hypot(next[0]-position[0],next[2]-position[2]) > .0001;
     motion.current.running = keys.has('shift');

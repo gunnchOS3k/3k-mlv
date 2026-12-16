@@ -54,5 +54,7 @@ test('interior back walls block a max-speed frame stride beside the rear wall', 
 
 test('AvatarController uses swept movement shared with the Node suite', () => {
   const avatar = fs.readFileSync(path.join(ROOT, 'apps/mlv-web/src/world/AvatarController.tsx'), 'utf8');
-  assert.match(avatar, /resolveMovementXZ\(\[position\[0\], position\[1\], position\[2\]\], dx, dz, collisions\)/);
+  assert.match(avatar, /resolveLocomotion\(\[position\[0\], position\[1\], position\[2\]\], dx, dz, collisions, walkSurfaces\)/);
+  const solver = fs.readFileSync(path.join(ROOT, 'apps/mlv-web/src/world/CollisionWorld.ts'), 'utf8');
+  assert.match(solver, /const next = resolveMovementXZ\(pos, dx, dz, boxes, radius\);/);
 });

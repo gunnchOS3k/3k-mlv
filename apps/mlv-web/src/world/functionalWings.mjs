@@ -85,7 +85,7 @@ export const FUNCTIONAL_WINGS = Object.freeze({
     verticalAccess: 'ramp',
     floor: '#155e75',
     wall: '#0e7490',
-    exterior: { id: 'raised-spine-deck', color: '#0f766e', size: [2.2, 0.12, 7.2], position: [0, 0.72, -1.1] },
+    exterior: { id: 'raised-spine-deck', color: '#0f766e', size: [2.2, 0.12, 7.2], position: [0, 2.9, -1.1] },
     truthSign: '',
     citations: [
       cite('Castellani House / National Gallery of Art'),
@@ -170,11 +170,11 @@ export const FUNCTIONAL_WINGS = Object.freeze({
     truthSign: 'Polar education twin. Not a WAIKE Antarctic station.',
     citations: [cite('Port Lockroy Museum / UK Antarctic Heritage Trust')],
     rooms: [
-      room({ id: 'climate', label: 'Climate data lab', trace: 'climate data lab', minX: -4.05, maxX: -1.05, minZ: 0.15, maxZ: 2.2, clearHeight: 3.2, capacity: 4, accessibility: 'ramp', doorEdge: 'east', floor: '#334155', furnishing: '#e2e8f0', furnishingRole: 'data desk' }),
-      room({ id: 'gis', label: 'GIS and remote-sensing studio', trace: 'GIS/RS studio', minX: 1.05, maxX: 4.05, minZ: 0.05, maxZ: 2.15, clearHeight: 2.4, capacity: 4, accessibility: 'ramp', doorEdge: 'west', floor: '#1e293b', furnishing: '#38bdf8', furnishingRole: 'map table' }),
-      room({ id: 'ops', label: 'Cross-campus ops room', trace: 'cross-campus ops room', minX: 1.15, maxX: 3.85, minZ: 2.5, maxZ: 4.2, clearHeight: 2.5, capacity: 3, accessibility: 'ramp', doorEdge: 'west', doorWidth: 1.15, floor: '#0f172a', furnishing: '#94a3b8', furnishingRole: 'ops console' }),
-      room({ id: 'satcom', label: 'NTN and satcom', trace: 'NTN/satcom', minX: -3.85, maxX: -1.05, minZ: -3.55, maxZ: -0.55, clearHeight: 2.8, capacity: 3, accessibility: 'ramp', doorEdge: 'east', floor: '#0f172a', furnishing: '#94a3b8', furnishingRole: 'radio rack' }),
-      room({ id: 'cyber', label: 'Cyber and research-data lab', trace: 'cyber/research-data lab', minX: 1.05, maxX: 3.95, minZ: -3.65, maxZ: -0.5, clearHeight: 2.7, capacity: 4, accessibility: 'ramp', doorEdge: 'west', floor: '#1e293b', furnishing: '#67e8f9', furnishingRole: 'data rack' }),
+      room({ id: 'climate', label: 'Climate data lab', trace: 'climate data lab', minX: -4.05, maxX: -1.05, minZ: 0.15, maxZ: 2.2, clearHeight: 3.2, capacity: 4, floorY: 0.46, accessibility: 'ramp', doorEdge: 'east', floor: '#334155', furnishing: '#e2e8f0', furnishingRole: 'data desk' }),
+      room({ id: 'gis', label: 'GIS and remote-sensing studio', trace: 'GIS/RS studio', minX: 1.05, maxX: 4.05, minZ: 0.05, maxZ: 2.15, clearHeight: 2.4, capacity: 4, floorY: 0.46, accessibility: 'ramp', doorEdge: 'west', floor: '#1e293b', furnishing: '#38bdf8', furnishingRole: 'map table' }),
+      room({ id: 'ops', label: 'Cross-campus ops room', trace: 'cross-campus ops room', minX: 1.15, maxX: 3.85, minZ: 2.5, maxZ: 4.2, clearHeight: 2.5, capacity: 3, floorY: 0.46, accessibility: 'ramp', doorEdge: 'west', doorWidth: 1.15, floor: '#0f172a', furnishing: '#94a3b8', furnishingRole: 'ops console' }),
+      room({ id: 'satcom', label: 'NTN and satcom', trace: 'NTN/satcom', minX: -3.85, maxX: -1.05, minZ: -3.55, maxZ: -0.55, clearHeight: 2.8, capacity: 3, floorY: 0.46, accessibility: 'ramp', doorEdge: 'east', floor: '#0f172a', furnishing: '#94a3b8', furnishingRole: 'radio rack' }),
+      room({ id: 'cyber', label: 'Cyber and research-data lab', trace: 'cyber/research-data lab', minX: 1.05, maxX: 3.95, minZ: -3.65, maxZ: -0.5, clearHeight: 2.7, capacity: 4, floorY: 0.46, accessibility: 'ramp', doorEdge: 'west', floor: '#1e293b', furnishing: '#67e8f9', furnishingRole: 'data rack' }),
     ],
   }),
 });
@@ -201,7 +201,7 @@ export function wingPortalPosition(fromScene, toScene) {
 }
 
 function centerOf(entry) {
-  return [(entry.minX + entry.maxX) / 2, 0, (entry.minZ + entry.maxZ) / 2];
+  return [(entry.minX + entry.maxX) / 2, entry.floorY, (entry.minZ + entry.maxZ) / 2];
 }
 
 function overlaps(a, b) {
@@ -292,34 +292,74 @@ function furnishingPosition(entry) {
   return [entry.minX + inset, entry.maxZ - inset];
 }
 
+function flight(id, kind, x0, z0, x1, z1, y0, y1, width, color, trace, label) {
+  const length = Math.hypot(x1 - x0, z1 - z0);
+  const alongX = Math.abs(x1 - x0) >= Math.abs(z1 - z0);
+  const count = Math.max(1, Math.round(length / 0.32));
+  const props = [];
+  for (let i = 1; i <= count; i += 1) {
+    const tMid = (i - 0.5) / count;
+    const tTop = i / count;
+    const px = x0 + (x1 - x0) * tMid;
+    const pz = z0 + (z1 - z0) * tMid;
+    const py = y0 + (y1 - y0) * tTop;
+    const depth = length / count + 0.08;
+    props.push({
+      id: `${id}-${i}`,
+      kind,
+      position: [Number(px.toFixed(4)), Number((py - 0.04).toFixed(4)), Number(pz.toFixed(4))],
+      size: alongX
+        ? [Number(depth.toFixed(4)), 0.08, width]
+        : [width, 0.08, Number(depth.toFixed(4))],
+      color,
+      roughness: 0.86,
+      trace,
+      label: i === count ? label : undefined,
+      architectureClass: WING_ARCHITECTURE_CLASS,
+      walkable: true,
+    });
+  }
+  return props;
+}
+
+function slab(id, kind, minX, maxX, minZ, maxZ, top, color, trace, label) {
+  const thickness = 0.08;
+  return {
+    id,
+    kind,
+    position: [(minX + maxX) / 2, top - thickness / 2, (minZ + maxZ) / 2],
+    size: [maxX - minX, thickness, maxZ - minZ],
+    color,
+    roughness: 0.9,
+    trace,
+    label,
+    architectureClass: WING_ARCHITECTURE_CLASS,
+    walkable: true,
+  };
+}
+
 function verticalProps(spec, id, program) {
   if (program.verticalAccess === 'stair' && spec.campusSlug === 'gary') {
-    const treads = [];
-    for (let step = 0; step < 4; step += 1) {
-      treads.push({
-        id: `${id}-stair-${step}`,
-        kind: 'stair',
-        position: [0.55, 0.12 + step * 0.28, 3.35 - step * 0.22],
-        size: [0.7, 0.08, 0.28],
-        color: '#d6d3d1',
-        trace: program.circulationTrace,
-        label: 'Stair to showcase gallery',
-        architectureClass: WING_ARCHITECTURE_CLASS,
-      });
-    }
-    return treads;
+    const deck = 2.37;
+    return [
+      ...flight(`${id}-stair`, 'stair', 0.55, -0.2, 0.55, 2.86, 0.02, deck, 0.72, '#d6d3d1', program.circulationTrace, 'Stair to showcase gallery'),
+      slab(`${id}-gallery-landing`, 'stair', 0.19, 2.15, 2.7, 3.85, deck, '#e7e5e4', program.circulationTrace, 'Gallery landing'),
+    ];
   }
-  if (program.verticalAccess === 'ramp') {
-    return [{
-      id: `${id}-ramp`,
-      kind: 'ramp',
-      position: [0, program.rooms[0].floorY / 2, 2.55],
-      size: [1.35, Math.max(0.08, program.rooms[0].floorY), 1.15],
-      color: '#e7e5e4',
-      trace: program.circulationTrace,
-      label: spec.campusSlug === 'graham-land' ? 'Level ramp into the modules' : 'Ramp onto the raised spine',
-      architectureClass: WING_ARCHITECTURE_CLASS,
-    }];
+  if (program.verticalAccess === 'ramp' && spec.campusSlug === 'guyana') {
+    const deck = 0.64;
+    return [
+      ...flight(`${id}-ramp`, 'ramp', 0, 3.05, 0, 1.35, 0.02, deck, 1.4, '#e7e5e4', program.circulationTrace, 'Ramp onto the raised spine'),
+      slab(`${id}-raised-deck`, 'ground', -1.25, 1.25, -4.7, 1.35, deck, '#0f766e', program.circulationTrace, 'Raised spine deck'),
+    ];
+  }
+  if (program.verticalAccess === 'ramp' && spec.campusSlug === 'graham-land') {
+    const deck = 0.48;
+    return [
+      ...flight(`${id}-ramp-south`, 'ramp', 0, 2.45, 0, 1.5, 0.02, deck, 1.2, '#e2e8f0', program.circulationTrace, 'Level ramp into the modules'),
+      slab(`${id}-module-deck`, 'ground', -1.3, 1.25, -3.9, 1.5, deck, '#cbd5e1', program.circulationTrace, 'Module deck'),
+      ...flight(`${id}-ramp-ops`, 'ramp', 0.2, 3.4, 1.05, 3.4, 0.02, deck, 0.7, '#e2e8f0', program.circulationTrace, 'Level ramp into the ops module'),
+    ];
   }
   return [];
 }
@@ -331,12 +371,12 @@ export function functionalWingProps(spec) {
     {
       id: `${id}-floor`, kind: 'ground', position: [0, -0.08, -0.2], size: [12.4, 0.16, 11.2],
       color: program.floor, roughness: 0.94, trace: program.circulationTrace,
-      architectureClass: WING_ARCHITECTURE_CLASS,
+      architectureClass: WING_ARCHITECTURE_CLASS, walkable: true,
     },
     {
       id: `${id}-circulation`, kind: 'ground', position: [0, 0.01, 0.4], size: [program.corridorClearWidthM, 0.02, 8.4],
       color: '#d6d3d1', roughness: 0.9, trace: program.circulationTrace,
-      label: program.circulationKind, architectureClass: WING_ARCHITECTURE_CLASS,
+      label: program.circulationKind, architectureClass: WING_ARCHITECTURE_CLASS, walkable: true,
     },
     {
       id: `${id}-exterior-${program.exterior.id}`, kind: 'canopy',
@@ -353,6 +393,7 @@ export function functionalWingProps(spec) {
       size: [entry.maxX - entry.minX, 0.04, entry.maxZ - entry.minZ],
       color: entry.floor, roughness: 0.88, trace: entry.trace, label: entry.label,
       architectureClass: WING_ARCHITECTURE_CLASS,
+      walkable: true,
       floorIndex: entry.floorIndex,
       clearHeight: entry.clearHeight,
       capacity: entry.capacity,
@@ -367,7 +408,7 @@ export function functionalWingProps(spec) {
     const [fx, fz] = furnishingPosition(entry);
     props.push({
       id: `${id}-furn-${entry.id}`, kind: 'furniture',
-      position: [fx, 0.32 + entry.floorY, fz], size: [0.4, 0.55, 0.36],
+      position: [fx, entry.floorY + 0.295, fz], size: [0.4, 0.55, 0.36],
       color: entry.furnishing, roughness: 0.7, label: entry.furnishingRole, trace: entry.trace,
       architectureClass: WING_ARCHITECTURE_CLASS,
     });
@@ -392,6 +433,22 @@ export function functionalWingProps(spec) {
     });
   }
   return props;
+}
+
+export function functionalWingWalkSurfaces(spec) {
+  return functionalWingProps(spec).filter((prop) => prop.walkable).map((prop) => {
+    const [x, y, z] = prop.position;
+    const [w, h, d] = prop.size;
+    return {
+      id: prop.id,
+      minX: x - w / 2,
+      maxX: x + w / 2,
+      minZ: z - d / 2,
+      maxZ: z + d / 2,
+      top: y + h / 2,
+      thickness: h,
+    };
+  });
 }
 
 export function functionalWingCollisions(spec) {

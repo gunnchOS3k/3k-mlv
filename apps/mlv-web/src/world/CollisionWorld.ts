@@ -135,3 +135,64 @@ export function resolveXZ(pos: [number, number, number], boxes: AABB[]): [number
   }
   return [x, y, z];
 }
+
+/** Tallest single step the avatar can climb. Raised floors above this need a stair or ramp. */
+export const MAX_STEP_RISE = 0.32;
+
+/** Body height used to refuse walking through a slab that is not overhead. */
+export const BODY_CLEARANCE = 1.7;
+
+export type WalkSurface = {
+  id: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  top: number;
+  thickness: number;
+};
+
+function onSurface(x: number, z: number, surface: WalkSurface): boolean {
+  return x >= surface.minX && x <= surface.maxX && z >= surface.minZ && z <= surface.maxZ;
+}
+
+/** Highest walkable top at this column that is within one step of the current feet. */
+export function standingTop(x: number, feetY: number, z: number, surfaces: WalkSurface[]): number | null {
+  let best: number | null = null;
+  for (const surface of surfaces) {
+    if (!onSurface(x, z, surface)) continue;
+    if (surface.top <= feetY + MAX_STEP_RISE + 1e-4 && (best === null || surface.top > best)) best = surface.top;
+  }
+  return best;
+}
+
+/** A slab blocks the body when its top is too high to step onto and its underside is below the head. */
+export function surfaceBlocksBody(x: number, feetY: number, z: number, surfaces: WalkSurface[]): boolean {
+  const head = feetY + BODY_CLEARANCE;
+  for (const surface of surfaces) {
+    if (!onSurface(x, z, surface)) continue;
+    const bottom = surface.top - surface.thickness;
+    if (surface.top > feetY + MAX_STEP_RISE + 1e-4 && bottom < head - 0.02) return true;
+  }
+  return false;
+}
+
+/**
+ * Horizontal sweep, then stand on the local floor, stair, or ramp.
+ * Empty surfaces keep the previous Y so scenes without a walk map do not drop.
+ */
+export function resolveLocomotion(
+  pos: [number, number, number],
+  dx: number,
+  dz: number,
+  boxes: AABB[],
+  surfaces: WalkSurface[] = [],
+  radius = AVATAR_COLLISION_RADIUS,
+): [number, number, number] {
+  const next = resolveMovementXZ(pos, dx, dz, boxes, radius);
+  if (!surfaces.length) return next;
+  if (surfaceBlocksBody(next[0], pos[1], next[2], surfaces)) return [pos[0], pos[1], pos[2]];
+  const top = standingTop(next[0], pos[1], next[2], surfaces);
+  if (top === null) return next;
+  return [next[0], top, next[2]];
+}

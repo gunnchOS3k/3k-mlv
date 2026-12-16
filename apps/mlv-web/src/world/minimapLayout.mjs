@@ -11,7 +11,7 @@
  *   portals: MinimapMarker[], interactables: MinimapMarker[] }} MinimapLayout
  */
 
-const FOOTPRINT_KINDS = new Set(['wall', 'furniture', 'fixture', 'column', 'landmark', 'stair', 'art', 'planting', 'door']);
+const FOOTPRINT_KINDS = new Set(['wall', 'furniture', 'fixture', 'column', 'landmark', 'stair', 'ramp', 'art', 'planting', 'door']);
 
 function footprint(prop) {
   const [x, , z] = prop.position;

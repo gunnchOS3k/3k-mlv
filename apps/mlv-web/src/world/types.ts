@@ -137,6 +137,8 @@ export type AuthoredPropKind =
   | 'fixture'
   | 'wayfinding'
   | 'stair'
+  | 'ramp'
+  | 'citation'
   | 'canopy'
   | 'column'
   | 'landmark'
@@ -168,6 +170,17 @@ export type WorldCollision = {
   max: Vec3;
 };
 
+/** Axis-aligned floor, tread, or ramp sample the avatar can stand on. */
+export type WalkSurface = {
+  id: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  top: number;
+  thickness: number;
+};
+
 export type WorldDefinition = {
   id: WorldId;
   sceneId: WorldSceneId;
@@ -177,6 +190,8 @@ export type WorldDefinition = {
   spawn: Vec3;
   props: AuthoredProp[];
   collisions: WorldCollision[];
+  /** Present on campus wings. Other scenes omit it and keep their current feet height. */
+  walkSurfaces?: WalkSurface[];
   interactables: WorldInteractable[];
   portals: WorldPortal[];
   rooms: string[];

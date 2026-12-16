@@ -7,7 +7,7 @@
  */
 
 import { campusInteriorFor, GHANA_NUBUKE_STUDY } from './campusInteriors.mjs';
-import { functionalWingActions, functionalWingCollisions, functionalWingProps, wingPortalPosition, WING_ARCHITECTURE_CLASS, WING_SPAWN } from './functionalWings.mjs';
+import { functionalWingActions, functionalWingCollisions, functionalWingProps, functionalWingWalkSurfaces, wingPortalPosition, WING_ARCHITECTURE_CLASS, WING_SPAWN } from './functionalWings.mjs';
 import { galleryInteriorFor, galleryPortalPosition } from './galleryInteriors.mjs';
 import { homeActionPosition, homeInteriorFor, homePortalPosition } from './homeInteriors.mjs';
 
@@ -514,7 +514,7 @@ function buildScene(spec) {
     portals,
     rooms: portals.map((portal) => portal.to),
     truth: truthFor(spec),
-    ...(spec.kind === 'campus-wing' ? { spatialClass: WING_ARCHITECTURE_CLASS, measuredReconstruction: false } : {}),
+    ...(spec.kind === 'campus-wing' ? { spatialClass: WING_ARCHITECTURE_CLASS, measuredReconstruction: false, walkSurfaces: functionalWingWalkSurfaces(spec) } : {}),
     ...(spec.campusSlug ? { campusSlug: spec.campusSlug } : {}),
     provenance: [
       spec.source || 'docs/architecture/WORLD_WORKSPACE_ARCHITECTURE.md',
